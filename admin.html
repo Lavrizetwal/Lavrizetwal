@@ -2107,6 +2107,32 @@ tbody tr:last-child td{border-bottom:none}
       </div>
     </section>
 
+    <!-- ═════ MOVE — AVIS TAXI ═════ -->
+    <section class="panel" id="tab-taxavis">
+      <div class="card">
+        <div class="card-head">
+          <h3><span data-icon="trophy"></span> Alertes à examiner</h3>
+          <button class="btn btn-ghost btn-sm" onclick="loadTaxAvis()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button>
+        </div>
+        <p class="card-sub">Une alerte apparaît quand la même mention négative atteint 5 (puis 10, 15…) sur un chauffeur ou un client. Vous décidez : classer, ignorer ou bannir.</p>
+        <div id="ta-flags"></div>
+      </div>
+      <div class="card" style="margin-top:var(--s5)">
+        <div class="card-head"><h3>Personnes bannies</h3></div>
+        <p class="card-sub">Un client banni ne peut plus commander (course, livraison, colis). Un chauffeur banni ne peut plus accepter de course.</p>
+        <div id="ta-bans"></div>
+      </div>
+      <div class="card" style="margin-top:var(--s5)">
+        <div class="card-head"><h3>Notes par personne</h3></div>
+        <p class="card-sub">Triées par nombre de mentions négatives. Les phrases détaillées ne sont visibles que par vous.</p>
+        <div id="ta-scores"></div>
+      </div>
+      <div class="card" style="margin-top:var(--s5)" id="ta-hist-card" hidden>
+        <div class="card-head"><h3 id="ta-hist-t">Historique</h3><button class="btn btn-ghost btn-sm" onclick="document.getElementById('ta-hist-card').hidden=true">Fermer</button></div>
+        <div id="ta-hist"></div>
+      </div>
+    </section>
+
     <!-- ═════ MOVE — PARTENAIRES ═════ -->
     <section class="panel" id="tab-partners">
       <div class="card" id="pt-list-card">
@@ -2807,6 +2833,7 @@ const NAV=[
     {id:'move',label:'Courses & commandes',icon:'orders'},
     {id:'apply',label:'Demandes reçues',icon:'user'},
     {id:'drivers',label:'Chofè yo',icon:'truck'},
+    {id:'taxavis',label:'Avis Taxi',icon:'trophy'},
     {id:'partners',label:'Partenaires',icon:'box'},
     {id:'moveprice',label:'Tarifs Move',icon:'coins'}
   ]},
@@ -2859,6 +2886,7 @@ const TAB_META={
   profils:{t:'Pwofil & Mesaj',s:'Sécurité — consultation des profils et conversations'},
   apply:{t:'Demandes reçues',s:'Livreurs, restaurants et magasins'},
   drivers:{t:'Chofè yo',s:'Véhicule, photo et certification'},
+  taxavis:{t:'Avis Taxi',s:'Notes chauffeurs et clients, alertes, bannissements'},
   partners:{t:'Partenaires',s:'Restaurants, magasins et leurs articles'},
   moveprice:{t:'Tarifs Move',s:'Course, livraison, objets, enfants'},
   jetons:{t:'Jetons de jeu',s:'Ajouter ou retirer des jetons à un client'},
@@ -2945,6 +2973,7 @@ window.switchTab = (name)=>{
   if(name==='profils')       initProfilSearch();
   if(name==='apply')         loadApps();
   if(name==='drivers')       loadDrivers();
+  if(name==='taxavis')       loadTaxAvis();
   if(name==='partners')      loadPartners();
   if(name==='moveprice')     loadMovePrice();
   if(name==='travay')        loadTravay();
@@ -4859,6 +4888,83 @@ window.dzCostTog=async(id,on)=>{
 window.dzCostDel=async(id)=>{
   if(!confirm('Supprimer cette charge ?')) return;
   try{ const {error}=await db.rpc('zdoc_admin_cost_del',{p_id:id}); if(error) throw error; dzCosts(); }
+  catch(e){ toast('Impossible : '+jtErr(e),'error'); }
+};
+
+/* ═════════ AVIS TAXI : alertes (5 mentions identiques), historique, bannissement ═════════ */
+const TA={flags:[],bans:[],scores:[]};
+const taRole=r=>r==='driver'?'Chauffeur':'Client';
+const taDate=d=>d?new Date(d).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'';
+const taArg=(uid,role,name)=>"'"+encodeURIComponent(uid)+"','"+role+"','"+encodeURIComponent(name||'')+"'";
+window.loadTaxAvis=async()=>{
+  const fl=document.getElementById('ta-flags'); if(!fl) return;
+  fl.innerHTML=skeletonCards(2);
+  try{
+    const [a,b,c]=await Promise.all([db.rpc('taxi_admin_flags',{p_status:'open'}),db.rpc('taxi_admin_bans'),db.rpc('taxi_admin_scores')]);
+    if(a.error) throw a.error; if(b.error) throw b.error; if(c.error) throw c.error;
+    TA.flags=a.data||[]; TA.bans=(b.data||[]); TA.scores=c.data||[];
+    taRender();
+  }catch(e){ fl.innerHTML=errorState('Avis Taxi indisponibles','Impossible de charger les avis.','loadTaxAvis()',e.message); }
+};
+function taRender(){
+  const fl=document.getElementById('ta-flags');
+  setBadge('taxavis',TA.flags.length,true);
+  fl.innerHTML=TA.flags.length?TA.flags.map(f=>
+    '<div class="mv"><div class="mv-h" style="align-items:center"><div><b>'+escH(f.name||'(sans nom)')+'</b> <span class="chip">'+taRole(f.role)+'</span> '
+    +(f.banned?'<span class="chip chip-bad">Banni</span>':'')
+    +'<div style="margin-top:6px"><span class="chip chip-warn">'+f.count+' × '+escH(f.label||f.tag)+'</span> <small style="color:var(--muted)">'+taDate(f.created_at)+'</small></div></div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +'<button class="btn btn-ghost btn-sm" onclick="taHist('+taArg(f.uid,f.role,f.name)+')">Historique</button>'
+    +(f.banned?'':'<button class="btn btn-bad btn-sm" onclick="taBan('+taArg(f.uid,f.role,f.name)+')">Bannir</button>')
+    +'<button class="btn btn-quiet btn-sm" onclick="taFlag(\''+f.id+'\',\'reviewed\')">Examinée</button>'
+    +'<button class="btn btn-ghost btn-sm" onclick="taFlag(\''+f.id+'\',\'dismissed\')">Ignorer</button></div></div></div>').join('')
+  :'<p style="color:var(--muted)">Aucune alerte en attente.</p>';
+  const bl=document.getElementById('ta-bans'), act=TA.bans.filter(x=>!x.lifted), old=TA.bans.filter(x=>x.lifted).slice(0,5);
+  bl.innerHTML=(act.length?act.map(x=>
+    '<div class="mv"><div class="mv-h" style="align-items:center"><div><b>'+escH(x.name||x.uid)+'</b> <span class="chip">'+taRole(x.role)+'</span> <span class="chip chip-bad">Banni depuis le '+taDate(x.since)+'</span>'
+    +(x.reason?'<div style="margin-top:6px;font-size:.8rem;color:var(--muted)">Motif : '+escH(x.reason)+'</div>':'')+'</div>'
+    +'<button class="btn btn-quiet btn-sm" onclick="taUnban('+taArg(x.uid,x.role,x.name)+')">Lever le bannissement</button></div></div>').join('')
+  :'<p style="color:var(--muted)">Personne n\'est banni.</p>')
+  +(old.length?'<p style="margin-top:var(--s3);font-size:.75rem;color:var(--muted)">Levés récemment : '+old.map(x=>escH(x.name||x.uid)+' ('+taRole(x.role)+', '+taDate(x.lifted_at)+')').join(' · ')+'</p>':'');
+  const sc=document.getElementById('ta-scores');
+  sc.innerHTML=TA.scores.length?'<table class="table stack"><thead><tr><th>Nom</th><th>Rôle</th><th>Note moyenne</th><th>Avis</th><th>Mentions négatives</th><th></th></tr></thead><tbody>'
+    +TA.scores.map(x=>'<tr><td data-l="Nom">'+escH(x.name||x.uid)+(x.banned?' <span class="chip chip-bad">Banni</span>':'')+'</td><td data-l="Rôle">'+taRole(x.role)+'</td>'
+      +'<td data-l="Note moyenne">★ '+Number(x.avg).toFixed(1)+'</td><td data-l="Avis">'+x.n+'</td><td data-l="Mentions négatives">'+x.bad+'</td>'
+      +'<td><button class="btn btn-ghost btn-sm" onclick="taHist('+taArg(x.uid,x.role,x.name)+')">Historique</button> '
+      +(x.banned?'<button class="btn btn-quiet btn-sm" onclick="taUnban('+taArg(x.uid,x.role,x.name)+')">Lever</button>':'<button class="btn btn-bad btn-sm" onclick="taBan('+taArg(x.uid,x.role,x.name)+')">Bannir</button>')+'</td></tr>').join('')+'</tbody></table>'
+    :'<p style="color:var(--muted)">Aucun avis pour le moment.</p>';
+  paintIcons();
+}
+window.taHist=async(uid,role,name)=>{
+  uid=decodeURIComponent(uid); name=decodeURIComponent(name);
+  const card=document.getElementById('ta-hist-card'), box=document.getElementById('ta-hist');
+  card.hidden=false; box.innerHTML=skeletonCards(1);
+  document.getElementById('ta-hist-t').textContent='Historique — '+(name||uid)+' ('+taRole(role).toLowerCase()+')';
+  card.scrollIntoView({behavior:'smooth',block:'nearest'});
+  try{
+    const {data,error}=await db.rpc('taxi_admin_history',{p_uid:uid,p_role:role}); if(error) throw error;
+    box.innerHTML=(data&&data.length)?data.map(h=>
+      '<div class="mv" style="padding:var(--s4)"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+'★'.repeat(h.stars)+'<span style="opacity:.3">'+'★'.repeat(5-h.stars)+'</span></b>'
+      +'<small style="color:var(--muted)">'+taDate(h.created_at)+' · par '+escH(h.by||'—')+' · '+escH(h.trip)+'</small></div>'
+      +'<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+((h.tags||[]).length?h.tags.map(t=>'<span class="chip '+(t.polarity==='bad'?'chip-bad':'chip-ok')+'">'+escH(t.label)+'</span>').join(''):'<small style="color:var(--muted)">Aucune phrase choisie</small>')+'</div></div>').join('')
+      :'<p style="color:var(--muted)">Aucun avis.</p>';
+  }catch(e){ box.innerHTML=errorState('Historique indisponible','',"taHist('"+encodeURIComponent(uid)+"','"+role+"','"+encodeURIComponent(name)+"')",e.message); }
+};
+window.taFlag=async(id,st)=>{
+  try{ const {error}=await db.rpc('taxi_admin_flag_set',{p_id:id,p_status:st}); if(error) throw error; toast(st==='dismissed'?'Alerte ignorée':'Alerte classée','success'); loadTaxAvis(); }
+  catch(e){ toast('Impossible : '+jtErr(e),'error'); }
+};
+window.taBan=async(uid,role,name)=>{
+  uid=decodeURIComponent(uid); name=decodeURIComponent(name);
+  const reason=prompt('Bannir '+(name||uid)+' ('+taRole(role).toLowerCase()+') ?\nMotif (visible par vous seulement) — laissez vide si aucun :');
+  if(reason===null) return;
+  try{ const {error}=await db.rpc('taxi_admin_ban',{p_uid:uid,p_role:role,p_reason:reason,p_name:name||null}); if(error) throw error; toast('Bannissement appliqué','success'); loadTaxAvis(); }
+  catch(e){ toast('Impossible : '+jtErr(e),'error'); }
+};
+window.taUnban=async(uid,role,name)=>{
+  uid=decodeURIComponent(uid); name=decodeURIComponent(name);
+  if(!confirm('Lever le bannissement de '+(name||uid)+' ?')) return;
+  try{ const {error}=await db.rpc('taxi_admin_unban',{p_uid:uid,p_role:role}); if(error) throw error; toast('Bannissement levé','success'); loadTaxAvis(); }
   catch(e){ toast('Impossible : '+jtErr(e),'error'); }
 };
 
