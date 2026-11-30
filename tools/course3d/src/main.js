@@ -142,7 +142,7 @@ function creAnim(m, cf, now, seed){
   else if(a === 'hang'){ pv.rotation.z = Math.sin(t / 520) * .1; r.position.y = .03 * Math.sin(t / 380); }
 }
 
-const WHO = { fille1: { url: 'models/fille1.glb?v=2', state: 0, cbs: [], gltf: null, spec: SPEC_FILLE1 } };
+const WHO = { fille1: { url: 'models/fille1.glb?v=3', state: 0, cbs: [], gltf: null, spec: SPEC_FILLE1 } };
 function loadWho(name, cb){
   const w = WHO[name]; if(!w){ cb && cb(false); return; }
   if(w.state === 2){ cb && cb(true); return; } if(w.state === 3){ cb && cb(false); return; }
