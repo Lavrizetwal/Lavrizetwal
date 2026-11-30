@@ -1957,16 +1957,7 @@ var sb = null;
 try { sb = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey); }
 catch(e){ console.warn('Supabase:', e.message); }
 
-function haitiParts(){
-  /* eure, minit, segonn an Ayiti (America/Port-au-Prince, jere lè sezon cho a) ; repli UTC-5 */
-  try{
-    var p = new Intl.DateTimeFormat('en-GB', { timeZone:'America/Port-au-Prince', hourCycle:'h23', hour:'2-digit', minute:'2-digit', second:'2-digit' }).formatToParts(new Date());
-    var o = {}; p.forEach(function(x){ o[x.type] = +x.value; });
-    if(isFinite(o.hour) && isFinite(o.minute) && isFinite(o.second)) return [o.hour % 24, o.minute, o.second];
-  }catch(e){}
-  var d = new Date(new Date().getTime() + new Date().getTimezoneOffset()*60000 - 5*3600000);
-  return [d.getHours(), d.getMinutes(), d.getSeconds()];
-}
+function haitiParts(){ return window.ZHT ? ZHT.parts() : (function(){ var d = new Date(Date.now() - 5*3600e3); return [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()]; })(); }
 function haitiHour(){ return haitiParts()[0]; }
 function greet(name){
   var h = haitiHour();
@@ -2044,6 +2035,8 @@ function storeTick(){
 }
 storeStatus();
 setInterval(storeStatus, 300000);
+/* bascule exacte à 8:00 et 20:00 (heure d'Ayiti), sans attendre le prochain rafraîchissement */
+setInterval(function(){ if(STORE.force === 'open' || STORE.force === 'closed') return; var h = haitiHour(); if((h >= CONFIG.openHour && h < CONFIG.closeHour) !== STORE.open) storeStatus(); }, 1000);
 
 /* Menm sitasyon ki nan site_settings.quote_week. Si baz la pa reponn,
    paj la kontinye montre sitasyon jou a olye li rete vid. */
@@ -5143,6 +5136,7 @@ function zrBuild(rec){
 })();
 </script>
 <script src="scenes.js" defer></script>
+<script src="haiti-time.js"></script>
 <script src="talk.js" defer></script>
 <script src="promo.js" defer></script>
 <script src="adrese.js" defer></script>

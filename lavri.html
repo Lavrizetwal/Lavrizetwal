@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ht">
 <head>
+<script src="haiti-time.js"></script>
 <script src="minor.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2213,8 +2214,7 @@ var STORE = { open:true, force:null, openH:8, closeH:20 };
 var LAVRI = { mode:'auto', busy:7 };
 
 function haitiHour(){
-  var d = new Date();
-  return new Date(d.getTime() + d.getTimezoneOffset()*60000 - 5*3600000).getHours();
+  return window.ZHT ? ZHT.hour() : new Date(Date.now() - 5*3600000).getUTCHours();
 }
 async function loadStore(){
   if(sb){
@@ -2425,6 +2425,8 @@ async function loadMachines(){
 }
 loadMachines();
 setInterval(loadMachines, 60000);
+/* bascule exacte à l'heure d'ouverture/fermeture (heure d'Ayiti) */
+setInterval(function(){ if(STORE.force === 'open' || STORE.force === 'closed' || document.hidden) return; var h = haitiHour(); if((h >= STORE.openH && h < STORE.closeH) !== STORE.open) loadStore(); }, 1000);
 
 /* Reyalite an dirèk : si admin lan chanje yon machin, paj la swiv tousuit */
 try{
