@@ -77,6 +77,7 @@
       var u = String((input && input.url) || input || ''), m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
       if(m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return null;
       if(/\/rest\/v1\/(move_orders|rides)(\?|$)/.test(u) && m === 'POST') return 'Kòmand sa a';
+      if(/\/rest\/v1\/rpc\/shop_req_(create|client)/.test(u)) return 'Demann sa a';
       if(/\/rest\/v1\/rpc\/z[jcg]_/.test(u)) return 'Jwèt la';
       if(/\/functions\/v1\/zpoints/.test(u)){
         var body = init && init.body; if(typeof body === 'string'){ var o = JSON.parse(body); if(o && SPEND[o.op]) return o.op === 'charge' ? 'Peman sa a' : 'Don pwen sa a'; }
