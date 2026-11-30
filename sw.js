@@ -4,7 +4,7 @@
    move koneksyon. Li PA JANM kenbe done : pri, kòmand, pwen ak
    machin yo toujou soti dirèk nan sèvè a.
    ════════════════════════════════════════════════════════════════ */
-const VERSION = 'zetwal-v98';
+const VERSION = 'zetwal-v99';
 
 /* Paj ak fichye ki chaje depi telefòn nan */
 const SHELL = [
@@ -22,7 +22,7 @@ const SHELL = [
   '/minor.js',
   '/noel.js',
   '/manifest.json',
-  '/logo.png',
+  '/logo-s.png',
   '/logo-192.png',
   '/logo-512.png',
   '/apple-touch-icon.png'

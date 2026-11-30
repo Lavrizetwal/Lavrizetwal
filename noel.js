@@ -104,7 +104,10 @@
   }
   function apply(mode){ var n=isOn(mode); if(n===on&&started) return; on=n; started=true; if(on) build(); else teardown(); }
   document.addEventListener('visibilitychange',function(){ if(!document.hidden&&on&&!raf) startSnow(); });
+  /* Pages de jeu : aucune animation de Noël (neige plein écran, guirlande scintillante) pour garder le jeu fluide, surtout sur téléphone */
+  var GAME=/\/(course|gomoku|sudoku|duel|duel-mental)(\.html)?\/?$/;
   function init(){
+    if(GAME.test(location.pathname)) return;
     var c=cached(); apply(c?c.v:'auto');
     if(c && Date.now()-c.t<TTL) return;
     if(!window.fetch) return;
