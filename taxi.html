@@ -2345,6 +2345,12 @@ header.hero,.sec,.contact{background:transparent}
 <style id="zt-legal-css">
 #m-legal{margin-top:10px;font-size:.78rem;line-height:1.6;color:var(--ink-3)}
 #m-legal a{color:var(--gold-ink);text-decoration:underline;text-underline-offset:2px}
+/* bas de page Kòmand : plus de vide au-dessus du pied de page, bouton « Anwo » dégagé du dock */
+footer{margin-top:0}
+footer #top{margin-right:76px}
+@media(max-width:700px){footer{padding-bottom:92px}footer #top{margin-right:0}}
+.age-note{display:flex;gap:9px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border-radius:10px;border:1px solid var(--g-24);background:var(--g-08);font-size:.74rem;line-height:1.5;color:var(--ink-2)}
+.age-note svg{width:16px;height:16px;flex-shrink:0;margin-top:1px;stroke:var(--gold-ink);stroke-width:1.8;fill:none;stroke-linecap:round}
 </style>
 <style id="zt-rating-css">
 /* Avis Taxi : notes sur 5 + phrases préenregistrées (passager ⇄ chauffeur) */
@@ -2489,7 +2495,7 @@ header.hero,.sec,.contact{background:transparent}
   <div class="svc up d2" id="svc" role="tablist">
     <button class="sv on" data-s="taksi" style="--sc:#F0D98A" role="tab">
       <svg viewBox="0 0 24 24"><path d="M5 17h14M6.5 17v1.6M17.5 17v1.6"/><path d="M4.4 17v-3.4l1.8-4.2A2 2 0 0 1 8 8.2h8a2 2 0 0 1 1.8 1.2l1.8 4.2V17"/><path d="M5.2 13.6h13.6"/><circle cx="8" cy="15.3" r="1"/><circle cx="16" cy="15.3" r="1"/><path d="M9.5 8.2V6.4h5v1.8"/></svg>
-      <b>Taksi</b><span>Moun, objè, timoun</span>
+      <b>Taksi</b><span>Moun ak objè</span>
     </button>
     <button class="sv" data-s="manje" style="--sc:#FF8A5B" role="tab">
       <svg viewBox="0 0 24 24"><path d="M5.5 4v6a2.5 2.5 0 0 0 5 0V4M8 4v6M8 12.5V20"/><path d="M17 4c-1.6 1.2-2.4 3-2.4 5.2 0 1.8.8 2.8 2.4 2.8s2.4-1 2.4-2.8C19.4 7 18.6 5.2 17 4Z"/><path d="M17 12v8"/></svg>
@@ -2520,8 +2526,9 @@ header.hero,.sec,.contact{background:transparent}
         <div class="ub-tabs" id="ride-mode" role="tablist" aria-label="Kalite kous">
           <button class="on" data-m="person" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.6-3.6 3.4-5.6 7-5.6s6.4 2 7 5.6"/></svg><span>Yon moun</span></button>
           <button data-m="object" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/></svg><span>Yon objè</span></button>
-          <button data-m="child" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="2.6"/><path d="M8 20v-5.4a4 4 0 0 1 8 0V20M9.6 20v-3M14.4 20v-3"/></svg><span>Yon timoun</span></button>
         </div>
+
+        <p class="age-note" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.2v.1"/></svg>Yon timoun ki gen mwens pase 16 an dwe akonpaye pa yon paran pou l pran taksi.</p>
 
         <div class="ub-route">
           <div class="ub-line" aria-hidden="true"><i class="da"></i><b></b><i class="db"></i></div>
@@ -4488,7 +4495,7 @@ async function routeAB(){
 $('#geo2').addEventListener('click', locateClick);
 
 /* ══════════════════════════════════════════════════════════════
-   10. FÒM KOUS LA (moun / objè / timoun) AK PRI A
+   10. FÒM KOUS LA (moun / objè) AK PRI A
    ══════════════════════════════════════════════════════════════ */
 var CAR_SVG = {
   moto:'<path d="M5.5 17.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM18.5 17.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M5.5 15h4l3-5h4l1.5 5M9 10h4"/>',
@@ -4529,24 +4536,6 @@ function buildRideCard(){
       + '<div class="fld" style="margin-bottom:0"><label for="r-note">Enstriksyon patikilye</label>'
       + '<textarea id="r-note" placeholder="Frajil, pa vire l, rele anvan ou rive…"></textarea></div>';
     buildSizes();
-  } else {
-    c.innerHTML =
-      '<div class="warn">Sèvis sa a fèt sèlman ak <b>chofè ki abilite</b>. '
-      + 'Yon kòd resepsyon bay moun ki depoze a : san kòd sa, timoun nan pa remèt.</div>'
-      + '<div class="two">'
-      + '<div class="fld"><label for="c-name">Non timoun nan</label><input type="text" id="c-name" placeholder="Non ak siyati"></div>'
-      + '<div class="fld"><label for="c-age">Laj</label><input type="number" id="c-age" placeholder="Egzanp : 9" min="1" max="17"></div>'
-      + '</div>'
-      + '<div class="two">'
-      + '<div class="fld"><label for="r-name">Moun ki depoze</label><input type="text" id="r-name" placeholder="Non ak siyati"></div>'
-      + '<div class="fld"><label for="r-tel">Telefòn li</label><input type="tel" id="r-tel" placeholder="+509 …"></div>'
-      + '</div>'
-      + '<div class="two">'
-      + '<div class="fld"><label for="c-rn">Moun ki resevwa</label><input type="text" id="c-rn" placeholder="Non ak siyati"></div>'
-      + '<div class="fld"><label for="c-rt">Telefòn li</label><input type="tel" id="c-rt" placeholder="+509 …"></div>'
-      + '</div>'
-      + '<div class="fld" style="margin-bottom:0"><label for="r-note">Enstriksyon</label>'
-      + '<textarea id="r-note" placeholder="Lekòl la, moun ki gen dwa pran l, alèji…"></textarea></div>';
   }
   if(window._me){
     if($('#r-name') && !$('#r-name').value) $('#r-name').value = window._me.displayName || '';
@@ -4605,7 +4594,6 @@ function fareFor(vId){
   } else {
     f = R.base + R.perKm * d + R.perMin * t;
     f *= vehOf(vId || vehicle).mult;
-    if(rideMode === 'child') f += MV.child.fee;
   }
   if(isNight()) f *= R.night;
   return Math.max(R.minFare, Math.round(f));
@@ -4651,7 +4639,6 @@ function price(){
     L.push({ k:'Kous ' + d.toFixed(1) + ' km · ' + Math.round(t) + ' min', v:fmt(MV.ride.base + MV.ride.perKm*d + MV.ride.perMin*t) + ' HTG' });
     var V = vehOf(vehicle);
     if(V.mult !== 1) L.push({ k:'Machin : ' + V.n, v:(V.mult>1?'+':'−') + Math.abs(Math.round((V.mult-1)*100)) + ' %' });
-    if(rideMode === 'child') L.push({ k:'Akonpayman timoun', v:'+' + fmt(MV.child.fee) + ' HTG' });
   }
   if(isNight()) L.push({ k:'Tarif nwit (22h → 6h)', v:'+' + Math.round((MV.ride.night-1)*100) + ' %' });
   L.push({ k:'Total', v:fmt(f) + ' HTG', tot:true });
@@ -4714,14 +4701,6 @@ $('#ride-go').addEventListener('click', async function(){
       recipient_name:(($('#o-rn')||{}).value||'').trim() || null,
       recipient_phone:(($('#o-rt')||{}).value||'').trim() || null };
   }
-  if(rideMode === 'child'){
-    var cn = (($('#c-name')||{}).value||'').trim();
-    if(!cn){ toast('Ekri non timoun nan'); return; }
-    drop = code6();
-    extra = { child_name:cn, child_age:parseInt(($('#c-age')||{}).value||0,10) || null,
-      recipient_name:(($('#c-rn')||{}).value||'').trim() || null,
-      recipient_phone:(($('#c-rt')||{}).value||'').trim() || null };
-  }
 
   var usePts = $('#ride-usepts').checked;
   var ptsNeeded = usePts ? +(window._fare / PTS_RATE).toFixed(2) : 0;
@@ -4758,14 +4737,13 @@ $('#ride-go').addEventListener('click', async function(){
   }
 
   var label = rideMode === 'person' ? 'Kous — ' + vehOf(vehicle).n
-            : rideMode === 'object' ? 'Voye yon objè' : 'Transpò timoun';
+            : 'Voye yon objè';
   window._lastWaMsg = 'Bonjou Zetwal Kòmand !\n\n' + label + '\n'
     + 'Depi : ' + ($('#in-a').value || (A.lat.toFixed(5)+','+A.lng.toFixed(5))) + '\n'
     + 'Ale : '  + ($('#in-b').value || (B.lat.toFixed(5)+','+B.lng.toFixed(5))) + '\n'
     + 'Distans : ' + route.km.toFixed(1) + ' km · ' + Math.round(route.min) + ' min\n'
     + 'Non : ' + name + '\nTelefòn : ' + tel + '\n'
     + (extra.object_what ? 'Objè : ' + extra.object_what + '\n' : '')
-    + (extra.child_name ? 'Timoun : ' + extra.child_name + '\n' : '')
     + (extra.recipient_name ? 'Resevwa : ' + extra.recipient_name + ' ' + (extra.recipient_phone||'') + '\n' : '')
     + (note ? 'Nòt : ' + note + '\n' : '')
     + (drop ? 'Kòd resepsyon : ' + drop + '\n' : '')
@@ -6135,7 +6113,7 @@ function paintRole(){
   $('#a-space').textContent = label; $('#dr-space').textContent = label;
   $('#sp-t').textContent = label;
   $('#sp-s').textContent = ROLE.driver
-    ? (ROLE.driver.vehicle_type || 'chofè') + ' · ' + (ROLE.driver.child_ok ? 'abilite timoun' : 'kous regilye')
+    ? (ROLE.driver.vehicle_type || 'chofè') + ' · ' + 'kous regilye'
     : (spPartner ? spPartner.name : '');
 }
 function spaceOpen(){
@@ -7052,7 +7030,7 @@ function paintPayPts(){
 var KB = [
   { k:['sevis','sèvis','ki sa nou fe','kisa','plateform','move'],
     a:function(){ return "Zetwal Kòmand gen <b>twa sèvis</b> nan yon sèl kote :\n\n"
-      + "• <b>Taksi</b> — yon moun, yon objè, oswa yon timoun ki bezwen akonpayman.\n"
+      + "• <b>Taksi</b> — yon moun oswa yon objè. Yon timoun ki gen mwens pase 16 an dwe akonpaye pa yon paran.\n"
       + "• <b>Manje</b> — restoran patnè nou yo, pla pa pla.\n"
       + "• <b>Pake</b> — magazen patnè nou yo, ak livrezon.\n\n"
       + "Klike sou youn nan twa kat yo anwo a."; } },
@@ -7067,8 +7045,8 @@ var KB = [
   { k:['objè','obje','voye','pake pou moun','livre yon bagay','kolis'],
     a:function(){ return "Wi. Chwazi <b>Yon objè</b> nan Taksi a.\n\nOu mete kote pou pran l, kote pou livre l, sa li ye, gwosè l, epi moun k ap resevwa a.\n\nNou ba ou yon <b>kòd resepsyon</b> : chofè a p ap kite objè a san moun nan pa bay kòd la."; } },
 
-  { k:['timoun','pitit','lekol','lekòl','akonpayman'],
-    a:function(){ return "Sèvis timoun nan fèt <b>sèlman ak chofè ki abilite</b>.\n\nOu bay non timoun nan, laj li, moun ki depoze a ak moun ki resevwa a. Yon <b>kòd resepsyon</b> bay moun ki depoze a — san kòd sa, timoun nan pa remèt.\n\nPou nenpòt kesyon sou sa, rele nou dirèk."; } },
+  { k:['timoun','pitit','lekol','lekòl','akonpayman','paran','16'],
+    a:function(){ return "Nou pa transpòte timoun poukont yo.\n\nYon timoun ki gen <b>mwens pase 16 an</b> dwe <b>akonpaye pa yon paran</b> (oswa yon titè legal) pou l pran taksi. Se paran an ki mande kous la."; } },
 
   { k:['restoran','manje','plat','meni','ki restoran'],
     a:function(){
@@ -7234,10 +7212,7 @@ function openJoin(kind){
       + jField('j-lic','Nimewo lisans','Sou lisans kondwi w')
       + '</div>'
       + jField('j-exp','Konbyen tan w ap kondwi', 'Egzanp : 4 an', 'text', true)
-      + '<label class="ptline" id="j-child" style="margin-top:4px">'
-        + '<span class="bx"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>'
-        + '<span class="tx">Mwen vle abilite pou <b>transpò timoun</b>.<br>'
-        + '<span style="font-size:.68rem;color:var(--ink-4)">Sa mande yon kontra, yon tès ak yon verifikasyon jidisyè anvan.</span></span></label>';
+      ;
   } else {
     html += '<div class="jsec">' + (kind === 'manje' ? 'Restoran ou' : 'Magazen ou') + '</div>'
       + jField('j-bn', kind === 'manje' ? 'Non restoran an' : 'Non magazen an', 'Egzanp : Chez Marcelle', 'text', true)
@@ -7263,8 +7238,6 @@ function openJoin(kind){
 
   $('#j-body').innerHTML = html;
   if(kind !== 'driver') renderJTags();
-  var cb = $('#j-child');
-  if(cb) cb.addEventListener('click', function(){ cb.classList.toggle('on'); });
   if(window._me){
     if($('#j-mail')) $('#j-mail').value = window._me.email || '';
     var n = (window._me.displayName || '').split(' ');
@@ -7391,7 +7364,7 @@ $('#j-send').addEventListener('click', async function(){
     row.vehicle_plate = g('j-vp') || null;
     row.license_no = g('j-lic') || null;
     row.experience = g('j-exp') || null;
-    row.child_ok = $('#j-child') ? $('#j-child').classList.contains('on') : false;
+    row.child_ok = false;
   } else {
     row.biz_name = g('j-bn'); row.biz_desc = g('j-bd2') || null;
     row.biz_address = g('j-ba') || null; row.biz_tags = jTags;
@@ -7435,6 +7408,5 @@ if('serviceWorker' in navigator){
 }
 </script>
 <script src="promo.js" defer></script>
-<script src="adrese.js" defer></script>
 </body>
 </html>
