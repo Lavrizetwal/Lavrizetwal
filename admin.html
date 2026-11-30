@@ -2108,6 +2108,19 @@ tbody tr:last-child td{border-bottom:none}
     </section>
 
     <!-- ═════ MOVE — AVIS TAXI ═════ -->
+    <section class="panel" id="tab-shopreq">
+      <div class="card">
+        <div class="card-head">
+          <h3><span data-icon="box"></span> Demandes de produits</h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select id="sr-f" onchange="SR.f=this.value;srRender()" aria-label="Filtrer"><option value="open">En cours</option><option value="done">Terminées</option><option value="closed">Refusées / annulées</option><option value="all">Toutes</option></select>
+            <button class="btn btn-ghost btn-sm" onclick="loadShopReq()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button>
+          </div>
+        </div>
+        <p class="card-sub">Le client colle un lien et choisit livraison à domicile ou retrait au local. Vous envoyez un prix total en gourdes (frais et transport inclus) ; le client l'accepte ; vous encaissez avant d'acheter, puis vous suivez l'achat jusqu'à la remise.</p>
+        <div id="sr-list"></div>
+      </div>
+    </section>
     <section class="panel" id="tab-taxavis">
       <div class="card">
         <div class="card-head">
@@ -2816,7 +2829,8 @@ const NAV=[
     {id:'coming',label:'Réapprovisionnement',icon:'clock'},
     {id:'add',label:'Ajouter un produit',icon:'plus'},
     {id:'scan',label:'Scanner un code',icon:'scan'},
-    {id:'qrlabels',label:'Étiquettes QR',icon:'scan'}
+    {id:'qrlabels',label:'Étiquettes QR',icon:'scan'},
+    {id:'shopreq',label:'Demandes produits',icon:'box'}
   ]},
   {g:'Argent', items:[
     {id:'sales',label:'Ventes',icon:'coins'},
@@ -2886,6 +2900,7 @@ const TAB_META={
   profils:{t:'Pwofil & Mesaj',s:'Sécurité — consultation des profils et conversations'},
   apply:{t:'Demandes reçues',s:'Livreurs, restaurants et magasins'},
   drivers:{t:'Chofè yo',s:'Véhicule, photo et certification'},
+  shopreq:{t:'Demandes de produits',s:'Produits à acheter pour les clients : devis, paiement, livraison ou retrait'},
   taxavis:{t:'Avis Taxi',s:'Notes chauffeurs et clients, alertes, bannissements'},
   partners:{t:'Partenaires',s:'Restaurants, magasins et leurs articles'},
   moveprice:{t:'Tarifs Move',s:'Course, livraison, objets, enfants'},
@@ -2974,6 +2989,7 @@ window.switchTab = (name)=>{
   if(name==='apply')         loadApps();
   if(name==='drivers')       loadDrivers();
   if(name==='taxavis')       loadTaxAvis();
+  if(name==='shopreq')       loadShopReq();
   if(name==='partners')      loadPartners();
   if(name==='moveprice')     loadMovePrice();
   if(name==='travay')        loadTravay();
@@ -4965,6 +4981,61 @@ window.taUnban=async(uid,role,name)=>{
   uid=decodeURIComponent(uid); name=decodeURIComponent(name);
   if(!confirm('Lever le bannissement de '+(name||uid)+' ?')) return;
   try{ const {error}=await db.rpc('taxi_admin_unban',{p_uid:uid,p_role:role}); if(error) throw error; toast('Bannissement levé','success'); loadTaxAvis(); }
+  catch(e){ toast('Impossible : '+jtErr(e),'error'); }
+};
+
+/* ═════════ Demandes de produits (Mande yon pwodwi) ═════════ */
+const SR={rows:[],f:'open'};
+const SR_ST={new:'Nouvelle',quoted:'Devis envoyé',accepted:'Devis accepté — à encaisser',paid:'Payée',ordered:'Achetée',arrived:'Reçue chez nous',ready:'Prête',done:'Terminée',declined:'Refusée',cancelled:'Annulée par le client'};
+const SR_OPEN=['new','quoted','accepted','paid','ordered','arrived','ready'];
+const srUrl=u=>/^https?:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
+const srDate=d=>d?new Date(d).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'';
+window.loadShopReq=async()=>{
+  const l=document.getElementById('sr-list'); if(!l) return;
+  l.innerHTML=skeletonCards(2);
+  try{ const {data,error}=await db.rpc('shop_req_admin_list'); if(error) throw error; SR.rows=data||[]; srRender(); }
+  catch(e){ l.innerHTML=errorState('Demandes indisponibles','Impossible de charger les demandes.','loadShopReq()',e.message); }
+};
+function srRender(){
+  const l=document.getElementById('sr-list');
+  setBadge('shopreq',SR.rows.filter(r=>r.status==='new'||r.status==='accepted').length,true);
+  const rows=SR.rows.filter(r=>SR.f==='all'||(SR.f==='open'&&SR_OPEN.includes(r.status))||(SR.f==='done'&&r.status==='done')||(SR.f==='closed'&&(r.status==='declined'||r.status==='cancelled')));
+  if(!rows.length){ l.innerHTML='<p style="color:var(--muted)">Aucune demande dans cette vue.</p>'; return; }
+  l.innerHTML=rows.map(r=>{
+    const id=escH(r.id), url=srUrl(r.link), pick=r.mode==='pickup';
+    const next={accepted:['paid','Marquer payée'],paid:['ordered','Marquer achetée'],ordered:['arrived','Marquer reçue chez nous'],arrived:['ready',pick?'Prête à retirer':'En livraison'],ready:['done','Terminée']}[r.status];
+    const canQuote=r.status==='new'||r.status==='quoted', canDecline=['new','quoted','accepted'].includes(r.status);
+    return '<div class="mv"><div class="mv-h" style="align-items:flex-start"><div style="min-width:0">'
+      +'<b>'+escH(r.title||'(produit sans nom)')+'</b> <span class="chip '+(r.status==='new'||r.status==='accepted'?'chip-warn':(r.status==='declined'||r.status==='cancelled'?'chip-bad':'chip-ok'))+'">'+escH(SR_ST[r.status]||r.status)+'</span>'
+      +'<div style="margin-top:6px;font-size:.82rem;line-height:1.6;word-break:break-word">'
+      +(url?'<a href="'+escH(url)+'" target="_blank" rel="noopener noreferrer nofollow">'+escH(url.length>70?url.slice(0,70)+'…':url)+'</a><br>':'<span style="color:var(--muted)">Lien invalide</span><br>')
+      +'Quantité : <b>'+escH(r.qty)+'</b>'+(r.options?' · '+escH(r.options):'')+(r.budget_htg!=null?' · Budget client : '+escH(Math.round(r.budget_htg).toLocaleString('fr-FR'))+' HTG':'')+'<br>'
+      +'<span class="chip">'+(pick?'Retrait au local':'Livraison à domicile')+'</span> '+(pick?'':escH(r.address||''))+'<br>'
+      +escH(r.name)+' · '+escH(r.phone)+(r.email?' · '+escH(r.email):'')+' · <small style="color:var(--muted)">'+srDate(r.created_at)+'</small>'
+      +(r.quote_htg!=null?'<br>Prix envoyé : <b>'+escH(Math.round(r.quote_htg).toLocaleString('fr-FR'))+' HTG</b>':'')
+      +(r.note?'<br><small style="color:var(--muted)">Message : '+escH(r.note)+'</small>':'')
+      +'</div></div></div>'
+      +((canQuote||next||canDecline)?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:var(--s3)">'
+        +(canQuote?'<div class="field" style="margin:0"><label for="sr-p-'+id+'">Prix total (HTG)</label><input type="number" min="1" id="sr-p-'+id+'" value="'+(r.quote_htg!=null?escH(Math.round(r.quote_htg)):'')+'" style="width:140px"></div>':'')
+        +'<div class="field" style="margin:0;flex:1;min-width:200px"><label for="sr-n-'+id+'">Message au client (optionnel)</label><input type="text" id="sr-n-'+id+'" maxlength="1000" placeholder="Délai, frais inclus…"></div>'
+        +(canQuote?'<button class="btn btn-gold btn-sm" onclick="srQuote(\''+id+'\')">'+(r.status==='quoted'?'Modifier le devis':'Envoyer le devis')+'</button>':'')
+        +(next?'<button class="btn btn-ok btn-sm" onclick="srStatus(\''+id+'\',\''+next[0]+'\')">'+escH(next[1])+'</button>':'')
+        +(canDecline?'<button class="btn btn-bad btn-sm" onclick="srStatus(\''+id+'\',\'declined\')">Refuser</button>':'')
+        +'</div>':'')
+      +'</div>';
+  }).join('');
+  paintIcons();
+}
+window.srQuote=async id=>{
+  const p=parseFloat(document.getElementById('sr-p-'+id).value), n=document.getElementById('sr-n-'+id).value;
+  if(!(p>0)){ toast('Entrez un prix total en HTG','error'); return; }
+  try{ const {error}=await db.rpc('shop_req_admin_quote',{p_id:id,p_price:p,p_note:n||null}); if(error) throw error; toast('Devis envoyé au client','success'); loadShopReq(); }
+  catch(e){ toast('Impossible : '+jtErr(e),'error'); }
+};
+window.srStatus=async(id,st)=>{
+  if(st==='declined'&&!confirm('Refuser cette demande ? Si le client a déjà payé, remboursez-le vous-même.')) return;
+  const n=document.getElementById('sr-n-'+id); 
+  try{ const {error}=await db.rpc('shop_req_admin_status',{p_id:id,p_status:st,p_note:(n&&n.value)||null}); if(error) throw error; toast('Statut mis à jour','success'); loadShopReq(); }
   catch(e){ toast('Impossible : '+jtErr(e),'error'); }
 };
 
