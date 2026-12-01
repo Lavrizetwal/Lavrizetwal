@@ -5171,7 +5171,8 @@ function paintCart(){
     + '<b style="display:block;font-size:.82rem;margin-bottom:2px">Vin chèche l</b>'
     + '<span style="font-size:.63rem;color:var(--ink-4)">Peye sèlman pwodwi a</span></button></div>'
   + (orderMode === 'pickup'
-      ? '<p class="hintline" style="margin-top:10px">Ou va vin chèche kòmand ou lakay <b>' + esc(t.v ? t.v.name : 'patnè a') + '</b> — nou avize w lè li pare.</p>'
+      ? '<p class="hintline" style="margin-top:10px">Ou va vin chèche kòmand ou lakay <b>' + esc(t.v ? t.v.name : 'patnè a') + '</b>'
+          + (t.v && t.v.address ? ' (' + esc(t.v.address) + ')' : '') + ' — nou avize w lè li pare.</p>'
       : '<div class="fld" style="margin-top:14px"><label for="k-addr">Kote pou nou livre</label>'
         + '<input type="text" id="k-addr" placeholder="Adrès ou — kay, repè" value="' + esc($('#in-a').value||'') + '"></div>')
   + '<div class="two">'
@@ -6628,9 +6629,16 @@ function openSharedFromURL(){
   var pid = qs.get('patne');
   if(pid){
     loadMarket('manje'); loadMarket('pake');
+    var qMode = qs.get('mode'), qItem = qs.get('atik');
     var tryOpen = setInterval(function(){
       var v = venues.filter(function(x){ return x.id === pid; })[0];
-      if(v){ clearInterval(tryOpen); openVenue(v.id, v.kind); }
+      if(v){
+        clearInterval(tryOpen);
+        var tab = document.querySelector('#svc .sv[data-s="' + v.kind + '"]'); if(tab) tab.click();
+        if(qMode === 'pickup' || qMode === 'delivery'){ orderMode = qMode; syncMode(); }
+        openVenue(v.id, v.kind);
+        if(qItem && /^[0-9a-f-]{36}$/i.test(qItem)) setTimeout(function(){ addToCart(qItem, v.kind); }, 350);
+      }
     }, 400);
     setTimeout(function(){ clearInterval(tryOpen); }, 8000);
   }
