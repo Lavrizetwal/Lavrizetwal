@@ -2121,6 +2121,17 @@ tbody tr:last-child td{border-bottom:none}
         <div id="sr-list"></div>
       </div>
     </section>
+    <section class="panel" id="tab-shopmod">
+      <div class="card">
+        <div class="card-head">
+          <h3><span data-icon="alert"></span> Revue des produits associés (IA)</h3>
+          <button class="btn btn-ghost btn-sm" onclick="loadShopMod()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button>
+        </div>
+        <p class="card-sub">Chaque produit publié par un associé est analysé par l'IA (texte et photos). S'il est propre, il est publié tout de suite. S'il présente un risque légal ou si l'IA est indisponible, il reste ici : vous seul décidez de le publier ou de le refuser, après vérification.</p>
+        <label class="check" style="display:flex;gap:8px;align-items:center;margin:var(--s3) 0"><input type="checkbox" id="sm-auto" onchange="smAuto(this.checked)"> <span>Publication automatique des produits jugés propres par l'IA <small style="color:var(--muted)">(décochez pour tout valider vous-même)</small></span></label>
+        <div id="sm-box"></div>
+      </div>
+    </section>
     <section class="panel" id="tab-taxavis">
       <div class="card">
         <div class="card-head">
@@ -2830,7 +2841,8 @@ const NAV=[
     {id:'add',label:'Ajouter un produit',icon:'plus'},
     {id:'scan',label:'Scanner un code',icon:'scan'},
     {id:'qrlabels',label:'Étiquettes QR',icon:'scan'},
-    {id:'shopreq',label:'Demandes produits',icon:'box'}
+    {id:'shopreq',label:'Demandes produits',icon:'box'},
+    {id:'shopmod',label:'Revue produits (IA)',icon:'alert'}
   ]},
   {g:'Argent', items:[
     {id:'sales',label:'Ventes',icon:'coins'},
@@ -2901,6 +2913,7 @@ const TAB_META={
   apply:{t:'Demandes reçues',s:'Livreurs, restaurants et magasins'},
   drivers:{t:'Chofè yo',s:'Véhicule, photo et certification'},
   shopreq:{t:'Demandes de produits',s:'Produits à acheter pour les clients : devis, paiement, livraison ou retrait'},
+  shopmod:{t:'Revue produits (IA)',s:'Produits des associés signalés par l\'IA : vous seul décidez de les publier'},
   taxavis:{t:'Avis Taxi',s:'Notes chauffeurs et clients, alertes, bannissements'},
   partners:{t:'Partenaires',s:'Restaurants, magasins et leurs articles'},
   moveprice:{t:'Tarifs Move',s:'Course, livraison, objets, enfants'},
@@ -2990,6 +3003,7 @@ window.switchTab = (name)=>{
   if(name==='drivers')       loadDrivers();
   if(name==='taxavis')       loadTaxAvis();
   if(name==='shopreq')       loadShopReq();
+  if(name==='shopmod')       loadShopMod();
   if(name==='partners')      loadPartners();
   if(name==='moveprice')     loadMovePrice();
   if(name==='travay')        loadTravay();
@@ -3052,10 +3066,11 @@ async function bootSession(email, isAdmin, perms){
   if(isAdmin) await checkSupaSession();
   await Promise.all([loadProducts(),loadWashRecords(),loadSales(),loadOrders(),loadNotifications(),loadRates()]);
   loadStats();
+  if(isAdmin){ try{ smBadge(); }catch(e){} }
   if(isAdmin || (perms&&perms.indexOf('cashpay')>=0)) cpBadge();
   if(isAdmin || (perms&&perms.indexOf('travay')>=0)){ travayBadge(); setInterval(()=>{ try{ if(currentUser && !document.hidden) travayBadge(); }catch(e){} },90000); }
   if(!isAdmin && perms) applyTempAccessRestrictions(perms);
-  else { switchTab('home'); }
+  else { switchTab(isAdmin && location.hash==='#shopmod' ? 'shopmod' : 'home'); }
 }
 async function checkTempAccess(email){
   try{
@@ -4776,6 +4791,70 @@ window.jfRun=async()=>{
 window.initJetons=()=>{ jtRecent(); jtTesters(); jtSalon(); jfStats(); };
 
 
+
+/* ═════════ Revue des produits associés (IA) ═════════ */
+const SM={rows:[],busy:{}};
+const SM_ST={risk:'Risque détecté',unavailable:'IA indisponible — à vérifier',null:'Pas encore analysé'};
+const SM_FLAG={armes:'Armes',drogues:'Drogues',medicaments:'Médicaments',contrefacon:'Contrefaçon',vole:'Produit volé',documents:'Documents officiels',adulte:'Contenu adulte',violence_haine:'Violence / haine',arnaque:'Arnaque',argent:'Argent / paiement',animaux_proteges:'Animaux protégés',produits_dangereux:'Produit dangereux',alcool_tabac:'Alcool / tabac',allegation_medicale:'Promesse médicale',donnees_perso:'Données personnelles',prix_incoherent:'Prix incohérent',hors_sujet:'Hors sujet',autre:'Autre risque'};
+const smImg=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
+window.smBadge=async()=>{ try{ const {data}=await db.rpc('zmod_admin_count'); const n=(data&&data.pending)||0; setBadge('shopmod',n,true); return data; }catch(e){ return null; } };
+window.loadShopMod=async()=>{
+  const b=document.getElementById('sm-box'); if(!b) return;
+  b.innerHTML=skeletonCards(2);
+  try{
+    const {data,error}=await db.rpc('zmod_admin_inbox'); if(error) throw error;
+    SM.rows=(data&&data.items)||[];
+    document.getElementById('sm-auto').checked=!!(data&&data.auto);
+    setBadge('shopmod',(data&&data.pending)||0,true);
+    smRender((data&&data.pending)||0);
+  }catch(e){ b.innerHTML=errorState('Revue indisponible','Impossible de charger les produits à vérifier.','loadShopMod()',e.message); }
+};
+function smRender(total){
+  const b=document.getElementById('sm-box');
+  if(!SM.rows.length){ b.innerHTML='<p style="color:var(--muted)">Rien à vérifier : aucun produit en attente.</p>'; return; }
+  b.innerHTML=(total>SM.rows.length?'<p class="card-sub">'+total+' produits en attente, les '+SM.rows.length+' plus urgents sont affichés.</p>':'')
+  +SM.rows.map(r=>{
+    const imgs=[r.image_url].concat(Array.isArray(r.gallery)?r.gallery:[]).map(smImg).filter(Boolean);
+    const flags=(Array.isArray(r.ai_flags)?r.ai_flags:[]).map(f=>'<span class="chip" style="background:var(--bad-bg,#fde8e8);color:var(--bad,#b3261e)">'+escH(SM_FLAG[f]||String(f))+'</span>').join(' ');
+    const st=r.ai_status===null||r.ai_status===undefined?SM_ST['null']:(SM_ST[r.ai_status]||escH(r.ai_status));
+    return '<div class="card" style="margin-top:var(--s3);border-left:4px solid '+(r.ai_status==='risk'?'var(--bad,#b3261e)':'var(--warn,#c77d00)')+'">'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:var(--s2)">'+imgs.map(u=>'<a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="" loading="lazy" style="width:84px;height:84px;object-fit:cover;border-radius:8px"></a>').join('')+'</div>'
+      +'<h4 style="margin:0">'+escH(r.name)+' <small style="color:var(--muted)">· '+escH(String(r.price))+' HTG · '+escH(r.category||'—')+'</small></h4>'
+      +'<p style="margin:4px 0">'+escH(r.description||'(pas de description)')+'</p>'
+      +'<p style="margin:4px 0;color:var(--muted)">Vendeur : <b>'+escH(r.partner_name||'—')+'</b> · '+escH(r.partner_address||'adresse manquante')+'</p>'
+      +'<p style="margin:6px 0"><span class="chip">'+st+'</span> '+flags+'</p>'
+      +(r.ai_summary?'<p style="margin:4px 0"><b>Avis de l\'IA :</b> '+escH(r.ai_summary)+'</p>':'')
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:var(--s2)">'
+        +'<button class="btn btn-gold btn-sm" onclick="smDecide(\''+r.id+'\',\'approve\')">Publier après vérification</button>'
+        +'<button class="btn btn-ghost btn-sm" onclick="smDecide(\''+r.id+'\',\'reject\')">Refuser</button>'
+        +'<button class="btn btn-quiet btn-sm" onclick="smRerun(\''+r.id+'\')">Relancer l\'IA</button>'
+      +'</div></div>';
+  }).join('');
+}
+window.smDecide=async(id,dec)=>{
+  if(SM.busy[id]) return;
+  const note=null;
+  SM.busy[id]=1;
+  try{ const {error}=await db.rpc('zmod_admin_decide',{p_item:id,p_decision:dec,p_note:note}); if(error) throw error; toast(dec==='approve'?'Produit publié':'Produit refusé','success'); }
+  catch(e){ toast('Action impossible : '+rlsHint(e),'error'); }
+  delete SM.busy[id]; loadShopMod();
+};
+window.smRerun=async(id)=>{
+  if(SM.busy[id]) return; SM.busy[id]=1;
+  try{
+    const tok=await dzTok();
+    const r=await fetch(SUPABASE_URL+'/functions/v1/zmod',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY,Authorization:'Bearer '+tok},body:JSON.stringify({item_id:id})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok) throw new Error(j.error||('HTTP '+r.status));
+    toast(j.published?'L\'IA juge le produit propre : publié':(j.ai_status==='risk'?'L\'IA confirme un risque':'IA indisponible, vérifiez à la main'),j.published?'success':'info');
+  }catch(e){ toast('Relance impossible : '+e.message,'error'); }
+  delete SM.busy[id]; loadShopMod();
+};
+window.smAuto=async(on)=>{
+  try{ const {error}=await db.rpc('zmod_admin_set_auto',{p_on:!!on}); if(error) throw error; toast(on?'Publication automatique activée':'Tout passera par votre validation','success'); }
+  catch(e){ toast('Réglage impossible : '+rlsHint(e),'error'); loadShopMod(); }
+};
+
 /* ═════════ Doktè Zetwal : analyste en chef (admin) ═════════ */
 const DZ={poll:null,busy:false,hist:[]};
 async function dzTok(){ let tok=null; try{ tok=await ZB.token(); }catch(e){} if(!tok){ const {data}=await db.auth.getSession(); tok=data&&data.session&&data.session.access_token; } if(!tok) throw new Error('session'); return tok; }
@@ -6130,6 +6209,7 @@ window.savePartner=async()=>{
     tags:pnTags, gallery:pnGal, cover_url:pnGal[0]||null
   };
   if(!row.name){ toast('Donnez un nom au partenaire','error'); return; }
+  if(row.active && (row.address||'').length<4){ toast('Une adresse est obligatoire pour activer un magasin ou un restaurant (retrait sur place)','error'); return; }
   try{
     if(pnCur.id){
       const {error}=await db.from('partners').update(row).eq('id',pnCur.id);
