@@ -26,11 +26,11 @@
   }
   function css() {
     if ($('#zl-css')) return; var s = document.createElement('style'); s.id = 'zl-css';
-    s.textContent = '#zl-md{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,5,5,.88);color:#fff;font-family:var(--sans,Montserrat,system-ui,sans-serif)}'
-      + '.zl-card{width:100%;max-width:400px;background:#0b0b0b;border:1px solid rgba(212,175,55,.35);border-radius:20px;padding:24px 22px;text-align:center}'
+    s.textContent = '#zl-md{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(20,35,79,.92);color:#fff;font-family:var(--sans,Montserrat,system-ui,sans-serif)}'
+      + '.zl-card{width:100%;max-width:400px;background:#101D43;border:1px solid rgba(212,175,55,.45);border-radius:20px;padding:24px 22px;text-align:center}'
       + '.zl-card h2{font-family:var(--serif,Georgia,serif);font-weight:600;font-size:1.5rem;margin:0 0 8px}.zl-card p{color:rgba(255,255,255,.75);font-size:.84rem;line-height:1.6;margin:8px 0}'
       + '.zl-code{font:700 2.6rem/1 var(--sans,system-ui);letter-spacing:.35em;color:#D4AF37;margin:14px 0;padding-left:.35em}'
-      + '.zl-in{width:100%;text-align:center;font:700 1.8rem var(--sans,system-ui);letter-spacing:.35em;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:#000;color:#fff;margin:10px 0}'
+      + '.zl-in{width:100%;text-align:center;font:700 1.8rem var(--sans,system-ui);letter-spacing:.35em;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:#0B1536;color:#fff;margin:10px 0}'
       + '.zl-btn{display:block;width:100%;margin-top:10px;padding:14px 16px;border-radius:99px;border:1px solid #D4AF37;background:#D4AF37;color:#111;font:600 .74rem var(--sans,system-ui);letter-spacing:1.2px;cursor:pointer}'
       + '.zl-btn.o{background:transparent;color:#fff;border-color:rgba(255,255,255,.25)}.zl-btn:disabled{opacity:.4;cursor:not-allowed}'
       + '.zl-err{color:#FF8A8A;font-size:.8rem;min-height:1.2em;margin-top:8px}.zl-ok{color:#00E08A}.zl-sm{font-size:.7rem!important;color:rgba(255,255,255,.5)!important}';

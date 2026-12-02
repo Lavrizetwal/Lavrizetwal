@@ -32,6 +32,7 @@
     + '.zs-bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.74rem}.zs-bar .n{flex:0 0 36%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.zs-bar .b{flex:1;height:9px;border-radius:5px;background:var(--fill-2,rgba(128,128,128,.18));overflow:hidden}.zs-bar .b>i{display:block;height:100%;background:var(--gold,#D4AF37);border-radius:5px}.zs-bar .v{flex:0 0 auto;font-weight:600}'
     + '.zs-days{display:flex;align-items:flex-end;gap:3px;height:70px}.zs-days>div{flex:1;background:var(--gold,#D4AF37);border-radius:3px 3px 0 0;min-height:2px;opacity:.85}'
+    + '.zs-it{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line,rgba(128,128,128,.25));font-size:.78rem}.zs-it .im{width:42px;height:42px;border-radius:10px;background:var(--fill-2,rgba(128,128,128,.18)) center/cover;flex-shrink:0}.zs-it .nm{flex:1;min-width:0;display:flex;flex-direction:column}.zs-it .nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zs-it .nm i{font-style:normal;opacity:.7;font-size:.72rem}.zs-it .nm em{font-style:normal;color:#ff6b6b;font-size:.7rem}.zs-it .st{font-size:.68rem;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap}.zs-it .st.ok{background:rgba(0,224,138,.15);color:#00b36e}.zs-it .st.wt{background:rgba(212,175,55,.18);color:#b8941f}.zs-it .st.no{background:rgba(255,107,107,.15);color:#e04848}'
     + '.zs-rv{border-top:1px solid var(--line,rgba(128,128,128,.25));padding:10px 0;font-size:.78rem}.zs-rv .m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.68rem;opacity:.85}'
     + '.zs-rv p{margin:4px 0 0;overflow-wrap:anywhere}.zs-rp{margin:6px 0 0 10px;padding:6px 10px;border-left:3px solid var(--gold,#D4AF37);font-size:.74rem;background:var(--fill,rgba(128,128,128,.08));border-radius:0 8px 8px 0}'
     + '.zs-btn{font-weight:600;font-size:.72rem;font-family:inherit;padding:8px 12px;border-radius:99px;border:1px solid var(--line-2,rgba(128,128,128,.4));background:none;color:inherit;cursor:pointer}'
@@ -131,12 +132,23 @@
     try { due = (await sb.rpc('partner_due')).data; } catch (e) {}
     try { var f = await sb.from('partners').select('id,name,description,logo_url,cover_url').eq('id', p.id).limit(1); full = f.data && f.data[0]; } catch (e) {}
     full = full || p;
+    var items = [];
+    try { var ri = await sb.from('partner_items').select('id,name,price,image_url,status,available,admin_note,ai_status,created_at').eq('partner_id', p.id).order('created_at', { ascending: false }).limit(200); items = ri.data || []; } catch (e) {}
     var cov = safe(full.cover_url), logo = safe(full.logo_url);
     var top = d.top_items || [], mx = top.reduce(function (a, t) { return Math.max(a, num(t.qty)); }, 1);
     var bd = d.by_day || [], bmx = bd.reduce(function (a, t) { return Math.max(a, num(t.earned)); }, 1);
     var stars5 = [5, 4, 3, 2, 1].map(function (k) { var n = num((d.stars || {})[k]); return '<div class="zs-bar"><span class="n" style="flex-basis:14%">' + k + ' ★</span><span class="b"><i style="width:' + (d.reviews ? Math.round(n * 100 / d.reviews) : 0) + '%"></i></span><span class="v">' + n + '</span></div>'; }).join('');
     function kpi(t, v, s) { return '<div class="zs-k"><small>' + t + '</small><b>' + v + '</b>' + (s ? '<i>' + s + '</i>' : '') + '</div>'; }
     var per = [[7, '7 jou'], [30, '30 jou'], [90, '90 jou'], [0, 'Tout']].map(function (x) { return '<button type="button" class="zs-btn' + (x[0] === (d.days || 0) ? ' on' : '') + '" data-per="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+    function itemRow(x) {
+      var st = x.status === 'approved' ? (x.available ? ['Pibliye', 'ok'] : ['Pibliye · kache', 'ok']) : x.status === 'rejected' ? ['Refize', 'no'] : ['Ap tann verifikasyon', 'wt'];
+      var im = safe(x.image_url);
+      return '<div class="zs-it"><span class="im"' + (im ? ' style="background-image:url(' + esc(im) + ')"' : '') + '></span><span class="nm"><b>' + esc(x.name || '') + '</b><i>' + fmt(x.price) + ' HTG</i>'
+        + (x.status === 'rejected' && x.admin_note ? '<em>' + esc(x.admin_note) + '</em>' : '') + '</span><span class="st ' + st[1] + '">' + st[0] + '</span></div>';
+    }
+    var live = items.filter(function (x) { return x.status === 'approved'; }), wait = items.filter(function (x) { return x.status !== 'approved' && x.status !== 'rejected'; }), refused = items.filter(function (x) { return x.status === 'rejected'; });
+    function grp(t, l) { return l.length ? '<div class="zs-t" style="margin-top:10px">' + t + ' (' + l.length + ')</div>' + l.map(itemRow).join('') : ''; }
+    var prodHTML = '<div class="zs-sec"><div class="zs-t">Pwodwi magazen mwen</div>' + (items.length ? grp('Pibliye — kliyan yo wè yo', live) + grp('Ap tann verifikasyon — se ou menm sèlman ki wè yo', wait) + grp('Refize — se ou menm sèlman ki wè yo', refused) : '<p class="zs-note">Ou poko gen pwodwi. Ajoute premye a nan "Pwodwi".</p>') + '</div>';
     el.innerHTML = '<div class="zs">'
       + '<div class="zs-cover"' + (cov ? ' style="background-image:url(' + esc(cov) + ')"' : '') + '><button type="button" class="zs-ed" data-ed="cover">Chanje kouvèti</button></div>'
       + '<div class="zs-av"' + (logo ? ' style="background-image:url(' + esc(logo) + ')"' : '') + '>' + (logo ? '' : esc((full.name || '?').charAt(0).toUpperCase())) + '<button type="button" class="zs-ed" data-ed="logo">Foto</button></div>'
@@ -155,6 +167,7 @@
         + kpi('Jeton jwèt resevwa', fmt(d.tokens), 'Rekonpans 10 % sou vant')
         + kpi('Pwen ou deja resevwa', fmt(d.points_paid), due && num(due.points) > 0 ? fmt(due.points) + ' pwen ap tann ou' : 'Anyen ap tann')
       + '</div></div>'
+      + prodHTML
       + '<div class="zs-sec"><div class="zs-t">Pwodwi ki pi vann</div>' + (top.length ? top.map(function (t) {
           return '<div class="zs-bar"><span class="n">' + esc(t.name || '') + '</span><span class="b"><i style="width:' + Math.max(4, Math.round(num(t.qty) * 100 / mx)) + '%"></i></span><span class="v">' + fmt(t.qty) + ' · ' + fmt(t.revenue) + ' HTG</span></div>'; }).join('') : '<p class="zs-note">Pa gen vant fini nan peryòd sa a.</p>') + '</div>'
       + '<div class="zs-sec"><div class="zs-t">14 dènye jou (lajan w pa jou)</div>' + (bd.length ? '<div class="zs-days">' + bd.map(function (x) { return '<div title="' + esc(x.day) + ' : ' + fmt(x.earned) + ' HTG" style="height:' + Math.max(4, Math.round(num(x.earned) * 100 / bmx)) + '%"></div>'; }).join('') + '</div>' : '<p class="zs-note">Pa gen vant nan 14 dènye jou yo.</p>') + '</div>'
