@@ -152,7 +152,7 @@ window.zQR=window.zQR||function(text){
   + "  padding:18px;opacity:0;transition:opacity .2s cubic-bezier(.23,1,.32,1)}"
   + ".zq-ov.on{opacity:1}"
   + ".zq-sh{width:min(420px,100%);max-height:92vh;overflow-y:auto;border-radius:14px;border:1px solid var(--g-24,rgba(212,175,55,.24));"
-  + "  background:#0b0b0b;padding:20px 20px 22px;box-shadow:0 30px 80px rgba(0,0,0,.65);color:#fff;font-family:var(--sans,system-ui)}"
+  + "  background:#101D43;padding:20px 20px 22px;box-shadow:0 30px 80px rgba(0,0,0,.65);color:#fff;font-family:var(--sans,system-ui)}"
   + ".zq-sh-h{display:flex;align-items:center;gap:10px;margin-bottom:16px}"
   + ".zq-sh-h b{font-family:var(--serif,Georgia,serif);font-size:1.25rem;font-weight:600}"
   + ".zq-who{display:flex;align-items:center;gap:12px;padding:12px 13px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.08));"
