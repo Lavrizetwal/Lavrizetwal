@@ -1984,6 +1984,7 @@ header.hero{background:transparent!important}
   </div>
   <div class="side-b">
     <div class="fld" id="sm-pk-wrap" style="display:none;margin-bottom:14px"><label for="sm-pk">Magazen</label><select id="sm-pk"></select></div>
+    <div id="sm-extra"></div>
     <div class="tabs2" id="sm-tabs">
       <button type="button" class="on" data-t="new">Nouvo pwodwi</button>
       <button type="button" data-t="list" id="sm-tab-list">Pwodwi mwen yo</button>
@@ -2722,6 +2723,20 @@ $('#f-sort').addEventListener('change', function(){ F.sort=this.value; paint(); 
    Yon pwodwi patnè an Kòmand parèt nan Shop tankou yon pwodwi Shop,
    ak non vandè a (klikab), adrès magazen an, livrezon oswa retrè. Manje rete nan Kòmand. */
 var MKV = [], MKI = [], VMAP = {};
+/* Majoration Zetwal : prix du partenaire + pourcentage, seulement quand l'administrateur l'a allumée */
+var MARKUP = { on:false, pct:10 };
+function shownPrice(base){ base = Number(base) || 0; return MARKUP.on ? Math.round(base * (1 + MARKUP.pct / 100) * 100) / 100 : base; }
+async function loadMarkup(){
+  try{
+    var r = await sb.from('site_settings').select('key,value').in('key', ['commission_on', 'markup_pct']);
+    var on = false, pct = 10;
+    (r.data || []).forEach(function(row){
+      if(row.key === 'commission_on') on = String(row.value) === '1';
+      if(row.key === 'markup_pct' && /^\d{1,2}(\.\d{1,2})?$/.test(String(row.value))) pct = Math.min(50, parseFloat(row.value));
+    });
+    MARKUP.on = on; MARKUP.pct = pct;
+  }catch(e){}
+}
 function closeSides(){
   $$('.side.open').forEach(function(el){ el.classList.remove('open'); el.setAttribute('aria-hidden','true'); });
   $('#veil').classList.remove('open');
@@ -2750,10 +2765,12 @@ async function loadMarketItems(){
     MKV.forEach(function(x){ VMAP[x.id] = x; });
     var ids = MKV.map(function(x){ return x.id; });
     if(!ids.length){ MKI = []; return; }
-    var it = await sb.from('partner_items').select('id,partner_id,category,name,description,price,image_url,gallery,available,position,created_at')
+    var it = await sb.from('partner_items').select('id,partner_id,category,name,description,price,image_url,gallery,available,position,created_at,age_min')
       .in('partner_id', ids).eq('available', true).eq('status', 'approved').order('position').limit(300);
     if(it.error) throw it.error;
+    await loadMarkup();
     MKI = (it.data || []).filter(function(x){ return VMAP[x.partner_id]; }).map(function(x){
+      x._base = Number(x.price) || 0; x.price = shownPrice(x._base);
       x._pi = true; x.id_s = 'pi_' + x.id; x._v = VMAP[x.partner_id]; return x;
     });
     buildCats(); paintLive(); paint();
@@ -2774,6 +2791,7 @@ function pcard(x){
   var badge = open ? '<span class="pc-st st-ok">Disponib kounye a</span>' : '<span class="pc-st st-out">Fèmen kounye a</span>';
   var metas = [];
   if(x.category) metas.push('<span class="tagx">' + esc(x.category) + '</span>');
+  if(x.age_min) metas.unshift('<span class="tagx gold">' + x.age_min + '+</span>');
   metas.push('<span class="tagx">Livrezon</span>', '<span class="tagx">Retrè nan magazen</span>');
   return '<article class="pc" data-id="' + esc(x.id_s) + '" data-pi="1">'
     + '<div class="pc-img">' + (cover ? '<img src="' + esc(cover) + '" alt="' + esc(x.name || '') + '" loading="lazy">' : ICON_BOX)
@@ -2803,7 +2821,7 @@ function openPDetail(sid){
   var badge = open ? '<span class="pc-st st-ok" style="position:static">Disponib kounye a</span>' : '<span class="pc-st st-out" style="position:static">Fèmen kounye a</span>';
   var hrs = pHours(v);
   $('#d-body').innerHTML =
-     '<div class="dtop">' + (x.category ? '<span class="tagx gold">' + esc(x.category) + '</span>' : '') + badge + '<span class="tagx">#' + ref(x.id) + '</span></div>'
+     '<div class="dtop">' + (x.category ? '<span class="tagx gold">' + esc(x.category) + '</span>' : '') + (x.age_min ? '<span class="tagx gold">' + x.age_min + '+</span>' : '') + badge + '<span class="tagx">#' + ref(x.id) + '</span></div>'
     + '<h2 class="dname" id="d-name">' + esc(x.name || 'San non') + '</h2>'
     + '<div class="dprice">' + fmt(x.price) + '<s>HTG</s></div>'
     + '<div class="dalt"><span>≈ <b>$' + usd(x.price) + '</b> ameriken</span><span><b>' + dop(x.price) + '</b> RD$</span></div>'
@@ -2920,8 +2938,43 @@ function smOpen(){
   $('#sm-sub').textContent = cp.name + (cp.address ? ' · ' + cp.address : '');
   var cats = {}; MKI.concat(SM.items).forEach(function(x){ if(x.category) cats[x.category] = 1; });
   $('#sm-cats').innerHTML = Object.keys(cats).sort().map(function(c){ return '<option value="' + esc(c) + '">'; }).join('');
-  smTab('new'); smPhotos();
+  smTab('new'); smPhotos(); smExtra();
   $('#shopm').classList.add('open'); $('#veil').classList.add('open'); $('#shopm').setAttribute('aria-hidden', 'false');
+}
+/* Kontra siyen, pwen patnè a dwe, pri kliyan an wè */
+var SMC = [];
+async function smExtra(){
+  var ex = $('#sm-extra'); if(!ex || !sb || !window._me) return;
+  var pid = $('#sm-pk').value || SM.cur, cp = SM.partners.filter(function(p){ return p.id === pid; })[0] || SM.partners[0] || {};
+  await loadMarkup();
+  var h = '';
+  try{
+    var cr = await sb.rpc('contract_mine');
+    SMC = (cr.data || []).filter(function(c){ return !c.partner_id || c.partner_id === cp.id; });
+    h += SMC.length
+      ? '<div class="pd-note" style="margin-bottom:12px;color:var(--ok)">Kontra patnè a siyen ✓ <button type="button" class="mini" id="sm-viewc">Wè kontra a</button></div>'
+      : '<div class="pd-note" style="margin-bottom:12px;border:1px solid var(--gold-ink);border-radius:10px;padding:10px"><b>Kontra patnè a poko siyen.</b> Li l epi siyen sou ekran an.<br><button type="button" class="btn btn-g" id="sm-sign" style="margin-top:8px;width:100%">Li epi siyen kontra a</button></div>';
+  }catch(e){}
+  if(MARKUP.on){
+    h += '<div class="pd-note" style="margin-bottom:12px">Kliyan an wè <b>pri w + ' + MARKUP.pct + ' %</b>. Ou resevwa <b>tout pri w la</b> an pwen epi ' + MARKUP.pct + ' % an jeton.</div>';
+    try{
+      var d = (await sb.rpc('partner_due')).data || {};
+      if(Number(d.points) > 0) h += '<div class="pd-note" style="margin-bottom:12px;border:1px solid var(--ok);border-radius:10px;padding:10px"><b>' + fmt(d.points) + ' pwen</b> ap tann ou (' + (d.orders || 0) + ' kòmand fini).<br><button type="button" class="btn btn-g" id="sm-cash" style="margin-top:8px;width:100%">Ranmase pwen yo</button></div>';
+    }catch(e){}
+  }
+  ex.innerHTML = h;
+  var sg = $('#sm-sign'); if(sg) sg.addEventListener('click', async function(){
+    if(!window.ZContract){ toast('Kontra a poko chaje — eseye ankò'); return; }
+    var r = await ZContract.open({ sb:sb, kind:cp.kind || 'pake', name:(window._me && window._me.displayName) || '', biz:cp.name, addr:cp.address, partnerId:cp.id });
+    if(r){ toast('Kontra a siyen — mèsi'); smExtra(); }
+  });
+  var vc = $('#sm-viewc'); if(vc) vc.addEventListener('click', function(){ if(window.ZContract && SMC[0]) ZContract.show(SMC[0]); });
+  var ca = $('#sm-cash'); if(ca) ca.addEventListener('click', async function(){
+    ca.disabled = true;
+    var z = window.ZB ? await ZB.pts('partner_payout', { partner_id:cp.id }) : null;
+    toast(z && z.ok ? 'Ou resevwa ' + fmt(z.credited) + ' pwen' : 'Nou pa ka voye pwen yo kounye a');
+    smExtra();
+  });
 }
 function smTab(t){
   SM.tab = t;
@@ -3021,14 +3074,16 @@ async function smLoad(){
   var box = $('#sm-list'), pid = $('#sm-pk').value || SM.cur;
   box.innerHTML = '<p class="pd-note">K ap chaje…</p>';
   try{
-    var r = await sb.from('partner_items').select('id,name,price,category,image_url,gallery,status,available,ai_status,admin_note,created_at')
+    var r = await sb.from('partner_items').select('id,name,price,category,image_url,gallery,status,available,ai_status,admin_note,created_at,review_kind,age_min,blurred')
       .eq('partner_id', pid).order('created_at', { ascending:false }).limit(100);
     if(r.error) throw r.error; SM.items = r.data || [];
   }catch(e){ box.innerHTML = '<p class="pd-note">Pa t ka chaje pwodwi yo.</p>'; return; }
   $('#sm-tab-list').textContent = 'Pwodwi mwen yo' + (SM.items.length ? ' (' + SM.items.length + ')' : '');
   if(!SM.items.length){ box.innerHTML = '<p class="pd-note">Ou poko pibliye anyen.</p>'; return; }
   box.innerHTML = SM.items.map(function(x){
-    var st = x.status === 'approved' ? (x.available ? 'Pibliye' : 'Pibliye · kache') : x.status === 'rejected' ? 'Refize' : (x.ai_status === 'risk' || x.ai_status === 'unavailable') ? 'Ap tann administratè a' : 'Ap verifye';
+    var st = x.status === 'approved' ? (x.available ? 'Pibliye' : 'Pibliye · kache') : x.status === 'rejected' ? 'Refize' : (x.ai_status === 'risk' || x.ai_status === 'unavailable') ? ({ adult_request:'Demann voye bay avoka Zetwal la (pwodwi pou granmoun)', rum:'Administratè a ap deside si ròm sa a aksepte', banned_product:'Pwodwi sa a pa otorize sou Zetwal — administratè a ap gade l', banned:'Pwodwi sa a pa otorize sou Zetwal — administratè a ap gade l' }[x.review_kind] || 'Ap tann administratè a') : 'Ap verifye';
+    if(x.age_min) st += ' · ' + x.age_min + '+';
+    if(x.blurred) st += ' · foto flou';
     var u = safeImg(x.image_url);
     return '<div class="sm-row" data-id="' + esc(x.id) + '"><span class="im"' + (u ? ' style="background-image:url(' + esc(u) + ')"' : '') + '></span>'
       + '<div class="tx"><b>' + esc(x.name) + '</b><span>' + fmt(x.price) + ' HTG · ' + esc(st) + '</span>'
@@ -3620,6 +3675,11 @@ async function sendOrder(){
   if(!name){ toast('Ekri non ou anvan'); $('#o-name').focus(); return; }
   if(!tel){ toast('Nou bezwen yon nimewo'); return; }
   if(s.mode !== 'pickup' && !addr){ toast('Ki kote pou nou livre ?'); return; }
+  if(oProd.age_min){
+    var kid = false; try{ kid = !!(window.ZMinor && (ZMinor.active() || ZMinor.byBirth())); }catch(e){}
+    if(kid){ toast('Pwodwi sa a pou moun ki gen ' + oProd.age_min + ' an oswa plis'); return; }
+    if(!confirm('Pwodwi sa a pou moun ki gen omwen ' + oProd.age_min + ' an. Eske ou gen ' + oProd.age_min + ' an oswa plis ?')) return;
+  }
 
   var btn = $('#o-send'); btn.disabled = true; btn.textContent = 'K ap verifye…';
   if(s.pay){
@@ -7197,6 +7257,7 @@ function zrBuild(rec){
 })();
 
 </script>
+<script src="zcontract.js" defer></script>
 <script src="promo.js" defer></script>
 <script src="adrese.js" defer></script>
 </body>

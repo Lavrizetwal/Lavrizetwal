@@ -4823,6 +4823,33 @@ var loaded = { manje:false, pake:false };
 var ICON_V = '<svg viewBox="0 0 24 24"><path d="M4 9.5 12 5l8 4.5v9L12 23l-8-4.5v-9Z"/><path d="m4 9.5 8 4.5 8-4.5"/></svg>';
 var mState = { manje:{ q:'', cat:'', sort:'smart' }, pake:{ q:'', cat:'', sort:'smart' } };
 
+/* Majoration Zetwal : prix du partenaire + pourcentage, seulement quand l'administrateur l'a allumée */
+var MARKUP = { on:false, pct:10 }, markupP = null;
+function shownPrice(base){
+  base = Number(base) || 0;
+  return MARKUP.on ? Math.round(base * (1 + MARKUP.pct / 100) * 100) / 100 : base;
+}
+function applyMarkup(list){
+  (list||[]).forEach(function(x){
+    if(x._base == null) x._base = Number(x.price) || 0;
+    x.price = shownPrice(x._base);
+  });
+}
+function loadMarkup(force){
+  if(!sb) return Promise.resolve();
+  if(markupP && !force) return markupP;
+  markupP = sb.from('site_settings').select('key,value').in('key',['commission_on','markup_pct']).then(function(r){
+    var on = false, pct = 10;
+    (r.data||[]).forEach(function(row){
+      if(row.key === 'commission_on') on = String(row.value) === '1';
+      if(row.key === 'markup_pct' && /^\d{1,2}(\.\d{1,2})?$/.test(String(row.value))) pct = Math.min(50, parseFloat(row.value));
+    });
+    var changed = (on !== MARKUP.on || pct !== MARKUP.pct);
+    MARKUP.on = on; MARKUP.pct = pct;
+    if(changed){ applyMarkup(items); try{ ['manje','pake'].forEach(function(k){ if(loaded[k]) renderMarket(k); }); paintCart(); }catch(e){} }
+  }).catch(function(){});
+  return markupP;
+}
 async function loadMarket(kind){
   var body = $('#' + (kind==='manje'?'m':'p') + '-body');
   if(loaded[kind]){ renderMarket(kind); return; }
@@ -4839,6 +4866,8 @@ async function loadMarket(kind){
     var it = { data:[] };
     if(ids.length) it = await sb.from('partner_items').select('*').in('partner_id', ids)
       .eq('status','approved').order('position');
+    await loadMarkup();
+    applyMarkup(it.data);
     venues = (venues||[]).filter(function(x){ return x.kind !== kind; }).concat(v.data||[]);
     items  = (items||[]).filter(function(x){ return ids.indexOf(x.partner_id) < 0; }).concat(it.data||[]);
   }catch(e){ }
@@ -6498,10 +6527,11 @@ function renderMyItems(){
         }).join('') + '</select></div>'
     : '';
   var pend = spItems.filter(function(x){ return x.status === 'pending'; }).length;
-  box.innerHTML = pick
+  box.innerHTML = '<div id="sp-extra"></div>' + pick
     + '<div class="warn" style="margin-bottom:14px">Sa ou ajoute la <b>pa parèt tousuit</b>. '
       + 'Yon administratè gade l anvan, epi li mete l an liy.'
       + (pend ? ' Ou gen <b>' + pend + '</b> k ap tann.' : '') + '</div>'
+    + '<div id="sp-markhint"></div>'
     + '<div class="fld"><label for="sp-n">Non atik la</label><input type="text" id="sp-n" placeholder="'
       + (spPartner.kind === 'manje' ? 'Diri ak legim lalo' : 'Sak siman 42.5 kg') + '"></div>'
     + '<div class="two">'
@@ -6530,7 +6560,58 @@ function renderMyItems(){
     paintRole(); loadMyItems().then(renderMyItems);
   });
   $('#sp-add').addEventListener('click', addMyItem);
+  paintSpExtra();
 }
+/* Kontra siyen + kòb patnè a dwe (pwen) + pri kliyan an wè */
+async function paintSpExtra(){
+  var ex = $('#sp-extra'); if(!ex || !sb || !spPartner) return;
+  try{ await loadMarkup(); }catch(e){}
+  var mh = $('#sp-markhint');
+  if(mh) mh.innerHTML = MARKUP.on
+    ? '<div class="warn" style="margin-bottom:14px">Kliyan an wè <b>pri w + ' + MARKUP.pct + ' %</b>. Egzanp : ou mete 100 → li wè '
+      + fmt(shownPrice(100)) + '. Ou resevwa <b>tout pri w la</b> an pwen epi ou jwenn ' + MARKUP.pct + ' % an jeton.</div>' : '';
+  var html = '';
+  try{
+    var cr = await sb.rpc('contract_mine');
+    var mine = (cr.data||[]).filter(function(c){ return !c.partner_id || c.partner_id === spPartner.id; });
+    if(!mine.length){
+      html += '<div class="warn" style="margin-bottom:14px;border-color:rgba(230,195,92,.5)"><b>Kontra patnè a poko siyen.</b> '
+        + 'Li l epi siyen sou ekran an pou nou ka kontinye ak ou.'
+        + '<br><button class="btn btn-g" id="sp-sign" style="margin-top:10px;width:100%">Li epi siyen kontra a</button></div>';
+    } else {
+      html += '<div class="warn" style="margin-bottom:14px;border-color:rgba(0,224,138,.3)">Kontra siyen ✓ <button class="btn" id="sp-viewc" '
+        + 'style="margin-left:8px;padding:4px 10px">Wè kontra a</button></div>';
+    }
+    spContracts = mine;
+  }catch(e){}
+  if(MARKUP.on){
+    try{
+      var d = await sb.rpc('partner_due');
+      var due = d.data || {};
+      if(Number(due.points) > 0){
+        html += '<div class="warn" style="margin-bottom:14px;border-color:rgba(0,224,138,.4)"><b>' + fmt(due.points) + ' pwen</b> ap tann ou (' + (due.orders||0) + ' kòmand fini).'
+          + '<br><button class="btn btn-g" id="sp-cash" style="margin-top:10px;width:100%">Ranmase pwen yo</button></div>';
+      }
+    }catch(e){}
+  }
+  ex.innerHTML = html;
+  var sg = $('#sp-sign');
+  if(sg) sg.addEventListener('click', async function(){
+    if(!window.ZContract){ toast('Kontra a poko chaje — eseye ankò'); return; }
+    var r = await ZContract.open({ sb: sb, kind: spPartner.kind, name: (window._me && window._me.displayName) || '', biz: spPartner.name, addr: spPartner.address, partnerId: spPartner.id });
+    if(r){ toast('Kontra a siyen — mèsi'); paintSpExtra(); }
+  });
+  var vc = $('#sp-viewc');
+  if(vc) vc.addEventListener('click', function(){ if(window.ZContract && spContracts[0]) ZContract.show(spContracts[0]); });
+  var ca = $('#sp-cash');
+  if(ca) ca.addEventListener('click', async function(){
+    ca.disabled = true;
+    var z = window.ZB ? await ZB.pts('partner_payout', { partner_id: spPartner.id }) : null;
+    if(z && z.ok){ toast('Ou resevwa ' + fmt(z.credited) + ' pwen'); } else { toast('Nou pa ka voye pwen yo kounye a'); }
+    paintSpExtra();
+  });
+}
+var spContracts = [];
 async function addMyItem(){
   var n = ($('#sp-n').value||'').trim();
   if(!n){ toast('Ekri non atik la'); return; }
@@ -7396,7 +7477,7 @@ window.jTagAdd = function(t){
 };
 window.jTagDel = function(i){ jTags.splice(i,1); renderJTags(); };
 
-var jTarget = null;
+var jTarget = null, jSigned = null;
 window.jPick = function(k){ jTarget = k; $('#j-file').click(); };
 window.jUpload = async function(inp){
   var f = inp.files && inp.files[0]; inp.value = '';
@@ -7467,6 +7548,18 @@ $('#j-send').addEventListener('click', async function(){
   if(jKind === 'driver' && !jDocs.lisans){ toast('Voye foto lisans kondwi w'); return; }
   if(!jDocs.idantite){ toast('Voye foto kat idantite w'); return; }
 
+  /* Restoran ak magazen : kontra a dwe siyen sou ekran an anvan demann lan pati */
+  var contractId = null;
+  if(jKind !== 'driver'){
+    var who = (g('j-fn') + ' ' + g('j-ln')).trim();
+    if(jSigned && jSigned.kind === jKind && jSigned.biz === g('j-bn')){ contractId = jSigned.id; }
+    else {
+      if(!window.ZContract){ toast('Kontra a poko chaje — eseye ankò nan yon ti moman'); return; }
+      var sg = await ZContract.open({ sb: sb, kind: jKind, name: who, biz: g('j-bn'), addr: g('j-ba') });
+      if(!sg){ toast('Ou dwe siyen kontra a pou demann lan ka pati'); return; }
+      contractId = sg.id; jSigned = { id: sg.id, kind: jKind, biz: g('j-bn') };
+    }
+  }
   var btn = this; btn.disabled = true; btn.textContent = 'N ap voye…';
   var K = JK[jKind];
   var docs = Object.keys(jDocs).map(function(k){
@@ -7481,6 +7574,7 @@ $('#j-send').addEventListener('click', async function(){
     address:g('j-addr') || null, user_uid:(window._me && window._me.uid) || null,
     docs: docs
   };
+  if(contractId) row.contract_id = contractId;
   if(jKind === 'driver'){
     row.vehicle_type = g('j-vt') || 'moto';
     row.vehicle_make = g('j-vm') || null;
@@ -7518,7 +7612,7 @@ $('#j-send').addEventListener('click', async function(){
 /* ══ 17. DEPA ═════════════════════════════════════════════════ */
 buildRideCard(); price(); paintCart();
 loadConfig(); loadPtsRate(); openSharedFromURL();
-setInterval(function(){ if(!document.hidden) loadConfig(); }, 300000);
+setInterval(function(){ if(!document.hidden){ loadConfig(); loadMarkup(true); } }, 300000);
 
 })();
 </script>
@@ -7530,6 +7624,7 @@ if('serviceWorker' in navigator){
   });
 }
 </script>
+<script src="zcontract.js" defer></script>
 <script src="promo.js" defer></script>
 </body>
 </html>
