@@ -1419,6 +1419,11 @@ tbody tr:last-child td{border-bottom:none}
 .zp-ck li::before{content:"○ ";opacity:.5}.zp-ck li.ok::before{content:"✓ ";color:#00b36e;opacity:1}.zp-ck li.ok{opacity:.75}
 .zp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .zp-stats div{border:1px solid var(--line,rgba(128,128,128,.3));border-radius:12px;padding:10px 12px}.zp-stats b{display:block;font-size:1.5rem;color:#D4AF37}.zp-stats span{font-size:.72rem;opacity:.7}
+.zp-t{font-weight:700;margin:18px 0 8px}
+.zp-pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.zp-pg div{border:1px solid var(--line,rgba(128,128,128,.3));border-radius:12px;overflow:hidden;font-size:.74rem}.zp-pg i{display:block;aspect-ratio:1/1;background:rgba(128,128,128,.2) center/cover}.zp-pg span{display:block;padding:6px 8px}
+.zp-bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:.76rem}.zp-bar em{flex:0 0 38%;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zp-bar u{flex:1;height:9px;border-radius:5px;background:rgba(128,128,128,.2);overflow:hidden;text-decoration:none}.zp-bar u s{display:block;height:100%;background:#D4AF37;border-radius:5px}
+.zp-days{display:flex;align-items:flex-end;gap:4px;height:90px}.zp-days i{flex:1;background:#D4AF37;border-radius:4px 4px 0 0;min-height:3px}
 .zp-pop{animation:zpop .7s ease}@keyframes zpop{0%{transform:scale(1)}40%{transform:scale(1.04);box-shadow:0 0 0 6px rgba(212,175,55,.35)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.zp-pop{animation:none}}
 </style>
@@ -2307,7 +2312,12 @@ tbody tr:last-child td{border-bottom:none}
         <textarea id="zp-about" maxlength="600" rows="4" class="zp-ta"></textarea>
         <div class="zp-row"><button class="btn btn-gold" onclick="zpSaveAbout()">Enregistrer la présentation</button><a class="btn btn-ghost" href="zetwal.html" target="_blank" rel="noopener">Voir la page publique</a></div>
         <div class="zp-prog"><div class="zp-ring" id="zp-ring"><b id="zp-pct">0%</b></div><div><div class="zp-pt" id="zp-pt">Profil à compléter</div><ul class="zp-ck" id="zp-ck"></ul></div></div>
-        <div class="zp-stats"><div><b id="zp-np">—</b><span>produits Zetwal en ligne</span></div><div><b id="zp-nq">—</b><span>magasins partenaires actifs</span></div><div><b id="zp-nr">—</b><span>avis clients reçus</span></div></div>
+        <div class="zp-t">Produits Zetwal publiés</div><div class="zp-pg" id="zp-pg"></div>
+        <div class="zp-t">Économie de la boutique Zetwal</div>
+        <div class="zp-stats" id="zp-eco"></div>
+        <div class="zp-t">Produits les plus vendus</div><div id="zp-top"></div>
+        <div class="zp-t">14 derniers jours (chiffre d'affaires)</div><div class="zp-days" id="zp-days"></div>
+        <div class="zp-stats" style="margin-top:14px"><div><b id="zp-np">—</b><span>produits Zetwal en ligne</span></div><div><b id="zp-nq">—</b><span>magasins partenaires actifs</span></div><div><b id="zp-nr">—</b><span>avis clients reçus</span></div></div>
       </div>
     </section>
 
@@ -4540,8 +4550,26 @@ async function loadZPage(){
     (data||[]).forEach(x=>{ if(x.key==='zetwal_cover') ZP.cover=x.value||''; if(x.key==='zetwal_logo') ZP.logo=x.value||''; if(x.key==='zetwal_about') ZP.about=x.value||''; });
   }catch(e){}
   zpPaint();
+  zpEco();
   zpCount(['products'],'zp-np'); zpCount(['partners',{active:true}],'zp-nq');
   try{ const r=await db.rpc('review_admin_list',{p_limit:150}); if(!r.error) document.getElementById('zp-nr').textContent=(r.data||[]).length; }catch(e){}
+}
+async function zpEco(){
+  try{
+    const pr=await db.from('products').select('id,name,price,image_url,status').order('created_at',{ascending:false}).limit(60);
+    const g=document.getElementById('zp-pg'); const rows=pr.data||[];
+    g.innerHTML=rows.length?rows.map(p=>'<div><i style="background-image:url(\''+escH(p.image_url||'').replace(/'/g,'%27')+'\')"></i><span><b>'+escH(p.name)+'</b><br>'+fmtP(p.price||0)+' HTG'+(p.status!=='available'?' · '+escH(p.status):'')+'</span></div>').join(''):'<p class="card-sub">Aucun produit Zetwal publié.</p>';
+    const sl=await db.from('sales').select('product_name,quantity_sold,total_price,created_at').order('created_at',{ascending:false}).limit(1000);
+    const s=sl.data||[]; const rev=s.reduce((t,v)=>t+(v.total_price||0),0), un=s.reduce((t,v)=>t+(v.quantity_sold||0),0);
+    document.getElementById('zp-eco').innerHTML='<div><b>'+fmtP(rev)+'</b><span>HTG de ventes</span></div><div><b>'+s.length+'</b><span>ventes</span></div><div><b>'+un+'</b><span>unités vendues</span></div><div><b>'+(s.length?fmtP(Math.round(rev/s.length)):0)+'</b><span>HTG panier moyen</span></div>';
+    const by={}; s.forEach(v=>{ const k=v.product_name||'—'; by[k]=(by[k]||0)+(v.quantity_sold||0); });
+    const top=Object.entries(by).sort((x,y)=>y[1]-x[1]).slice(0,6), mx=top.length?top[0][1]:1;
+    document.getElementById('zp-top').innerHTML=top.length?top.map(t=>'<div class="zp-bar"><em>'+escH(t[0])+'</em><u><s style="width:'+Math.max(4,Math.round(t[1]*100/mx))+'%"></s></u><b>'+t[1]+'</b></div>').join(''):'<p class="card-sub">Pas encore de ventes.</p>';
+    const days=[]; for(let i=13;i>=0;i--){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-i); days.push({k:d.toDateString(),v:0,l:d.toLocaleDateString('fr-FR')}); }
+    s.forEach(v=>{ const k=new Date(v.created_at).toDateString(); const d=days.find(x=>x.k===k); if(d) d.v+=(v.total_price||0); });
+    const dm=Math.max(1,...days.map(d=>d.v));
+    document.getElementById('zp-days').innerHTML=days.map(d=>'<i title="'+d.l+' : '+fmtP(d.v)+' HTG" style="height:'+Math.max(3,Math.round(d.v*100/dm))+'%"></i>').join('');
+  }catch(e){}
 }
 async function zpSet(key,value){
   const {error}=await db.from('site_settings').upsert({key,value,updated_at:new Date().toISOString()},{onConflict:'key'});
