@@ -112,12 +112,14 @@ footer{margin:44px 0 0;padding:22px 0 calc(28px + env(safe-area-inset-bottom,0px
   }
   count('products?select=id', 'n-prod'); count('partners?select=id&active=eq.true', 'n-part');
   /* L'administrateur peut changer la couverture et le texte : site_settings (zetwal_cover, zetwal_about). */
-  fetch(U + '/rest/v1/site_settings?key=in.(zetwal_cover,zetwal_about)&select=key,value', { headers:H }).then(function(r){ return r.json(); }).then(function(rows){
+  fetch(U + '/rest/v1/site_settings?key=in.(zetwal_cover,zetwal_logo,zetwal_about)&select=key,value', { headers:H }).then(function(r){ return r.json(); }).then(function(rows){
     (rows || []).forEach(function(x){
       if(x.key === 'zetwal_cover' && safe(x.value)) document.getElementById('cover').style.backgroundImage = 'url("' + x.value + '")';
+      if(x.key === 'zetwal_logo' && safe(x.value)) document.getElementById('av').style.backgroundImage = 'url("' + x.value + '")';
       if(x.key === 'zetwal_about' && x.value && x.value.length < 800) document.getElementById('about').textContent = x.value;
     });
   }).catch(function(){});
+  try{ if(localStorage.getItem('zt_adm') === '1'){ var ed = document.createElement('a'); ed.href = 'admin.html#zpage'; ed.className = 'back'; ed.textContent = '✎ Modifye paj la'; ed.style.cssText = 'color:var(--gold);border-color:var(--g-45)'; document.querySelector('.top .wrap').appendChild(ed); } }catch(e){}
   document.getElementById('share').addEventListener('click', function(){
     var url = location.origin + location.pathname;
     if(navigator.share){ navigator.share({ title:'Zetwal Organisation', url:url }).catch(function(){}); return; }

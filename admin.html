@@ -1401,6 +1401,27 @@ tbody tr:last-child td{border-bottom:none}
 .dz-md th{background:var(--surface-2,#8881)}
 .dz-load{display:flex;align-items:center;gap:var(--s3);padding:var(--s4);color:var(--muted)}
 </style>
+<style id="zp-css">
+.zp-cover{height:clamp(130px,26vw,220px);border-radius:14px;background:#14234F center/cover no-repeat;position:relative;overflow:hidden}
+.zp-ed{position:absolute;right:10px;bottom:10px;backdrop-filter:blur(6px);background:rgba(20,35,79,.7)!important;color:#fff!important}
+.zp-id{display:flex;align-items:flex-end;gap:14px;margin:-44px 14px 12px;position:relative}
+.zp-av{width:92px;height:92px;border-radius:50%;border:4px solid var(--bg,#fff);background:#fff center/contain no-repeat;position:relative;overflow:hidden;flex:none;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.zp-edav{position:absolute;inset:auto 0 0 0;border:0;background:rgba(20,35,79,.78);color:#fff;font-size:.66rem;padding:5px 0;cursor:pointer}
+.zp-name{font-weight:700;font-size:1.05rem}.zp-sub{font-size:.76rem;opacity:.7}
+.zp-lb{display:block;font-size:.78rem;font-weight:600;margin:10px 0 6px}
+.zp-ta{width:100%;border-radius:12px;border:1px solid var(--line,rgba(128,128,128,.3));padding:10px 12px;font:inherit;background:transparent;color:inherit;resize:vertical}
+.zp-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px}
+.zp-prog{display:flex;gap:16px;align-items:center;padding:14px;border-radius:14px;border:1px solid var(--line,rgba(128,128,128,.3));margin-bottom:12px}
+.zp-ring{--p:0;width:74px;height:74px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(#D4AF37 calc(var(--p)*1%),rgba(128,128,128,.2) 0);position:relative;transition:--p .8s}
+.zp-ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--card,var(--bg,#fff))}
+.zp-ring b{position:relative;font-size:.95rem}
+.zp-pt{font-weight:700;margin-bottom:4px}.zp-ck{list-style:none;padding:0;margin:0;font-size:.78rem;display:grid;gap:2px}
+.zp-ck li::before{content:"○ ";opacity:.5}.zp-ck li.ok::before{content:"✓ ";color:#00b36e;opacity:1}.zp-ck li.ok{opacity:.75}
+.zp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.zp-stats div{border:1px solid var(--line,rgba(128,128,128,.3));border-radius:12px;padding:10px 12px}.zp-stats b{display:block;font-size:1.5rem;color:#D4AF37}.zp-stats span{font-size:.72rem;opacity:.7}
+.zp-pop{animation:zpop .7s ease}@keyframes zpop{0%{transform:scale(1)}40%{transform:scale(1.04);box-shadow:0 0 0 6px rgba(212,175,55,.35)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.zp-pop{animation:none}}
+</style>
 </head>
 <body>
 
@@ -2275,6 +2296,21 @@ tbody tr:last-child td{border-bottom:none}
       </div>
     </section>
 
+    <section class="panel" id="tab-zpage">
+      <div class="card" id="zp-card">
+        <div class="zp-cover" id="zp-cover"><button class="btn btn-ghost btn-sm zp-ed" onclick="zpPick('cover')">Changer la couverture</button></div>
+        <div class="zp-id">
+          <div class="zp-av" id="zp-av"><button class="zp-edav" onclick="zpPick('logo')" aria-label="Changer la photo de profil">Changer</button></div>
+          <div><div class="zp-name">ZETWAL ORGANISATION</div><div class="zp-sub">Inovasyon ak Ekselans · Gonayiv, Ayiti</div></div>
+        </div>
+        <label class="zp-lb" for="zp-about">Présentation (visible en haut de la page)</label>
+        <textarea id="zp-about" maxlength="600" rows="4" class="zp-ta"></textarea>
+        <div class="zp-row"><button class="btn btn-gold" onclick="zpSaveAbout()">Enregistrer la présentation</button><a class="btn btn-ghost" href="zetwal.html" target="_blank" rel="noopener">Voir la page publique</a></div>
+        <div class="zp-prog"><div class="zp-ring" id="zp-ring"><b id="zp-pct">0%</b></div><div><div class="zp-pt" id="zp-pt">Profil à compléter</div><ul class="zp-ck" id="zp-ck"></ul></div></div>
+        <div class="zp-stats"><div><b id="zp-np">—</b><span>produits Zetwal en ligne</span></div><div><b id="zp-nq">—</b><span>magasins partenaires actifs</span></div><div><b id="zp-nr">—</b><span>avis clients reçus</span></div></div>
+      </div>
+    </section>
+
     <!-- ═════ PARAMÈTRES ═════ -->
     <section class="panel" id="tab-settings">
       <div class="card" style="max-width:620px">
@@ -2905,6 +2941,7 @@ const NAV=[
     {id:'pointasks',label:'Demann pwen',icon:'send'},
     {id:'points',label:'Points clients',icon:'trophy'},
     {id:'promo',label:'Annonces & publicités',icon:'image'},
+    {id:'zpage',label:'Page Zetwal',icon:'star'},
     {id:'media',label:'Images du site',icon:'image'},
     {id:'settings',label:'Paramètres',icon:'settings'},
     {id:'access',label:'Accès temporaires',icon:'key'}
@@ -2944,6 +2981,7 @@ const TAB_META={
   travay:{t:'Travay',s:'Modération des annonces à Gonaïves'},
   points:{t:'Points clients',s:'Ajouter ou retirer des points'},
   promo:{t:'Annonces & publicités',s:'Bandeau doré, pubs image / vidéo, dates et public'},
+  zpage:{t:'Page Zetwal',s:'Votre profil officiel : photo, couverture et présentation'},
   media:{t:'Images du site',s:'Visuels des pages publiques'},
   settings:{t:'Paramètres',s:'Magasin, taux et citations'},
   access:{t:'Accès temporaires',s:'Sessions limitées dans le temps'}
@@ -3012,6 +3050,7 @@ window.switchTab = (name)=>{
   if(name==='calculator')    initCalculator();
   if(name==='settings')      initSettings();
   if(name==='media')         loadMedia();
+  if(name==='zpage')         loadZPage();
   if(name==='promo')         loadPromo();
   if(name==='machines')      { loadMachinesAdmin(); loadLavriPrices(); }
   if(name==='move')          loadMove();
@@ -3092,7 +3131,7 @@ async function bootSession(email, isAdmin, perms){
   if(isAdmin || (perms&&perms.indexOf('cashpay')>=0)) cpBadge();
   if(isAdmin || (perms&&perms.indexOf('travay')>=0)){ travayBadge(); setInterval(()=>{ try{ if(currentUser && !document.hidden) travayBadge(); }catch(e){} },90000); }
   if(!isAdmin && perms) applyTempAccessRestrictions(perms);
-  else { switchTab(isAdmin && location.hash==='#shopmod' ? 'shopmod' : 'home'); }
+  else { switchTab(isAdmin && location.hash==='#shopmod' ? 'shopmod' : isAdmin && location.hash==='#zpage' ? 'zpage' : 'home'); }
 }
 async function checkTempAccess(email){
   try{
@@ -4475,6 +4514,58 @@ window.saveMediaAlt=async(slot,val)=>{
   }catch(e){ toast('Modification impossible : '+rlsHint(e),'error'); }
 };
 window.loadMedia=loadMedia;
+
+/* ═════ PAGE ZETWAL (profil officiel : photo, couverture, présentation) ═════ */
+const ZP={cover:'',logo:'',about:''};
+function zpPaint(pop){
+  const c=document.getElementById('zp-cover'), a=document.getElementById('zp-av');
+  c.style.backgroundImage=ZP.cover?'url("'+ZP.cover+'")':'url(machine.jpg)';
+  a.style.backgroundImage='url("'+(ZP.logo||'logo.png')+'")';
+  const ta=document.getElementById('zp-about'); if(document.activeElement!==ta) ta.value=ZP.about||'';
+  const ck=[[!!ZP.cover,'Photo de couverture personnalisée'],[!!ZP.logo,'Photo de profil personnalisée'],[(ZP.about||'').length>=40,'Présentation d\u2019au moins 40 caractères']];
+  const n=ck.filter(x=>x[0]).length, pct=Math.round(n*100/ck.length);
+  document.getElementById('zp-ring').style.setProperty('--p',pct);
+  document.getElementById('zp-pct').textContent=pct+'%';
+  document.getElementById('zp-pt').textContent=pct===100?'Profil complet — beau travail !':'Encore '+(ck.length-n)+' étape'+(ck.length-n>1?'s':'')+' pour un profil complet';
+  document.getElementById('zp-ck').innerHTML=ck.map(x=>'<li class="'+(x[0]?'ok':'')+'">'+x[1]+'</li>').join('');
+  if(pop){ const card=document.getElementById(pop==='cover'?'zp-cover':'zp-av'); card.classList.remove('zp-pop'); void card.offsetWidth; card.classList.add('zp-pop'); }
+}
+async function zpCount(path,el){
+  try{ const r=await db.from(path[0]).select('id',{count:'exact',head:true}).match(path[1]||{}); if(r.count!=null) document.getElementById(el).textContent=r.count; }catch(e){}
+}
+async function loadZPage(){
+  try{ localStorage.setItem('zt_adm','1'); }catch(e){}
+  try{
+    const {data}=await db.from('site_settings').select('key,value').in('key',['zetwal_cover','zetwal_logo','zetwal_about']);
+    (data||[]).forEach(x=>{ if(x.key==='zetwal_cover') ZP.cover=x.value||''; if(x.key==='zetwal_logo') ZP.logo=x.value||''; if(x.key==='zetwal_about') ZP.about=x.value||''; });
+  }catch(e){}
+  zpPaint();
+  zpCount(['products'],'zp-np'); zpCount(['partners',{active:true}],'zp-nq');
+  try{ const r=await db.rpc('review_admin_list',{p_limit:150}); if(!r.error) document.getElementById('zp-nr').textContent=(r.data||[]).length; }catch(e){}
+}
+async function zpSet(key,value){
+  const {error}=await db.from('site_settings').upsert({key,value,updated_at:new Date().toISOString()},{onConflict:'key'});
+  if(error) throw error;
+}
+window.zpPick=function(kind){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
+  inp.onchange=async()=>{
+    const f=inp.files&&inp.files[0]; if(!f) return;
+    try{
+      toast('Envoi de la photo…','info');
+      const up=await uploadSiteImage(f,'zetwal',kind==='logo'?600:1600);
+      await zpSet(kind==='logo'?'zetwal_logo':'zetwal_cover',up.url);
+      ZP[kind]=up.url; zpPaint(kind); toast(kind==='logo'?'Photo de profil mise à jour ✓':'Couverture mise à jour ✓','success');
+    }catch(e){ toast('Échec : '+(e.message||e),'error'); }
+  };
+  inp.click();
+};
+window.zpSaveAbout=async function(){
+  const v=document.getElementById('zp-about').value.trim().slice(0,600);
+  try{ await zpSet('zetwal_about',v); ZP.about=v; zpPaint(); toast('Présentation enregistrée ✓','success'); }catch(e){ toast('Échec : '+(e.message||e),'error'); }
+};
+window.loadZPage=loadZPage;
+
 
 /* ════════════════════════════════════════════════════════════
    §12ter — MACHINES DE LA LAVERIE
