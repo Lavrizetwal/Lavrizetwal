@@ -2122,6 +2122,27 @@ tbody tr:last-child td{border-bottom:none}
       </div>
     </section>
     <section class="panel" id="tab-shopmod">
+      <div class="card" id="cm-card">
+        <div class="card-head">
+          <h3><span data-icon="settings"></span> Commission, majoration et jetons</h3>
+          <button class="btn btn-ghost btn-sm" onclick="loadCommission()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button>
+        </div>
+        <p class="card-sub">Quand la commission est <b>allumée</b>, le site affiche le prix du partenaire majoré (ex. 100 → 110 gourdes). Le partenaire reçoit 100 % de son prix en points (commandes payées en points) et Zetwal garde la majoration. Les jetons de jeu récompensent l'acheteur et le partenaire à chaque commande terminée.</p>
+        <label class="check" style="display:flex;gap:8px;align-items:center;margin:var(--s3) 0"><input type="checkbox" id="cm-on"> <span><b>Commission et majoration allumées</b> <small style="color:var(--muted)">(éteintes : les prix restent ceux des partenaires)</small></span></label>
+        <label class="check" style="display:flex;gap:8px;align-items:center;margin:var(--s3) 0"><input type="checkbox" id="cm-rw"> <span><b>Jetons de récompense allumés</b></span></label>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <div class="field"><label for="cm-mk">Majoration (%)</label><input type="number" id="cm-mk" class="input" min="0" max="50" step="0.5" style="width:120px"></div>
+          <div class="field"><label for="cm-rb">Jetons à l'acheteur (%)</label><input type="number" id="cm-rb" class="input" min="0" max="50" step="0.5" style="width:120px"></div>
+          <div class="field"><label for="cm-rp">Jetons au partenaire (%)</label><input type="number" id="cm-rp" class="input" min="0" max="50" step="0.5" style="width:120px"></div>
+        </div>
+        <button class="btn btn-gold btn-sm" onclick="saveCommission()">Enregistrer</button>
+        <p class="card-sub" id="cm-msg" role="status" style="margin-top:var(--s2)"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:var(--s3)">
+          <button class="btn btn-ghost btn-sm" onclick="loadContracts()">Contrats signés</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadPayouts()">Paiements aux partenaires</button>
+        </div>
+        <div id="cm-list" style="margin-top:var(--s3)"></div>
+      </div>
       <div class="card">
         <div class="card-head">
           <h3><span data-icon="alert"></span> Revue des produits associés (IA)</h3>
@@ -4795,7 +4816,8 @@ window.initJetons=()=>{ jtRecent(); jtTesters(); jtSalon(); jfStats(); };
 /* ═════════ Revue des produits associés (IA) ═════════ */
 const SM={rows:[],busy:{}};
 const SM_ST={risk:'Risque détecté',unavailable:'IA indisponible — à vérifier',null:'Pas encore analysé'};
-const SM_FLAG={armes:'Armes',drogues:'Drogues',medicaments:'Médicaments',contrefacon:'Contrefaçon',vole:'Produit volé',documents:'Documents officiels',adulte:'Contenu adulte',violence_haine:'Violence / haine',arnaque:'Arnaque',argent:'Argent / paiement',animaux_proteges:'Animaux protégés',produits_dangereux:'Produit dangereux',alcool_tabac:'Alcool / tabac',allegation_medicale:'Promesse médicale',donnees_perso:'Données personnelles',prix_incoherent:'Prix incohérent',hors_sujet:'Hors sujet',autre:'Autre risque'};
+const SM_FLAG={armes:'Armes',drogues:'Drogues',medicaments:'Médicaments',contrefacon:'Contrefaçon',vole:'Produit volé',documents:'Documents officiels',adulte:'Contenu adulte',violence_haine:'Violence / haine',arnaque:'Arnaque',argent:'Argent / paiement',animaux_proteges:'Animaux protégés',produits_dangereux:'Produit dangereux',alcool_tabac:'Alcool / tabac',allegation_medicale:'Promesse médicale',donnees_perso:'Données personnelles',prix_incoherent:'Prix incohérent',hors_sujet:'Hors sujet',autre:'Autre risque',tabac:'Tabac / cigarettes',alcool:'Alcool',rhum_a_valider:'Rhum à valider',politique:'Politique',discrimination:'Discrimination',photo_sexuelle:'Photo sexuelle',flou_conseille:'Flou conseillé'};
+const SM_KIND={adult_request:['Demande « objet pour adultes » — à transmettre à l\'avocat de Zetwal','var(--warn,#c77d00)'],banned_product:['Produit que Zetwal n\'associe pas (tabac / alcool)','var(--bad,#b3261e)'],rum:['Rhum : vous seul décidez s\'il est acceptable','var(--warn,#c77d00)'],banned:['Produit interdit (armes, drogues, politique, discrimination, violence)','var(--bad,#b3261e)']};
 const smImg=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
 window.smBadge=async()=>{ try{ const {data}=await db.rpc('zmod_admin_count'); const n=(data&&data.pending)||0; setBadge('shopmod',n,true); return data; }catch(e){ return null; } };
 window.loadShopMod=async()=>{
@@ -4804,6 +4826,7 @@ window.loadShopMod=async()=>{
   try{
     const {data,error}=await db.rpc('zmod_admin_inbox'); if(error) throw error;
     SM.rows=(data&&data.items)||[];
+    loadCommission();
     document.getElementById('sm-auto').checked=!!(data&&data.auto);
     setBadge('shopmod',(data&&data.pending)||0,true);
     smRender((data&&data.pending)||0);
@@ -4823,14 +4846,116 @@ function smRender(total){
       +'<p style="margin:4px 0">'+escH(r.description||'(pas de description)')+'</p>'
       +'<p style="margin:4px 0;color:var(--muted)">Vendeur : <b>'+escH(r.partner_name||'—')+'</b> · '+escH(r.partner_address||'adresse manquante')+'</p>'
       +'<p style="margin:6px 0"><span class="chip">'+st+'</span> '+flags+'</p>'
+      +(SM_KIND[r.review_kind]?'<p style="margin:6px 0;padding:8px 10px;border-radius:8px;border:1px solid '+SM_KIND[r.review_kind][1]+'"><b>'+SM_KIND[r.review_kind][0]+'</b></p>':'')
       +(r.ai_summary?'<p style="margin:4px 0"><b>Avis de l\'IA :</b> '+escH(r.ai_summary)+'</p>':'')
+      +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><label for="sm-age-'+r.id+'">Âge minimum</label>'
+        +'<select id="sm-age-'+r.id+'" class="input" style="width:auto" onchange="smAge(\''+r.id+'\',this.value)">'
+        +[0,18,21].map(a=>'<option value="'+a+'"'+((r.age_min||0)===a?' selected':'')+'>'+(a?a+' ans et plus':'Aucun')+'</option>').join('')+'</select>'
+        +(imgs.length?'<button class="btn btn-quiet btn-sm" onclick="smBlurOpen(\''+r.id+'\')">Flouter une photo</button>':'')
+        +(r.blurred?'<button class="btn btn-quiet btn-sm" onclick="smBlurUndo(\''+r.id+'\')">Annuler le flou</button>':'')
+      +'</div><div id="sm-blur-'+r.id+'"></div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:var(--s2)">'
         +'<button class="btn btn-gold btn-sm" onclick="smDecide(\''+r.id+'\',\'approve\')">Publier après vérification</button>'
         +'<button class="btn btn-ghost btn-sm" onclick="smDecide(\''+r.id+'\',\'reject\')">Refuser</button>'
         +'<button class="btn btn-quiet btn-sm" onclick="smRerun(\''+r.id+'\')">Relancer l\'IA</button>'
+        +((r.review_kind==='banned'||r.review_kind==='banned_product')?'<button class="btn btn-ghost btn-sm" style="color:var(--bad,#b3261e)" onclick="smBan(\''+r.partner_id+'\',\''+r.id+'\')">Bannir le partenaire</button>':'')
       +'</div></div>';
   }).join('');
 }
+window.smAge=async(id,v)=>{
+  try{ const {error}=await db.rpc('item_set_age',{p_id:id,p_age:parseInt(v,10)||0}); if(error) throw error; toast(v>0?'Âge minimum : '+v+' ans':'Aucune limite d\'âge','success'); }
+  catch(e){ toast('Réglage impossible : '+rlsHint(e),'error'); loadShopMod(); }
+};
+window.smBan=async(pid,itemId)=>{
+  const row=SM.rows.find(x=>x.id===itemId)||{};
+  if(!confirm('Bannir « '+(row.partner_name||'ce partenaire')+' » ? Sa boutique disparaît du site et ses produits en attente sont refusés. Pensez à informer les autorités concernées.')) return;
+  try{ const {error}=await db.rpc('partner_ban',{p_partner:pid,p_reason:'Partenaire banni : produit interdit détecté'}); if(error) throw error; toast('Partenaire banni','success'); }
+  catch(e){ toast('Bannissement impossible : '+rlsHint(e),'error'); }
+  loadShopMod();
+};
+/* Flouter une photo : l'originale reste en réserve (annulable), la version floutée la remplace sur le site */
+window.smBlurOpen=(id)=>{
+  const r=SM.rows.find(x=>x.id===id); if(!r) return;
+  const imgs=[r.image_url].concat(Array.isArray(r.gallery)?r.gallery:[]).map(smImg).filter(Boolean);
+  const box=document.getElementById('sm-blur-'+id); if(!box) return;
+  box.innerHTML='<p class="card-sub">Choisissez la photo à flouter :</p><div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +imgs.map((u,i)=>'<button class="btn btn-ghost btn-sm" style="padding:2px" onclick="smBlurDo(\''+id+'\','+i+')"><img src="'+u+'" alt="Photo '+(i+1)+'" style="width:72px;height:72px;object-fit:cover;border-radius:6px"></button>').join('')+'</div>';
+};
+window.smBlurDo=async(id,idx)=>{
+  const r=SM.rows.find(x=>x.id===id); if(!r||SM.busy[id]) return;
+  const imgs=[r.image_url].concat(Array.isArray(r.gallery)?r.gallery:[]).map(smImg).filter(Boolean);
+  const src=imgs[idx]; if(!src) return;
+  SM.busy[id]=1;
+  try{
+    const resp=await fetch(src,{mode:'cors'}); if(!resp.ok) throw new Error('lecture photo');
+    const bmp=await createImageBitmap(await resp.blob());
+    const W=Math.min(1200,bmp.width), H=Math.round(bmp.height*W/bmp.width);
+    const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+    const cx=cv.getContext('2d'); cx.filter='blur('+Math.max(18,Math.round(W/22))+'px)'; cx.drawImage(bmp,-W*0.05,-H*0.05,W*1.1,H*1.1);
+    const blob=await new Promise((ok,ko)=>cv.toBlob(b=>b?ok(b):ko(new Error('image')),'image/jpeg',0.82));
+    const path='flou/'+id+'/'+Date.now()+'-'+idx+'.jpg';
+    const up=await db.storage.from('partner-items').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'}); if(up.error) throw up.error;
+    const url=db.storage.from('partner-items').getPublicUrl(path).data.publicUrl;
+    const {error}=await db.rpc('item_blur_apply',{p_item:id,p_old:src,p_new:url}); if(error) throw error;
+    toast('Photo floutée','success');
+  }catch(e){ toast('Flou impossible : '+(e&&e.message?e.message:rlsHint(e)),'error'); }
+  delete SM.busy[id]; loadShopMod();
+};
+window.smBlurUndo=async(id)=>{
+  try{
+    const {data,error}=await db.rpc('item_blur_list',{p_item:id}); if(error) throw error;
+    for(const b of (data||[])){ const r=await db.rpc('item_blur_undo',{p_item:id,p_shown:b.shown}); if(r.error) throw r.error; }
+    toast('Flou annulé','success');
+  }catch(e){ toast('Annulation impossible : '+rlsHint(e),'error'); }
+  loadShopMod();
+};
+/* Commission, jetons, contrats, paiements */
+window.loadCommission=async()=>{
+  try{
+    const {data}=await db.from('site_settings').select('key,value').in('key',['commission_on','markup_pct','reward_on','reward_buyer_pct','reward_partner_pct']);
+    const m={}; (data||[]).forEach(r=>m[r.key]=r.value);
+    document.getElementById('cm-on').checked=m.commission_on==='1';
+    document.getElementById('cm-rw').checked=m.reward_on!=='0';
+    document.getElementById('cm-mk').value=m.markup_pct||'10';
+    document.getElementById('cm-rb').value=m.reward_buyer_pct||'10';
+    document.getElementById('cm-rp').value=m.reward_partner_pct||'10';
+  }catch(e){ const x=document.getElementById('cm-msg'); if(x) x.textContent='Réglages indisponibles.'; }
+};
+window.saveCommission=async()=>{
+  const pc=id=>{ const v=parseFloat(document.getElementById(id).value); return (v>=0&&v<=50)?String(v):null; };
+  const mk=pc('cm-mk'), rb=pc('cm-rb'), rp=pc('cm-rp');
+  const msg=document.getElementById('cm-msg');
+  if(mk===null||rb===null||rp===null){ msg.textContent='Chaque pourcentage doit être compris entre 0 et 50.'; return; }
+  const now=new Date().toISOString();
+  const rows=[['commission_on',document.getElementById('cm-on').checked?'1':'0'],['reward_on',document.getElementById('cm-rw').checked?'1':'0'],['markup_pct',mk],['reward_buyer_pct',rb],['reward_partner_pct',rp]]
+    .map(([key,value])=>({key,value,updated_at:now}));
+  try{ const {error}=await db.from('site_settings').upsert(rows,{onConflict:'key'}); if(error) throw error; msg.textContent='Enregistré.'; toast('Réglages enregistrés','success'); }
+  catch(e){ msg.textContent='Enregistrement impossible : '+rlsHint(e); }
+};
+const cmBox=()=>document.getElementById('cm-list');
+window.loadContracts=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('contract_admin_list'); if(error) throw error;
+    b.innerHTML=(data&&data.length)?'<table class="table"><thead><tr><th>Date</th><th>Signataire</th><th>Commerce</th><th>Type</th><th></th></tr></thead><tbody>'
+      +data.map(c=>'<tr><td>'+escH(new Date(c.signed_at).toLocaleDateString('fr-FR'))+'</td><td>'+escH(c.signer_name)+'<br><small>'+escH(c.user_email||'')+'</small></td><td>'+escH(c.biz_name||'—')+'</td><td>'+escH(c.kind||'')+'</td>'
+      +'<td><button class="btn btn-ghost btn-sm" onclick="viewContract(\''+c.id+'\')">Voir / imprimer</button></td></tr>').join('')+'</tbody></table>'
+      :'<p style="color:var(--muted)">Aucun contrat signé pour l\'instant.</p>';
+  }catch(e){ b.innerHTML=errorState('Contrats indisponibles','','loadContracts()',e.message); }
+};
+window.viewContract=async(id)=>{
+  try{ const {data,error}=await db.rpc('contract_admin_get',{p_id:id}); if(error||!data) throw error||new Error('introuvable'); if(window.ZContract) ZContract.show(data); }
+  catch(e){ toast('Contrat indisponible : '+rlsHint(e),'error'); }
+};
+window.loadPayouts=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('partner_payouts_admin'); if(error) throw error;
+    b.innerHTML=(data&&data.length)?'<table class="table"><thead><tr><th>Date</th><th>Partenaire</th><th>Prix de base</th><th>Points</th><th>État</th></tr></thead><tbody>'
+      +data.map(c=>'<tr><td>'+escH(new Date(c.created_at).toLocaleDateString('fr-FR'))+'</td><td>'+escH(c.partner_name||'—')+'</td><td>'+escH(String(c.base))+'</td><td>'+escH(String(c.points))+'</td><td>'+(c.status==='paid'?'Payé':'En cours')+'</td></tr>').join('')+'</tbody></table>'
+      :'<p style="color:var(--muted)">Aucun paiement pour l\'instant.</p>';
+  }catch(e){ b.innerHTML=errorState('Paiements indisponibles','','loadPayouts()',e.message); }
+};
 window.smDecide=async(id,dec)=>{
   if(SM.busy[id]) return;
   const note=null;
@@ -8719,6 +8844,7 @@ initColorPicker(); initWashTarifs();
 initAuth();
 </script>
 <script>window.ZPROMO_OFF=true;</script>
+<script src="zcontract.js" defer></script>
 <script src="promo.js" defer></script>
 </body>
 </html>
