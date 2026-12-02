@@ -2101,6 +2101,16 @@ function paintQuote(q){
 async function dailyQuote(){
   paintQuote(QUOTE_FALLBACK[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1]);
   if(!sb) return;
+  /* Sitasyon jou a se menm ak sa Zetwal Edu : chanje chak jou a 8 è (lè Gonayiv), admin chwazi l nan konsòl la (Sitasyon Edu) */
+  try{
+    var er = await sb.rpc('edu_quote_today');
+    var eq = er && er.data;
+    if(eq && eq.fr){
+      paintQuote({ text: eq.fr, author: eq.author + (eq.work ? ' · ' + eq.work + (eq.ref ? ', ' + eq.ref : '') : '') });
+      if(eq.next_at){ var ms = new Date(eq.next_at) - Date.now(); if(ms > 0 && ms < 864e5) setTimeout(dailyQuote, ms + 3000); }
+      return;
+    }
+  }catch(e){}
   try{
     var r = await Promise.all([
       sb.from('site_settings').select('value').eq('key','quote_week').single(),
