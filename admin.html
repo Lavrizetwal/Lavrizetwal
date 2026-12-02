@@ -4647,16 +4647,16 @@ window.ctDraw=function(){
   document.getElementById('ct-list').innerHTML=l.slice(0,80).map(q=>'<div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line,rgba(128,128,128,.25))'+(q.active?'':';opacity:.5')+'"><div><div>'+escH(q.fr)+'</div><small style="opacity:.7">'+escH(q.author)+(q.work?' · '+escH(q.work):'')+(q.ref?' '+escH(q.ref):'')+(q.verified?' · ✓ vérifiée':' · non vérifiée')+(q.active?'':' · masquée')+'</small></div><div style="display:flex;gap:6px;flex:none"><button class="btn btn-ghost btn-sm" onclick="ctEdit('+q.id+')">Modifier</button></div></div>').join('')+(l.length>80?'<p class="card-sub">+ '+(l.length-80)+' autres : affinez la recherche.</p>':'');
 };
 window.ctEdit=function(id){
-  const q=id?ctQ(id):{author:'',work:'',ref:'',fr:'',en:'',verified:false,active:true,note:''};
+  const q=id?ctQ(id):{author:'',work:'',ref:'',fr:'',en:'',verified:false,active:true,note:'',ex:'',exen:''};
   const f=(k,l,ta)=>'<label class="zp-lb">'+l+'</label>'+(ta?'<textarea class="zp-ta" id="cte-'+k+'" rows="3">':'<input class="zp-ta" id="cte-'+k+'" value="')+escH(q[k]||'')+(ta?'</textarea>':'">');
   document.getElementById('ct-modal').innerHTML='<div style="position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px"><div class="card" style="width:min(640px,100%);max-height:90vh;overflow:auto"><h3>'+(id?'Modifier':'Ajouter')+' une citation</h3>'
-    +f('author','Auteur')+f('work','Œuvre')+f('ref','Référence (livre, lettre, chapitre…)')+f('fr','Citation en français (version envoyée)',1)+f('en','Texte original / anglais (facultatif)',1)+f('note','Source / note de vérification')
+    +f('author','Auteur')+f('work','Œuvre')+f('ref','Référence (livre, lettre, chapitre…)')+f('fr','Citation en français (version envoyée)',1)+f('en','Texte original / anglais (facultatif)',1)+f('note','Source / note de vérification')+f('ex','Explication (français) — affichée au survol',1)+f('exen','Explication (anglais)',1)
     +'<label style="display:flex;gap:8px;margin-top:10px"><input type="checkbox" id="cte-verified"'+(q.verified?' checked':'')+'> Citation vérifiée sur une source</label><label style="display:flex;gap:8px;margin-top:6px"><input type="checkbox" id="cte-active"'+(q.active?' checked':'')+'> Active (peut être envoyée)</label>'
     +'<div class="zp-row"><button class="btn btn-gold" onclick="ctSave('+(id||'null')+')">Enregistrer</button><button class="btn btn-ghost" onclick="document.getElementById(\'ct-modal\').innerHTML=\'\'">Annuler</button></div></div></div>';
 };
 window.ctSave=async function(id){
   const v=k=>document.getElementById('cte-'+k).value;
-  const p={id:id,author:v('author'),work:v('work'),ref:v('ref'),fr:v('fr'),en:v('en'),note:v('note'),verified:document.getElementById('cte-verified').checked,active:document.getElementById('cte-active').checked,school:'stoic'};
+  const p={id:id,author:v('author'),work:v('work'),ref:v('ref'),fr:v('fr'),en:v('en'),note:v('note'),ex:v('ex'),exen:v('exen'),verified:document.getElementById('cte-verified').checked,active:document.getElementById('cte-active').checked,school:(id&&ctQ(id)?ctQ(id).school:'')||'stoic'};
   try{ const {error}=await db.rpc('edu_quote_admin_save',{p}); if(error) throw error; document.getElementById('ct-modal').innerHTML=''; toast('Citation enregistrée','success'); loadCitations(); }
   catch(e){ toast('Échec : '+(e.message||e),'error'); }
 };
