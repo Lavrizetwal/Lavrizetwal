@@ -2321,6 +2321,21 @@ tbody tr:last-child td{border-bottom:none}
       </div>
     </section>
 
+    <section class="panel" id="tab-citations">
+      <div class="card">
+        <div class="card-head"><h3><span data-icon="star"></span> Citation du jour</h3><button class="btn btn-ghost btn-sm" onclick="loadCitations()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button></div>
+        <p class="card-sub">La citation change chaque jour à 8 h (heure de Gonaïves). Sans choix de votre part, Zetwal prend automatiquement la citation utilisée il y a le plus longtemps. Choisissez ici celle de n'importe quel jour à venir.</p>
+        <div id="ct-today"></div>
+        <div class="zp-t">Planning des 14 prochains jours</div><div id="ct-plan"></div>
+      </div>
+      <div class="card" style="margin-top:var(--s4)">
+        <div class="card-head"><h3>Bibliothèque (<span id="ct-n">0</span>)</h3><button class="btn btn-gold btn-sm" onclick="ctEdit(null)">Ajouter une citation</button></div>
+        <input id="ct-q" class="zp-ta" style="margin-bottom:10px" rows="1" placeholder="Rechercher (auteur, mot, référence)…" oninput="ctDraw()">
+        <div id="ct-list"></div>
+      </div>
+      <div id="ct-modal"></div>
+    </section>
+
     <!-- ═════ PARAMÈTRES ═════ -->
     <section class="panel" id="tab-settings">
       <div class="card" style="max-width:620px">
@@ -2952,6 +2967,7 @@ const NAV=[
     {id:'points',label:'Points clients',icon:'trophy'},
     {id:'promo',label:'Annonces & publicités',icon:'image'},
     {id:'zpage',label:'Page Zetwal',icon:'star'},
+    {id:'citations',label:'Citations Edu',icon:'star'},
     {id:'media',label:'Images du site',icon:'image'},
     {id:'settings',label:'Paramètres',icon:'settings'},
     {id:'access',label:'Accès temporaires',icon:'key'}
@@ -2991,6 +3007,7 @@ const TAB_META={
   travay:{t:'Travay',s:'Modération des annonces à Gonaïves'},
   points:{t:'Points clients',s:'Ajouter ou retirer des points'},
   promo:{t:'Annonces & publicités',s:'Bandeau doré, pubs image / vidéo, dates et public'},
+  citations:{t:'Citations Edu',s:'Une citation par jour à 8 h (heure de Gonaïves) : bibliothèque et planning'},
   zpage:{t:'Page Zetwal',s:'Votre profil officiel : photo, couverture et présentation'},
   media:{t:'Images du site',s:'Visuels des pages publiques'},
   settings:{t:'Paramètres',s:'Magasin, taux et citations'},
@@ -3061,6 +3078,7 @@ window.switchTab = (name)=>{
   if(name==='settings')      initSettings();
   if(name==='media')         loadMedia();
   if(name==='zpage')         loadZPage();
+  if(name==='citations')     loadCitations();
   if(name==='promo')         loadPromo();
   if(name==='machines')      { loadMachinesAdmin(); loadLavriPrices(); }
   if(name==='move')          loadMove();
@@ -3134,14 +3152,14 @@ async function bootSession(email, isAdmin, perms){
   document.getElementById('who-av').textContent = (email[0]||'Z').toUpperCase();
   document.getElementById('who-role').textContent = isAdmin?'Administrateur':'Accès temporaire';
   buildNav(); paintIcons();
-  if(isAdmin) await checkSupaSession();
+  if(isAdmin){ try{ localStorage.setItem('zt_adm','1'); }catch(e){} await checkSupaSession(); }
   await Promise.all([loadProducts(),loadWashRecords(),loadSales(),loadOrders(),loadNotifications(),loadRates()]);
   loadStats();
   if(isAdmin){ try{ smBadge(); }catch(e){} }
   if(isAdmin || (perms&&perms.indexOf('cashpay')>=0)) cpBadge();
   if(isAdmin || (perms&&perms.indexOf('travay')>=0)){ travayBadge(); setInterval(()=>{ try{ if(currentUser && !document.hidden) travayBadge(); }catch(e){} },90000); }
   if(!isAdmin && perms) applyTempAccessRestrictions(perms);
-  else { switchTab(isAdmin && location.hash==='#shopmod' ? 'shopmod' : isAdmin && location.hash==='#zpage' ? 'zpage' : 'home'); }
+  else { switchTab(isAdmin && location.hash==='#shopmod' ? 'shopmod' : isAdmin && location.hash==='#zpage' ? 'zpage' : isAdmin && location.hash==='#citations' ? 'citations' : 'home'); }
 }
 async function checkTempAccess(email){
   try{
@@ -4593,6 +4611,55 @@ window.zpSaveAbout=async function(){
   try{ await zpSet('zetwal_about',v); ZP.about=v; zpPaint(); toast('Présentation enregistrée ✓','success'); }catch(e){ toast('Échec : '+(e.message||e),'error'); }
 };
 window.loadZPage=loadZPage;
+
+/* ═════ CITATIONS EDU ═════ */
+const CT={quotes:[],days:[],today:''};
+function ctPlus(d,n){const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10);}
+async function loadCitations(){
+  try{
+    const {data,error}=await db.rpc('edu_quote_admin_list'); if(error) throw error;
+    CT.quotes=data.quotes||[]; CT.days=data.days||[]; CT.today=data.today; ctDraw(); ctPlan();
+  }catch(e){ document.getElementById('ct-list').innerHTML=errorState('Citations indisponibles','','loadCitations()',e.message); }
+}
+function ctQ(id){ return CT.quotes.find(q=>q.id===id); }
+function ctPlan(){
+  const by={}; CT.days.forEach(x=>by[x.day]=x);
+  const opts='<option value="">— automatique —</option>'+CT.quotes.filter(q=>q.active).map(q=>'<option value="'+q.id+'">'+escH((q.author+' · '+q.fr).slice(0,90))+'</option>').join('');
+  const t=by[CT.today], tq=t&&ctQ(t.quote_id);
+  document.getElementById('ct-today').innerHTML=tq?'<blockquote style="margin:0 0 6px;font-size:1.05rem;font-weight:600">« '+escH(tq.fr)+' »</blockquote><div class="card-sub">— '+escH(tq.author)+(tq.ref?' · '+escH(tq.work||'')+' '+escH(tq.ref):'')+' · '+(t.set_by==='admin'?'choisie par un admin':'choix automatique')+'</div>':'<p class="card-sub">Pas encore de citation pour aujourd\'hui (elle est choisie à la première visite).</p>';
+  let h='<table class="table"><thead><tr><th>Jour</th><th>Citation</th></tr></thead><tbody>';
+  for(let i=0;i<14;i++){
+    const d=ctPlus(CT.today,i), x=by[d];
+    h+='<tr><td data-l="Jour">'+new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})+(i===0?' <b>(aujourd\'hui)</b>':'')+'</td><td data-l="Citation"><select class="zp-ta" style="padding:6px" onchange="ctSetDay(\''+d+'\',this.value)">'+opts.replace('value="'+(x?x.quote_id:'')+'"','value="'+(x?x.quote_id:'')+'" selected')+'</select>'+(x&&x.set_by==='auto'?' <small style="opacity:.6">auto</small>':'')+'</td></tr>';
+  }
+  document.getElementById('ct-plan').innerHTML=h+'</tbody></table>';
+}
+window.ctSetDay=async function(day,val){
+  try{ const {error}=await db.rpc('edu_quote_admin_set_day',{p_day:day,p_quote:val?parseInt(val,10):null}); if(error) throw error; toast('Planning mis à jour','success'); loadCitations(); }
+  catch(e){ toast('Échec : '+(e.message||e),'error'); }
+};
+window.ctDraw=function(){
+  const f=(document.getElementById('ct-q').value||'').toLowerCase();
+  const l=CT.quotes.filter(q=>!f||((q.author||'')+' '+(q.fr||'')+' '+(q.en||'')+' '+(q.ref||'')+' '+(q.work||'')).toLowerCase().includes(f));
+  document.getElementById('ct-n').textContent=CT.quotes.length;
+  document.getElementById('ct-list').innerHTML=l.slice(0,80).map(q=>'<div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line,rgba(128,128,128,.25))'+(q.active?'':';opacity:.5')+'"><div><div>'+escH(q.fr)+'</div><small style="opacity:.7">'+escH(q.author)+(q.work?' · '+escH(q.work):'')+(q.ref?' '+escH(q.ref):'')+(q.verified?' · ✓ vérifiée':' · non vérifiée')+(q.active?'':' · masquée')+'</small></div><div style="display:flex;gap:6px;flex:none"><button class="btn btn-ghost btn-sm" onclick="ctEdit('+q.id+')">Modifier</button></div></div>').join('')+(l.length>80?'<p class="card-sub">+ '+(l.length-80)+' autres : affinez la recherche.</p>':'');
+};
+window.ctEdit=function(id){
+  const q=id?ctQ(id):{author:'',work:'',ref:'',fr:'',en:'',verified:false,active:true,note:''};
+  const f=(k,l,ta)=>'<label class="zp-lb">'+l+'</label>'+(ta?'<textarea class="zp-ta" id="cte-'+k+'" rows="3">':'<input class="zp-ta" id="cte-'+k+'" value="')+escH(q[k]||'')+(ta?'</textarea>':'">');
+  document.getElementById('ct-modal').innerHTML='<div style="position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px"><div class="card" style="width:min(640px,100%);max-height:90vh;overflow:auto"><h3>'+(id?'Modifier':'Ajouter')+' une citation</h3>'
+    +f('author','Auteur')+f('work','Œuvre')+f('ref','Référence (livre, lettre, chapitre…)')+f('fr','Citation en français (version envoyée)',1)+f('en','Texte original / anglais (facultatif)',1)+f('note','Source / note de vérification')
+    +'<label style="display:flex;gap:8px;margin-top:10px"><input type="checkbox" id="cte-verified"'+(q.verified?' checked':'')+'> Citation vérifiée sur une source</label><label style="display:flex;gap:8px;margin-top:6px"><input type="checkbox" id="cte-active"'+(q.active?' checked':'')+'> Active (peut être envoyée)</label>'
+    +'<div class="zp-row"><button class="btn btn-gold" onclick="ctSave('+(id||'null')+')">Enregistrer</button><button class="btn btn-ghost" onclick="document.getElementById(\'ct-modal\').innerHTML=\'\'">Annuler</button></div></div></div>';
+};
+window.ctSave=async function(id){
+  const v=k=>document.getElementById('cte-'+k).value;
+  const p={id:id,author:v('author'),work:v('work'),ref:v('ref'),fr:v('fr'),en:v('en'),note:v('note'),verified:document.getElementById('cte-verified').checked,active:document.getElementById('cte-active').checked,school:'stoic'};
+  try{ const {error}=await db.rpc('edu_quote_admin_save',{p}); if(error) throw error; document.getElementById('ct-modal').innerHTML=''; toast('Citation enregistrée','success'); loadCitations(); }
+  catch(e){ toast('Échec : '+(e.message||e),'error'); }
+};
+window.loadCitations=loadCitations;
+
 
 
 /* ════════════════════════════════════════════════════════════
