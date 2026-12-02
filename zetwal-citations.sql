@@ -213,3 +213,8 @@ begin
 end $$;
 grant execute on function public.edu_quote_admin_stats() to authenticated;
 revoke execute on function public.edu_quote_admin_stats() from anon, public;
+
+-- Toutes les citations actives, publiques (page Edu « Toutes les citations »)
+create or replace function public.edu_quote_all() returns jsonb language sql stable security definer set search_path=public as $$
+  select coalesce(jsonb_agg(public.z_edu_qjson(q) order by q.sort,q.id),'[]'::jsonb) from public.edu_quotes q where q.active $$;
+grant execute on function public.edu_quote_all() to anon, authenticated;

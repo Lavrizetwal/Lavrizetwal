@@ -6468,7 +6468,7 @@ U("cit","Sitasyon","Citations","Quotes","Цитаты");
 U("citd","Yon sitasyon estwisyen chak jou a 8è nan maten (lè Gonayiv).","Une citation stoïcienne chaque jour à 8 h (heure de Gonaïves).","One Stoic quote every day at 8:00 (Gonaïves time).","Одна стоическая цитата каждый день в 8:00 (по времени Гонаив).");
 U("citToday","Sitasyon jodi a","Citation du jour","Quote of the day","Цитата дня");
 U("citNext","Pwochèn sitasyon nan","Prochaine citation dans","Next quote in","Следующая через");
-U("citHist","Sitasyon ki pase yo","Citations précédentes","Previous quotes","Прежние цитаты");
+U("citAll","Tout sitasyon yo","Toutes les citations","All quotes","Все цитаты");U("citHist","Sitasyon ki pase yo","Citations précédentes","Previous quotes","Прежние цитаты");
 U("citVer","Verifye","Vérifiée","Verified","Проверено");
 U("citOrig","Tèks angle (tradiksyon domèn piblik)","Texte anglais (traduction du domaine public)","English text (public-domain translation)","Английский текст (перевод из общественного достояния)");
 U("citTr","Vèsyon fransè a se tradiksyon Zetwal.","La version française est une traduction Zetwal.","The French version is a Zetwal translation.","Французская версия — перевод Zetwal.");
@@ -6486,7 +6486,10 @@ function citCard(q,big){var x=citText(q),src=(q.work?'<i>'+esc(q.work)+'</i>':''
  return'<figure class="qcard'+(big?" big":"")+'"><blockquote>« '+esc(x.p)+' »</blockquote><figcaption>— <b>'+esc(q.author)+'</b>'+(src?' · '+src:'')+(q.verified?' <span class="vf" title="'+esc(t("citOrig"))+'">✓ '+t("citVer")+'</span>':'')+'</figcaption>'+(big&&x.s?'<p class="qsec"><span>'+t(lang==="en"?"citFrLab":"citOrig")+'</span>'+esc(x.s)+'</p>':'')+'</figure>'}
 function citLeft(iso){var ms=new Date(iso)-new Date;if(ms<=0)return"…";var m=Math.floor(ms/6e4),h=Math.floor(m/60);return h+" h "+("0"+(m%60)).slice(-2)+" min"}
 function citView(){
- main.innerHTML='<h1 class="pt">📜 '+t("cit")+'</h1><p class="sub">'+t("citd")+'</p><div id="ct"><p>…</p></div><div id="ca"></div><h2 class="sec">'+t("citHist")+'</h2><div id="ch"></div><p class="sub" style="margin-top:14px">'+t("citTr")+'</p>';
+ main.innerHTML='<h1 class="pt">📜 '+t("cit")+'</h1><p class="sub">'+t("citd")+'</p><div id="ct"><p>…</p></div><div id="ca"></div><h2 class="sec">'+t("citHist")+'</h2><div id="ch"></div><h2 class="sec">'+t("citAll")+' <span id="cn2"></span></h2><input id="cs" class="qin" placeholder="'+esc(t("citSearch"))+'" style="width:100%;box-sizing:border-box;margin-bottom:8px"><div id="cl"><p class="sub">…</p></div><p class="sub" style="margin-top:14px">'+t("citTr")+'</p>';
+ var AQ=citCache("all");function paintAll(){var el=$("#cl");if(!el)return;if(!AQ||!AQ.length){el.innerHTML='<p class="sub">—</p>';return}var f=($("#cs").value||"").toLowerCase().trim();var L=AQ.filter(function(q){return !f||(q.author+" "+(q.work||"")+" "+q.fr+" "+(q.en||"")).toLowerCase().indexOf(f)>=0});$("#cn2").textContent="("+(f?L.length+"/":"")+AQ.length+")";el.innerHTML=L.length?L.map(function(q){return'<div class="qh">'+citCard(q,false)+'</div>'}).join(""):'<p class="sub">—</p>'}
+ if(AQ)paintAll();$("#cs").oninput=paintAll;
+ rpc("edu_quote_all").then(function(a){if(a&&a.length){AQ=a;citCache("all",a)}paintAll()}).catch(function(){paintAll()});
  var td=citCache("today");if(td)paintToday(td);
  rpc("edu_quote_today").then(function(q){if(!q){$("#ct").innerHTML='<p>'+t("citNone")+'</p>';return}citCache("today",q);paintToday(q)}).catch(function(){if(!td)$("#ct").innerHTML='<p>'+t("citNone")+'</p>'});
  var hs=citCache("hist");if(hs)paintHist(hs);
