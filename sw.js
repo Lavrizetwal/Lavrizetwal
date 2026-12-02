@@ -4,7 +4,7 @@
    move koneksyon. Li PA JANM kenbe done : pri, kòmand, pwen ak
    machin yo toujou soti dirèk nan sèvè a.
    ════════════════════════════════════════════════════════════════ */
-const VERSION = 'zetwal-v128';
+const VERSION = 'zetwal-v129';
 
 /* Paj ak fichye ki chaje depi telefòn nan */
 const SHELL = [
@@ -28,6 +28,8 @@ const SHELL = [
   '/zetwal.html',
   '/noel.js',
   '/edu-enigmes.js',
+  '/edu-enigmes2.js',
+  '/edu-enigmes3.js',
   '/manifest.json',
   '/logo-s.png',
   '/logo-192.png',
