@@ -218,3 +218,7 @@ revoke execute on function public.edu_quote_admin_stats() from anon, public;
 create or replace function public.edu_quote_all() returns jsonb language sql stable security definer set search_path=public as $$
   select coalesce(jsonb_agg(public.z_edu_qjson(q) order by q.sort,q.id),'[]'::jsonb) from public.edu_quotes q where q.active $$;
 grant execute on function public.edu_quote_all() to anon, authenticated;
+
+-- Explications (affichées au survol / au toucher) : colonnes + RPC (z_edu_qjson renvoie 'ex' et 'exen' ; edu_quote_admin_save accepte 'ex' / 'exen')
+alter table public.edu_quotes add column if not exists explain_fr text, add column if not exists explain_en text;
+-- (corps de z_edu_qjson et edu_quote_admin_save : voir la migration "edu_quote_explain" appliquée dans Supabase)

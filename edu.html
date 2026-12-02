@@ -251,6 +251,11 @@ footer{color:var(--mut)}footer b{color:var(--ink)}#hf{color:var(--gold-ink)!impo
 .qcard{margin:12px 0;padding:18px 20px;border-radius:12px;border:1px solid var(--line);border-left:6px solid var(--gold);background:var(--surface,#fff)}
 .qcard blockquote{margin:0;font:600 21px/1.5 var(--serif);color:var(--navy2)}.qcard.big blockquote{font-size:clamp(22px,3.4vw,30px)}
 .qcard figcaption{margin-top:10px;font-size:14px;color:var(--mut)}.vf{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#E5F4E6;color:#14301a;font-size:12px;font-weight:700}
+.qcard,.qhome{position:relative}.qcard blockquote:focus{outline:none}.qcard blockquote:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:4px}
+.qtip{display:none;position:absolute;left:10px;right:10px;top:calc(100% - 4px);z-index:30;padding:12px 14px;border-radius:10px;background:#101A33;color:#F3F5FA;border:1px solid var(--gold);box-shadow:0 12px 30px -8px rgba(0,0,0,.55);font:400 14px/1.55 var(--sans,system-ui);text-align:left;font-style:normal}
+.qtip .qex{margin:0 0 8px}.qtip .qsrc{font-size:13px;color:#E8D9A8}.qtip .vf{background:#1B3A22;color:#BFEACB}
+.qcard:hover>.qtip,.qcard:focus-within>.qtip,.qcard.open>.qtip,.qhome:hover>.qtip,.qhome:focus-within>.qtip,.qhome.open>.qtip{display:block}
+.hsub2{margin:6px auto 0;max-width:46ch;font-size:15px;opacity:.9}
 .qsec{margin:12px 0 0;font-size:14px;color:var(--mut);font-style:italic}.qsec span{display:block;font-style:normal;font-size:11px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:2px}
 .qlab{font:700 12px var(--sans);letter-spacing:.8px;text-transform:uppercase;color:var(--gold)}.qnx{font-size:13px;color:var(--mut)}
 .qh{margin:0}.qh .qlab{margin-top:10px}.qh .qcard blockquote{font-size:17px}
@@ -6465,10 +6470,10 @@ function paradoxView(Z){P.par=P.par||{};
  $$(".pcard",main).forEach(function(d){var id=d.getAttribute("data-id");$(".pr",d).onclick=function(){$(".prv",d).hidden=false;this.hidden=true;if(!P.par[id]){P.par[id]=1;addXp(2);touchDay();save();checkBadges()}}})}
 /* ---------- citations (une par jour à 8 h, heure de Gonaïves) ---------- */
 U("cit","Sitasyon","Citations","Quotes","Цитаты");
-U("citd","Yon sitasyon estwisyen chak jou a 8è nan maten (lè Gonayiv).","Une citation stoïcienne chaque jour à 8 h (heure de Gonaïves).","One Stoic quote every day at 8:00 (Gonaïves time).","Одна стоическая цитата каждый день в 8:00 (по времени Гонаив).");
+U("citd","Yon sitasyon chak jou a 8è nan maten (lè Gonayiv). Pase sourit la sou sitasyon an (oswa touche l) pou wè eksplikasyon ak sous la.","Une citation chaque jour à 8 h (heure de Gonaïves). Passe la souris sur la citation (ou touche-la) pour voir l'explication et la source.","One quote every day at 8:00 (Gonaïves time). Hover over the quote (or tap it) to see the explanation and source.","Одна цитата каждый день в 8:00 (по времени Гонаив). Наведите курсор на цитату (или коснитесь), чтобы увидеть пояснение и источник.");
 U("citToday","Sitasyon jodi a","Citation du jour","Quote of the day","Цитата дня");
 U("citNext","Pwochèn sitasyon nan","Prochaine citation dans","Next quote in","Следующая через");
-U("citAll","Tout sitasyon yo","Toutes les citations","All quotes","Все цитаты");U("citHist","Sitasyon ki pase yo","Citations précédentes","Previous quotes","Прежние цитаты");
+U("tag2","Atik, laboratwa, jwèt, enigm ak paradòks pou fè sèvo a travay, plis yon sitasyon chak jou ak eksplikasyon li.","Articles, laboratoires, jeux, énigmes et paradoxes pour faire travailler la tête, plus une citation par jour avec son explication.","Articles, labs, games, riddles and paradoxes to exercise your mind, plus a daily quote with its explanation.","Статьи, лаборатории, игры, загадки и парадоксы для ума, а также цитата дня с пояснением.");U("citAll","Tout sitasyon yo","Toutes les citations","All quotes","Все цитаты");U("citHist","Sitasyon ki pase yo","Citations précédentes","Previous quotes","Прежние цитаты");
 U("citVer","Verifye","Vérifiée","Verified","Проверено");
 U("citOrig","Tèks angle (tradiksyon domèn piblik)","Texte anglais (traduction du domaine public)","English text (public-domain translation)","Английский текст (перевод из общественного достояния)");
 U("citTr","Vèsyon fransè a se tradiksyon Zetwal.","La version française est une traduction Zetwal.","The French version is a Zetwal translation.","Французская версия — перевод Zetwal.");
@@ -6482,8 +6487,11 @@ U("citFrLab","Vèsyon fransè (tradiksyon Zetwal)","Version française (traducti
 function citCache(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem("zc_"+k)||"null");localStorage.setItem("zc_"+k,JSON.stringify(v))}catch(e){return null}}
 function rpc(name,body,tok){return fetch(SBU+"/rest/v1/rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json",apikey:SBK,Authorization:"Bearer "+(tok||SBK)},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&(j.message||j.hint))||"err");return j})})}
 function citText(q){var en=lang==="en";return{p:en?(q.en||q.fr):q.fr,s:en?q.fr:q.en}}
-function citCard(q,big){var x=citText(q),src=(q.work?'<i>'+esc(q.work)+'</i>':'')+(q.ref?', '+esc(q.ref):'');
- return'<figure class="qcard'+(big?" big":"")+'"><blockquote>« '+esc(x.p)+' »</blockquote><figcaption>— <b>'+esc(q.author)+'</b>'+(src?' · '+src:'')+(q.verified?' <span class="vf" title="'+esc(t("citOrig"))+'">✓ '+t("citVer")+'</span>':'')+'</figcaption>'+(big&&x.s?'<p class="qsec"><span>'+t(lang==="en"?"citFrLab":"citOrig")+'</span>'+esc(x.s)+'</p>':'')+'</figure>'}
+function citSrc(q){return(q.work?'<i>'+esc(q.work)+'</i>':'')+(q.ref?(q.work?', ':'')+esc(q.ref):'')}
+function citTip(q){var ex=lang==="en"?(q.exen||q.ex):q.ex,src=citSrc(q);if(!ex&&!src)return"";return'<div class="qtip" role="tooltip">'+(ex?'<p class="qex">'+esc(ex)+'</p>':'')+(src?'<div class="qsrc">📖 '+src+(q.verified?' <span class="vf">✓ '+t("citVer")+'</span>':'')+'</div>':'')+'</div>'}
+function citCard(q,big){var x=citText(q);
+ return'<figure class="qcard'+(big?" big":"")+'"><blockquote tabindex="0">« '+esc(x.p)+' »</blockquote><figcaption>— <b>'+esc(q.author)+'</b></figcaption>'+citTip(q)+(big&&x.s?'<p class="qsec"><span>'+t(lang==="en"?"citFrLab":"citOrig")+'</span>'+esc(x.s)+'</p>':'')+'</figure>'}
+document.addEventListener("click",function(e){var c=e.target.closest&&e.target.closest(".qcard,.qhome");$$(".qcard.open,.qhome.open").forEach(function(o){if(o!==c)o.classList.remove("open")});if(c&&c.querySelector(".qtip")&&matchMedia("(hover:none)").matches&&!c.classList.contains("open")){c.classList.add("open");if(c.tagName==="A")e.preventDefault()}});
 function citLeft(iso){var ms=new Date(iso)-new Date;if(ms<=0)return"…";var m=Math.floor(ms/6e4),h=Math.floor(m/60);return h+" h "+("0"+(m%60)).slice(-2)+" min"}
 function citView(){
  main.innerHTML='<h1 class="pt">📜 '+t("cit")+'</h1><p class="sub">'+t("citd")+'</p><div id="ct"><p>…</p></div><div id="ca"></div><h2 class="sec">'+t("citHist")+'</h2><div id="ch"></div><h2 class="sec">'+t("citAll")+' <span id="cn2"></span></h2><input id="cs" class="qin" placeholder="'+esc(t("citSearch"))+'" style="width:100%;box-sizing:border-box;margin-bottom:8px"><div id="cl"><p class="sub">…</p></div><p class="sub" style="margin-top:14px">'+t("citTr")+'</p>';
@@ -6500,7 +6508,7 @@ function citView(){
   if(localStorage.getItem("zt_adm")==="1"){$("#ca").innerHTML='<button class="btn sm" id="cb">🛠 '+t("citAdm")+'</button>';$("#cb").onclick=citAdmin}}
  function paintHist(h){var el=$("#ch");if(!el)return;el.innerHTML=(h&&h.length)?h.map(function(q){return'<div class="qh"><div class="qlab">'+new Date(q.day+"T12:00:00").toLocaleDateString(LCODE[lang],{day:"numeric",month:"short"})+'</div>'+citCard(q,false)+'</div>'}).join(""):'<p class="sub">—</p>'}}
 function homeQuote(){var h=$(".hero");if(!h)return;var d=document.createElement("a");d.href="#/k";d.className="qhome";d.style.textDecoration="none";d.style.color="inherit";d.style.display="block";
- function p(q){if(!q||!document.contains(h))return;var x=citText(q);d.innerHTML='<div class="qlab">📜 '+t("citToday")+'</div><blockquote>« '+esc(x.p)+' »</blockquote><div class="qwho">— '+esc(q.author)+(q.ref?' · '+esc(q.ref):'')+'</div>'}
+ function p(q){if(!q||!document.contains(h))return;var x=citText(q);d.innerHTML='<div class="qlab">📜 '+t("citToday")+'</div><blockquote>« '+esc(x.p)+' »</blockquote><div class="qwho">— '+esc(q.author)+'</div>'+citTip(q)}
  var c=citCache("today");if(c&&c.day)p(c);h.insertAdjacentElement("afterend",d);
  rpc("edu_quote_today").then(function(q){if(q){citCache("today",q);p(q)}}).catch(function(){})}
 /* Admin connecté sur Edu : choisir la citation (pont Firebase → Supabase, comme les autres pages) */
@@ -6533,7 +6541,7 @@ function home(){
  var okA=ART.filter(function(x){return !ageOf(x)&&x.q&&x.q.length}),qa=okA.length?okA[(d*7)%okA.length]:null,qq=qa?qa.q[d%qa.q.length]:null,gk=[];okA.forEach(function(x){(x.w||[]).forEach(function(k){if(G[k]&&gk.indexOf(k)<0)gk.push(k)})});var wk=gk.length?G[gk[(d*5)%gk.length]]:null;
  var qd=qq?'<h2 class="sec">'+t("qotd")+'</h2><p class="sub">'+t("qotdsub")+'</p><div class="box qd" id="qd"><div class="qq">'+esc(tr(qq.q))+'</div><div class="qo">'+qq.o.map(function(o,k){return'<button class="opt" data-k="'+k+'">'+esc(tr(o))+'</button>'}).join("")+'</div><div class="qf" id="qdf" aria-live="polite"></div></div>':"";
  var wd=wk?'<div class="wod"><span class="wl">'+t("wod")+'</span><b>'+esc(tr(wk.t))+'</b><span>'+esc(tr(wk.d))+'</span></div>':"";
- main.innerHTML='<section class="hero"><div class="hglyphs" aria-hidden="true"><i>π</i><i>∑</i><i>Ω</i><i>ℵ</i><i>é</i><i>Ж</i></div><h1>Zetwal Edu</h1><p>'+t("tag")+'</p><div class="hstats"><span><b>'+SUBJ.length+'</b> '+t("subj")+'</span><span><b>'+ART.length+'</b> '+t("avail")+'</span><span><b>4</b> '+t("nlang")+'</span></div></section>'+wd+qd+rankBar()+'<div class="vban"><span>'+t("becomevd")+'</span><a class="btn" href="#/v">'+t("becomev")+'</a></div>'+
+ main.innerHTML='<section class="hero"><div class="hglyphs" aria-hidden="true"><i>π</i><i>∑</i><i>Ω</i><i>ℵ</i><i>é</i><i>Ж</i></div><h1>Zetwal Edu</h1><p>'+t("tag")+'</p><p class="hsub2">'+t("tag2")+'</p><div class="hstats"><span><b>'+SUBJ.length+'</b> '+t("subj")+'</span><span><b>'+ART.length+'</b> '+t("avail")+'</span><span><b>4</b> '+t("nlang")+'</span></div></section>'+wd+qd+rankBar()+'<div class="vban"><span>'+t("becomevd")+'</span><a class="btn" href="#/v">'+t("becomev")+'</a></div>'+
  '<h2 class="sec">'+t("where")+'</h2><p class="sub">'+t("wheresub")+'</p><div class="lvs">'+lv+'</div>'+
  '<a class="enban" href="#/e"><i>🧩</i><span><b>'+t("enig")+'</b>'+t("enigd")+'</span><em>→</em></a><h2 class="sec">'+t("games")+'</h2>'+gameTiles()+'<h2 class="sec">'+t("daily")+'</h2>'+aLink(a)+
  '<h2 class="sec">'+t("subjt")+' · '+SUBJ.length+'</h2><div class="car big" id="hcar"><div class="car-in" style="animation-duration:'+(SUBJ.length*3.2)+'s"><div class="cg">'+sj+'</div><div class="cg clone" aria-hidden="true">'+sjc+'</div></div></div><p style="text-align:center"><a class="btn" href="#/all" style="text-decoration:none;display:inline-block">'+t("showall")+' ('+SUBJ.length+')</a></p>'+
