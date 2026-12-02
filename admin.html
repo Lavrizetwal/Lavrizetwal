@@ -2140,6 +2140,7 @@ tbody tr:last-child td{border-bottom:none}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:var(--s3)">
           <button class="btn btn-ghost btn-sm" onclick="loadContracts()">Contrats signés</button>
           <button class="btn btn-ghost btn-sm" onclick="loadPayouts()">Paiements aux partenaires</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadReviews()">Avis des clients</button>
         </div>
         <div id="cm-list" style="margin-top:var(--s3)"></div>
       </div>
@@ -4955,6 +4956,21 @@ window.loadPayouts=async()=>{
       +data.map(c=>'<tr><td>'+escH(new Date(c.created_at).toLocaleDateString('fr-FR'))+'</td><td>'+escH(c.partner_name||'—')+'</td><td>'+escH(String(c.base))+'</td><td>'+escH(String(c.points))+'</td><td>'+(c.status==='paid'?'Payé':'En cours')+'</td></tr>').join('')+'</tbody></table>'
       :'<p style="color:var(--muted)">Aucun paiement pour l\'instant.</p>';
   }catch(e){ b.innerHTML=errorState('Paiements indisponibles','','loadPayouts()',e.message); }
+};
+window.loadReviews=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('review_admin_list',{p_limit:150}); if(error) throw error;
+    b.innerHTML=(data&&data.length)?'<table class="table"><thead><tr><th>Date</th><th>Boutique</th><th>Note</th><th>Avis</th><th></th></tr></thead><tbody>'
+      +data.map(r=>'<tr'+(r.hidden?' style="opacity:.5"':'')+'><td>'+escH(new Date(r.created_at).toLocaleDateString('fr-FR'))+'</td><td>'+escH(r.partner_name||'—')+'</td><td>'+escH('★'.repeat(r.rating))+'</td>'
+        +'<td>'+escH(r.user_name||'Client')+' : '+escH(r.comment||'—')+(r.reply?'<br><small>Réponse : '+escH(r.reply)+'</small>':'')+'</td>'
+        +'<td><button class="btn btn-ghost btn-sm" onclick="reviewHide(\''+r.id+'\','+(r.hidden?'false':'true')+')">'+(r.hidden?'Rétablir':'Masquer')+'</button></td></tr>').join('')+'</tbody></table>'
+      :'<p style="color:var(--muted)">Aucun avis pour l\'instant.</p>';
+  }catch(e){ b.innerHTML=errorState('Avis indisponibles','','loadReviews()',e.message); }
+};
+window.reviewHide=async(id,h)=>{
+  try{ const {error}=await db.rpc('review_hide',{p_review:id,p_hidden:h}); if(error) throw error; toast(h?'Avis masqué':'Avis rétabli','success'); loadReviews(); }
+  catch(e){ toast('Action impossible : '+rlsHint(e),'error'); }
 };
 window.smDecide=async(id,dec)=>{
   if(SM.busy[id]) return;

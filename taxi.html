@@ -5067,6 +5067,7 @@ function openVenue(id, kind){
         + '<div class="vp-act"><button class="btn btn-o" id="share-v" type="button">Pataje</button>'
         + '<button class="btn btn-o" id="share-v-msg" type="button">Voye nan Mesaj</button></div>'
       + '</div></div>'
+    + '<div id="vp-rev" style="margin:0 0 14px"></div>'
     + (catKeys.length > 1 ? '<div class="ue-cats" role="tablist">' + catKeys.map(function(c,i){
         return '<button type="button" data-g="vc-' + i + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '')
     + (function(){
@@ -5092,6 +5093,7 @@ function openVenue(id, kind){
         })()
       : '<div class="empty">' + ICON_V + '<h3>Meni an poko ranpli</h3><p>Patnè sa a poko ajoute atik li yo.</p></div>');
   $('#back-v').addEventListener('click', function(){ openedVenue = null; renderMarket(kind); });
+  if(window.ZStore) ZStore.publicHTML(sb, v.id).then(function(h){ var r = $('#vp-rev'); if(r) r.innerHTML = h; }).catch(function(){});
   $('#share-v').addEventListener('click', function(){ shareVenue(v); });
   $('#share-v-msg').addEventListener('click', function(){
     if(!window._me){ toast('Konekte anvan pou w pataje'); return; }
@@ -6209,7 +6211,7 @@ if(auth) auth.onAuthStateChanged(async function(user){
   $('#a-st').textContent = status; $('#dr-st').textContent = status;
   pqWatch(user);
   $('#a-rides').style.display=''; $('#dr-rides').style.display='';
-  loadRole().then(function(){ if(ROLE.driver) loadJobs(); if(spPartner){ loadMyItems(); loadPartnerOrders(); } });
+  loadRole().then(function(){ if(ROLE.driver) loadJobs(); if(spPartner){ loadMyItems(); loadPartnerOrders(); } if(window.ZStore) ZStore.promptPending(sb); });
   if($('#r-name') && !$('#r-name').value) $('#r-name').value = name;
   loadMine();
   rtLoadMe();
@@ -6594,7 +6596,14 @@ async function paintSpExtra(){
       }
     }catch(e){}
   }
+  html += '<button class="btn btn-o" id="sp-wallb" type="button" style="width:100%;margin-bottom:14px">Mi, pwofil ak chif magazen mwen</button><div id="sp-wall" style="display:none;margin-bottom:16px"></div>';
   ex.innerHTML = html;
+  var wb = $('#sp-wallb');
+  if(wb) wb.addEventListener('click', function(){
+    var w = $('#sp-wall'); if(!w || !window.ZStore){ toast('Paj la poko chaje — eseye ankò'); return; }
+    var show = w.style.display === 'none'; w.style.display = show ? '' : 'none';
+    if(show) ZStore.dashboard({ sb: sb, partner: spPartner, uid: window._me && window._me.uid, el: w, onChange: function(){ try{ loadMarket(); }catch(e){} } });
+  });
   var sg = $('#sp-sign');
   if(sg) sg.addEventListener('click', async function(){
     if(!window.ZContract){ toast('Kontra a poko chaje — eseye ankò'); return; }
@@ -7625,6 +7634,7 @@ if('serviceWorker' in navigator){
 }
 </script>
 <script src="zcontract.js" defer></script>
+<script src="zstore.js" defer></script>
 <script src="promo.js" defer></script>
 </body>
 </html>

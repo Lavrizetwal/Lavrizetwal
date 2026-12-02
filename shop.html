@@ -1988,7 +1988,9 @@ header.hero{background:transparent!important}
     <div class="tabs2" id="sm-tabs">
       <button type="button" class="on" data-t="new">Nouvo pwodwi</button>
       <button type="button" data-t="list" id="sm-tab-list">Pwodwi mwen yo</button>
+      <button type="button" data-t="wall" id="sm-tab-wall">Mi ak chif mwen</button>
     </div>
+    <div id="sm-wall" style="display:none"></div>
     <div id="sm-new">
       <p class="hintline" style="margin:0 0 14px">Pran foto yo, mete non ak pri a, epi peze Pibliye. Yon IA tcheke piblikasyon an (lalwa, sekirite) : si tout bagay bon, li parèt nan Shop touswit. Sinon administratè a gade l anvan.</p>
       <div class="sm-photos" id="sm-photos"></div>
@@ -2685,6 +2687,7 @@ function card(p){
         +'<button class="qbtn" data-q="'+p.id+'" data-d="1">+</button></span>'
         +'<span class="qsub" data-s="'+p.id+'">'+fmt((it?it.qty:0)*(p.price||0))+' HTG</span>'
       +'</div>'
+      +'<button type="button" class="pc-vendor" data-zetwal="1" aria-label="Pwodwi Zetwal — wè paj Zetwal"><span class="vd-av"><img src="logo-s.png" alt="" width="22" height="22"></span><span style="min-width:0"><b>Zetwal</b></span></button>'
     +'</div></article>';
 }
 
@@ -2704,6 +2707,9 @@ function wireCards(){
     });
   });
   $$('#grid .qtybox').forEach(function(x){ x.addEventListener('click', function(e){ e.stopPropagation(); }); });
+  $$('#grid [data-zetwal]').forEach(function(b){
+    b.addEventListener('click', function(e){ e.stopPropagation(); location.href = 'zetwal.html'; });
+  });
   $$('#grid [data-vendor]').forEach(function(b){
     b.addEventListener('click', function(e){ e.stopPropagation(); openVendor(b.getAttribute('data-vendor')); });
   });
@@ -2890,6 +2896,7 @@ function openVendor(id){
       + '<br>Ou ka chwazi livrezon lakay oswa vin chèche pwodwi a nan magazen an.'
     + '</div>'
     + '<button class="btn btn-o" id="vd-share" type="button" style="margin:8px 0 14px">Pataje magazen an</button>'
+    + '<div id="vd-rev"></div>'
     + '<div class="dlab">' + its.length + ' pwodwi</div>'
     + (its.length ? '<div class="vd-grid">' + its.map(function(x){
         var u = safeImg(x.image_url);
@@ -2905,6 +2912,7 @@ function openVendor(id){
   });
   $('#vendor').classList.add('open'); $('#veil').classList.add('open'); $('#vendor').setAttribute('aria-hidden', 'false');
   try{ history.replaceState(null, '', location.pathname + location.search + '#vande=' + id); }catch(e){}
+  if(window.ZStore) ZStore.publicHTML(sb, id).then(function(h){ var r = $('#vd-rev'); if(r && $('#vendor').classList.contains('open')) r.innerHTML = h; }).catch(function(){});
 }
 $('#vd-x').addEventListener('click', function(){
   closeSides();
@@ -2976,12 +2984,19 @@ async function smExtra(){
     smExtra();
   });
 }
+function smWall(){
+  var pid = $('#sm-pk').value || SM.cur, cp = SM.partners.filter(function(p){ return p.id === pid; })[0] || SM.partners[0];
+  if(!cp || !window.ZStore){ $('#sm-wall').innerHTML = '<p class="pd-note">Paj la poko chaje — eseye ankò.</p>'; return; }
+  ZStore.dashboard({ sb:sb, partner:cp, uid:window._me && window._me.uid, el:$('#sm-wall'), onChange:function(){ loadMarketItems(); } });
+}
 function smTab(t){
   SM.tab = t;
   $$('#sm-tabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-t') === t); });
   $('#sm-new').style.display = t === 'new' ? '' : 'none';
   $('#sm-list').style.display = t === 'list' ? '' : 'none';
+  $('#sm-wall').style.display = t === 'wall' ? '' : 'none';
   if(t === 'list') smLoad();
+  if(t === 'wall') smWall();
 }
 function smCompress(file){
   return new Promise(function(res, rej){
@@ -3116,7 +3131,7 @@ $('#sm-list').addEventListener('click', async function(ev){
   }catch(e){ toast('Pa t mache — eseye ankò'); }
 });
 $('#sm-tabs').addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('button'); if(b) smTab(b.getAttribute('data-t')); });
-$('#sm-pk').addEventListener('change', function(){ SM.cur = this.value; var cp = SM.partners.filter(function(p){ return p.id === SM.cur; })[0]; if(cp) $('#sm-sub').textContent = cp.name + (cp.address ? ' · ' + cp.address : ''); if(SM.tab === 'list') smLoad(); });
+$('#sm-pk').addEventListener('change', function(){ SM.cur = this.value; var cp = SM.partners.filter(function(p){ return p.id === SM.cur; })[0]; if(cp) $('#sm-sub').textContent = cp.name + (cp.address ? ' · ' + cp.address : ''); if(SM.tab === 'list') smLoad(); if(SM.tab === 'wall') smWall(); });
 $('#sm-go').addEventListener('click', smSubmit);
 $('#sm-x').addEventListener('click', closeSides);
 $('#a-shopm').addEventListener('click', smOpen);
@@ -3166,6 +3181,7 @@ function openDetail(id){
         +(d>0?'Disponib nan '+d+' jou':'Disponib byen vit')
         +(availDate(p)?' · '+availDate(p):'')+'</div>' : '')
     +(p.description?'<p class="ddesc">'+esc(p.description)+'</p>':'')
+    +'<a class="pd-sel" href="zetwal.html" style="text-decoration:none"><span class="vd-av"><img src="logo-s.png" alt="" width="38" height="38"></span><span style="min-width:0"><small>Pwodwi</small><b>Zetwal</b></span><span style="margin-left:auto;font-size:.7rem;color:var(--gold-ink);white-space:nowrap">Konnen Zetwal</span></a>'
     +'<div class="dgrid">'
       +'<div class="dcell"><div class="dlab">Stòk</div><div class="dv" style="color:'
         +((p.stock_quantity||0)>0?'var(--ok)':'var(--bad)')+'">'
@@ -4227,6 +4243,7 @@ if(auth) auth.onAuthStateChanged(async function(user){
   await cartLoadCloud(user.uid);
   await loadMyOrders(user.email);
   smRole();
+  if(window.ZStore) ZStore.promptPending(sb);
   paintPointsLine();
 });
 
@@ -7258,6 +7275,7 @@ function zrBuild(rec){
 
 </script>
 <script src="zcontract.js" defer></script>
+<script src="zstore.js" defer></script>
 <script src="promo.js" defer></script>
 <script src="adrese.js" defer></script>
 </body>
