@@ -10,7 +10,7 @@
       var st=document.createElement('style'); st.id='zal-css';
       st.textContent='#zalert{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:9000;max-width:min(560px,calc(100vw - 24px));width:max-content;'
         +'display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:#1b1f2e;color:#fff;border:2px solid #f0b429;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 14px/1.35 system-ui,sans-serif}'
-        +'#zalert.risk{border-color:#ff5a4d}#zalert a{color:#1b1f2e;background:#f0b429;padding:8px 12px;border-radius:10px;text-decoration:none;white-space:nowrap}'
+        +'#zalert[hidden]{display:none}#zalert.risk{border-color:#ff5a4d}#zalert a{color:#1b1f2e;background:#f0b429;padding:8px 12px;border-radius:10px;text-decoration:none;white-space:nowrap}'
         +'#zalert button{background:none;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:4px 6px}';
       document.head.appendChild(st);
     }
