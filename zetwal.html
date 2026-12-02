@@ -38,6 +38,13 @@ h2{font-family:var(--serif);font-size:1.45rem;margin:34px 0 12px}
 .st{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg-2)}
 .st b{display:block;font-family:var(--serif);font-size:1.7rem;color:var(--gold);line-height:1.1}
 .st span{font-size:.72rem;color:var(--ink-3)}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pg a{display:block;border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:var(--ink);background:var(--bg-2)}
+.pg a:hover{border-color:var(--g-45)}
+.pg .im{aspect-ratio:1/1;background:var(--bg-3) center/cover no-repeat}
+.pg .tx{padding:9px 11px}.pg b{display:block;font-size:.82rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg span{font-size:.78rem;color:var(--gold)}.pg small{display:block;font-size:.66rem;color:var(--ink-3)}
+.pg .em{grid-column:1/-1;color:var(--ink-3);font-size:.85rem}
 .svc{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
 .svc a{display:block;border:1px solid var(--line);border-radius:14px;padding:14px;text-decoration:none;color:var(--ink);background:var(--bg-2)}
 .svc a:hover{border-color:var(--g-45)}
@@ -69,7 +76,13 @@ footer{margin:44px 0 0;padding:22px 0 calc(28px + env(safe-area-inset-bottom,0px
   <div class="stats" aria-live="polite">
     <div class="st"><b id="n-prod">—</b><span>pwodwi Zetwal nan Shop</span></div>
     <div class="st"><b id="n-part">—</b><span>magazen patnè aktif</span></div>
+    <div class="st"><b id="n-pi">—</b><span>pwodwi patnè verifye</span></div>
+    <div class="st"><b id="n-rv">—</b><span>avi kliyan</span></div>
   </div>
+
+  <h2>Pwodwi Zetwal yo</h2>
+  <div class="pg" id="pg"><p class="em">K ap chaje…</p></div>
+  <p style="margin-top:10px"><a href="shop.html" style="font-size:.82rem">Wè tout katalòg la nan Shop →</a></p>
 
   <h2>Sèvis nou yo</h2>
   <div class="svc">
@@ -110,7 +123,17 @@ footer{margin:44px 0 0;padding:22px 0 calc(28px + env(safe-area-inset-bottom,0px
       var m = /\/(\d+)$/.exec(r.headers.get('content-range') || ''); if(m) document.getElementById(el).textContent = m[1];
     }).catch(function(){});
   }
-  count('products?select=id', 'n-prod'); count('partners?select=id&active=eq.true', 'n-part');
+  count('products?select=id', 'n-prod'); count('partner_items?select=id&status=eq.approved&available=eq.true', 'n-pi');
+  fetch(U + '/rest/v1/rpc/zetwal_public_stats', { method:'POST', headers:Object.assign({ 'Content-Type':'application/json' }, H), body:'{}' }).then(function(r){ return r.json(); }).then(function(j){ if(j && j.reviews != null) document.getElementById('n-rv').textContent = j.reviews; }).catch(function(){});
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  fetch(U + '/rest/v1/products?select=id,name,price,image_url,status&status=in.(available,coming)&order=created_at.desc&limit=24', { headers:H }).then(function(r){ return r.json(); }).then(function(rows){
+    var g = document.getElementById('pg');
+    if(!rows || !rows.length || rows.error){ g.innerHTML = '<p class="em">Poko gen pwodwi Zetwal pibliye.</p>'; return; }
+    g.innerHTML = rows.map(function(p){
+      var im = safe(p.image_url);
+      return '<a href="shop.html?p=' + encodeURIComponent(p.id) + '"><div class="im"' + (im ? ' style="background-image:url(\'' + im.replace(/'/g, '%27') + '\')"' : '') + '></div><div class="tx"><b>' + esc(p.name) + '</b><span>' + Number(p.price || 0).toLocaleString('fr-FR') + ' HTG</span>' + (p.status === 'coming' ? '<small>Byento disponib</small>' : '') + '</div></a>';
+    }).join('');
+  }).catch(function(){ document.getElementById('pg').innerHTML = '<p class="em">Pa ka chaje pwodwi yo kounye a.</p>'; }); count('partners?select=id&active=eq.true', 'n-part');
   /* L'administrateur peut changer la couverture et le texte : site_settings (zetwal_cover, zetwal_about). */
   fetch(U + '/rest/v1/site_settings?key=in.(zetwal_cover,zetwal_logo,zetwal_about)&select=key,value', { headers:H }).then(function(r){ return r.json(); }).then(function(rows){
     (rows || []).forEach(function(x){
