@@ -246,6 +246,21 @@ footer{color:var(--mut)}footer b{color:var(--ink)}#hf{color:var(--gold-ink)!impo
 .plist{display:grid;gap:10px}.pcard{border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);padding:12px 14px}.pcard summary{cursor:pointer;display:flex;align-items:center;gap:10px;font-size:17px;list-style:none}.pcard summary::-webkit-details-marker{display:none}.pcard summary i{font-style:normal;font-size:24px}.pcard summary em{margin-left:auto;font-style:normal;font-size:13px;color:#2F7D32}.pcard .ps{margin:10px 0}.prv{margin-top:10px;padding:12px;border-radius:8px;background:var(--hl,#FFF4D6);border-left:4px solid var(--gold)}.prv p{margin:4px 0 0}
 .enban{display:flex;align-items:center;gap:14px;margin:18px 0 0;padding:16px 18px;border-radius:12px;text-decoration:none;color:#fff;background:linear-gradient(135deg,var(--navy),var(--navy2));border:2px solid var(--gold)}.enban i{font-style:normal;font-size:34px}.enban span{flex:1;font-size:14px}.enban b{display:block;font-family:var(--serif);font-size:20px;color:var(--gold)}.enban em{font-style:normal;font-size:24px;color:var(--gold)}
 </style>
+<style>
+.qcard{margin:12px 0;padding:18px 20px;border-radius:12px;border:1px solid var(--line);border-left:6px solid var(--gold);background:var(--surface,#fff)}
+.qcard blockquote{margin:0;font:600 21px/1.5 var(--serif);color:var(--navy2)}.qcard.big blockquote{font-size:clamp(22px,3.4vw,30px)}
+.qcard figcaption{margin-top:10px;font-size:14px;color:var(--mut)}.vf{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#E5F4E6;color:#14301a;font-size:12px;font-weight:700}
+.qsec{margin:12px 0 0;font-size:14px;color:var(--mut);font-style:italic}.qsec span{display:block;font-style:normal;font-size:11px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:2px}
+.qlab{font:700 12px var(--sans);letter-spacing:.8px;text-transform:uppercase;color:var(--gold)}.qnx{font-size:13px;color:var(--mut)}
+.qh{margin:0}.qh .qlab{margin-top:10px}.qh .qcard blockquote{font-size:17px}
+.qhome{margin:16px 0;padding:16px 20px;border-radius:12px;border:2px solid var(--gold);background:linear-gradient(135deg,var(--surface,#fff),var(--hl,#FFF4D6))}
+.qhome blockquote{margin:6px 0;font:600 clamp(18px,2.6vw,24px)/1.45 var(--serif);color:var(--navy2)}.qhome .qwho{font-size:13px;color:var(--mut)}
+.qmask{position:fixed;inset:0;z-index:90;background:rgba(5,10,30,.6);display:grid;place-items:center;padding:16px}
+.qbox{width:min(720px,100%);max-height:88vh;overflow:auto;background:var(--paper);border-radius:12px;padding:18px 20px;border:2px solid var(--gold)}
+.qin{width:100%;padding:10px 12px;border-radius:8px;border:2px solid var(--line);margin:8px 0;background:var(--surface,#fff);color:var(--ink)}
+.qi{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px}.qi small{display:block;color:var(--mut);margin-top:2px}.qbt{display:flex;gap:6px;flex:none;flex-wrap:wrap}
+@media(max-width:640px){.qi{flex-direction:column;align-items:stretch}}
+</style>
 <script src="edu-enigmes.js"></script>
 <script src="noel.js" defer></script>
 </head>
@@ -6305,10 +6320,66 @@ function einsteinView(Z){var E=Z.E;P.enig=P.enig||{};
 function paradoxView(Z){P.par=P.par||{};
  main.innerHTML='<h1 class="pt">♾️ '+t("ePar")+'</h1><p class="sub">'+t("eThink")+'</p>'+eTabs("p")+'<div class="plist">'+Z.P.map(function(p){return'<details class="pcard" data-id="'+p.id+'"><summary><i>'+p.ic+'</i><b>'+esc(tr(L(p.t[0],p.t[1],p.t[2],p.t[3])))+'</b>'+(P.par[p.id]?'<em>✓ '+t("eSeen")+'</em>':'')+'</summary><p class="ps">'+esc(tr(L(p.s[0],p.s[1],p.s[2],p.s[3])))+'</p><button class="btn sm pr">'+t("eReveal")+'</button><div class="prv" hidden><b>'+t("eWhy")+'</b><p>'+esc(tr(L(p.r[0],p.r[1],p.r[2],p.r[3])))+'</p></div></details>'}).join("")+'</div>';
  $$(".pcard",main).forEach(function(d){var id=d.getAttribute("data-id");$(".pr",d).onclick=function(){$(".prv",d).hidden=false;this.hidden=true;if(!P.par[id]){P.par[id]=1;addXp(2);touchDay();save();checkBadges()}}})}
+/* ---------- citations (une par jour à 8 h, heure de Gonaïves) ---------- */
+U("cit","Sitasyon","Citations","Quotes","Цитаты");
+U("citd","Yon sitasyon estwisyen chak jou a 8è nan maten (lè Gonayiv).","Une citation stoïcienne chaque jour à 8 h (heure de Gonaïves).","One Stoic quote every day at 8:00 (Gonaïves time).","Одна стоическая цитата каждый день в 8:00 (по времени Гонаив).");
+U("citToday","Sitasyon jodi a","Citation du jour","Quote of the day","Цитата дня");
+U("citNext","Pwochèn sitasyon nan","Prochaine citation dans","Next quote in","Следующая через");
+U("citHist","Sitasyon ki pase yo","Citations précédentes","Previous quotes","Прежние цитаты");
+U("citVer","Verifye","Vérifiée","Verified","Проверено");
+U("citOrig","Tèks angle (tradiksyon domèn piblik)","Texte anglais (traduction du domaine public)","English text (public-domain translation)","Английский текст (перевод из общественного достояния)");
+U("citTr","Vèsyon fransè a se tradiksyon Zetwal.","La version française est une traduction Zetwal.","The French version is a Zetwal translation.","Французская версия — перевод Zetwal.");
+U("citCopy","Kopye","Copier","Copy","Копировать");U("citCopied","Kopye ✓","Copié ✓","Copied ✓","Скопировано ✓");U("citNone","Pa gen sitasyon jodi a.","Pas de citation pour le moment.","No quote yet.","Пока нет цитаты.");
+U("citAdm","Admin : chwazi sitasyon an","Admin : choisir la citation","Admin: choose the quote","Админ: выбрать цитату");
+U("citLogin","Konekte ak kont admin ou sou Zetwal anvan.","Connecte-toi d'abord avec ton compte admin Zetwal.","Sign in first with your Zetwal admin account.","Сначала войди под админ-аккаунтом Zetwal.");
+U("citMfa","Verifikasyon admin obligatwa : louvri admin.html, konfime ou, epi tounen.","Vérification admin requise : ouvre admin.html, valide-toi, puis reviens ici.","Admin check required: open admin.html, verify yourself, then come back.","Нужна проверка админа: открой admin.html, подтверди себя и вернись.");
+U("citDenied","Se sèlman administratè ki ka chwazi sitasyon yo.","Seul un administrateur peut choisir les citations.","Only an administrator can choose quotes.","Выбирать цитаты может только администратор.");
+U("citToday2","Pou jodi a","Pour aujourd'hui","For today","На сегодня");U("citTomorrow","Pou demen","Pour demain","For tomorrow","На завтра");U("citSearch","Chèche (otè, mo)…","Chercher (auteur, mot)…","Search (author, word)…","Поиск (автор, слово)…");U("citDone","Sitasyon an chwazi ✓","Citation choisie ✓","Quote chosen ✓","Цитата выбрана ✓");U("citClose","Fèmen","Fermer","Close","Закрыть");
+U("citFrLab","Vèsyon fransè (tradiksyon Zetwal)","Version française (traduction Zetwal)","French version (Zetwal translation)","Французская версия (перевод Zetwal)");
+function citCache(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem("zc_"+k)||"null");localStorage.setItem("zc_"+k,JSON.stringify(v))}catch(e){return null}}
+function rpc(name,body,tok){return fetch(SBU+"/rest/v1/rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json",apikey:SBK,Authorization:"Bearer "+(tok||SBK)},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&(j.message||j.hint))||"err");return j})})}
+function citText(q){var en=lang==="en";return{p:en?(q.en||q.fr):q.fr,s:en?q.fr:q.en}}
+function citCard(q,big){var x=citText(q),src=(q.work?'<i>'+esc(q.work)+'</i>':'')+(q.ref?', '+esc(q.ref):'');
+ return'<figure class="qcard'+(big?" big":"")+'"><blockquote>« '+esc(x.p)+' »</blockquote><figcaption>— <b>'+esc(q.author)+'</b>'+(src?' · '+src:'')+(q.verified?' <span class="vf" title="'+esc(t("citOrig"))+'">✓ '+t("citVer")+'</span>':'')+'</figcaption>'+(big&&x.s?'<p class="qsec"><span>'+t(lang==="en"?"citFrLab":"citOrig")+'</span>'+esc(x.s)+'</p>':'')+'</figure>'}
+function citLeft(iso){var ms=new Date(iso)-new Date;if(ms<=0)return"…";var m=Math.floor(ms/6e4),h=Math.floor(m/60);return h+" h "+("0"+(m%60)).slice(-2)+" min"}
+function citView(){
+ main.innerHTML='<h1 class="pt">📜 '+t("cit")+'</h1><p class="sub">'+t("citd")+'</p><div id="ct"><p>…</p></div><div id="ca"></div><h2 class="sec">'+t("citHist")+'</h2><div id="ch"></div><p class="sub" style="margin-top:14px">'+t("citTr")+'</p>';
+ var td=citCache("today");if(td)paintToday(td);
+ rpc("edu_quote_today").then(function(q){if(!q){$("#ct").innerHTML='<p>'+t("citNone")+'</p>';return}citCache("today",q);paintToday(q)}).catch(function(){if(!td)$("#ct").innerHTML='<p>'+t("citNone")+'</p>'});
+ var hs=citCache("hist");if(hs)paintHist(hs);
+ rpc("edu_quote_history",{p_limit:60}).then(function(h){citCache("hist",h);paintHist(h)}).catch(function(){});
+ function paintToday(q){var el=$("#ct");if(!el)return;el.innerHTML='<div class="qlab">'+t("citToday")+' · '+new Date(q.day+"T12:00:00").toLocaleDateString(LCODE[lang],{day:"numeric",month:"long",year:"numeric"})+'</div>'+citCard(q,true)+'<div class="ebt"><button class="btn sm" id="cc">'+t("citCopy")+'</button> <span class="qnx" id="cn">'+t("citNext")+' '+citLeft(q.next_at)+'</span></div>';
+  $("#cc").onclick=function(){var x=citText(q),s="« "+x.p+" » — "+q.author+(q.ref?", "+(q.work||"")+" "+q.ref:"")+" · zetwal.org/edu.html#/k";var b=this;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(function(){b.textContent=t("citCopied")}).catch(function(){})};
+  var iv=setInterval(function(){var e=$("#cn");if(!e){clearInterval(iv);return}if(new Date(q.next_at)<=new Date){clearInterval(iv);citView();return}e.textContent=t("citNext")+" "+citLeft(q.next_at)},30000);
+  if(localStorage.getItem("zt_adm")==="1"){$("#ca").innerHTML='<button class="btn sm" id="cb">🛠 '+t("citAdm")+'</button>';$("#cb").onclick=citAdmin}}
+ function paintHist(h){var el=$("#ch");if(!el)return;el.innerHTML=(h&&h.length)?h.map(function(q){return'<div class="qh"><div class="qlab">'+new Date(q.day+"T12:00:00").toLocaleDateString(LCODE[lang],{day:"numeric",month:"short"})+'</div>'+citCard(q,false)+'</div>'}).join(""):'<p class="sub">—</p>'}}
+function homeQuote(){var h=$(".hero");if(!h)return;var d=document.createElement("a");d.href="#/k";d.className="qhome";d.style.textDecoration="none";d.style.color="inherit";d.style.display="block";
+ function p(q){if(!q||!document.contains(h))return;var x=citText(q);d.innerHTML='<div class="qlab">📜 '+t("citToday")+'</div><blockquote>« '+esc(x.p)+' »</blockquote><div class="qwho">— '+esc(q.author)+(q.ref?' · '+esc(q.ref):'')+'</div>'}
+ var c=citCache("today");if(c&&c.day)p(c);h.insertAdjacentElement("afterend",d);
+ rpc("edu_quote_today").then(function(q){if(q){citCache("today",q);p(q)}}).catch(function(){})}
+/* Admin connecté sur Edu : choisir la citation (pont Firebase → Supabase, comme les autres pages) */
+var ADM={tok:null,exp:0},FNKEY="sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85";
+function fbReady(cb){var done=false;function ok(){if(done)return;done=true;try{if(!firebase.apps.length)firebase.initializeApp({apiKey:"AIzaSyAjCnmtvu0tqlsNDEtKraKBG79y12qYeCQ",authDomain:"lavrizetwal.firebaseapp.com",projectId:"lavrizetwal",storageBucket:"lavrizetwal.firebasestorage.app",messagingSenderId:"291921316186",appId:"1:291921316186:web:f55e8b34526960df394b63"});cb(true)}catch(e){cb(false)}}
+ if(window.firebase&&firebase.auth){ok();return}var B="https://www.gstatic.com/firebasejs/9.22.1/";loadScript(B+"firebase-app-compat.js",function(){loadScript(B+"firebase-auth-compat.js",ok,function(){cb(false)})},function(){cb(false)})}
+function admToken(cb){if(ADM.tok&&ADM.exp>Date.now()+60000)return cb(null,ADM.tok);
+ fbReady(function(ok){if(!ok)return cb("x");var un=firebase.auth().onAuthStateChanged(function(u){un();if(!u)return cb("login");
+  u.getIdToken().then(function(idt){return fetch(SBU+"/functions/v1/fb-exchange",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idt,apikey:FNKEY},body:"{}"})}).then(function(r){if(r.status===403)throw"mfa";return r.json()}).then(function(j){if(!j||!j.token)throw"x";ADM.tok=j.token;ADM.exp=Date.now()+(j.expires_in||3600)*1000;cb(null,j.token)}).catch(function(e){cb(e==="mfa"?"mfa":"x")})})})}
+function citAdmin(){
+ var m=document.createElement("div");m.className="qmask";m.innerHTML='<div class="qbox" role="dialog" aria-modal="true"><button class="btn sm" id="qx" style="float:right">'+t("citClose")+'</button><h2 style="margin-top:0">🛠 '+t("citAdm")+'</h2><div id="qb">…</div></div>';document.body.appendChild(m);
+ $("#qx").onclick=function(){m.remove()};m.onclick=function(e){if(e.target===m)m.remove()};
+ admToken(function(err,tok){var b=$("#qb");if(err){b.innerHTML='<p>'+t(err==="login"?"citLogin":err==="mfa"?"citMfa":"citDenied")+'</p>';return}
+  rpc("edu_quote_admin_list",{},tok).then(function(L){
+   var days={};L.days.forEach(function(x){days[x.day]=x});
+   function plus(d,n){var x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
+   var today=L.today,tom=plus(today,1);
+   b.innerHTML='<input id="qs2" class="qin" placeholder="'+esc(t("citSearch"))+'"><div id="ql" class="qlist"></div>';
+   function draw(){var f=$("#qs2").value.toLowerCase();$("#ql").innerHTML=L.quotes.filter(function(q){return q.active&&(!f||(q.author+" "+q.fr+" "+(q.en||"")).toLowerCase().indexOf(f)>=0)}).slice(0,60).map(function(q){var tag=days[today]&&days[today].quote_id===q.id?"✓ "+t("citToday2"):days[tom]&&days[tom].quote_id===q.id?"✓ "+t("citTomorrow"):"";return'<div class="qi"><div>'+esc(q.fr)+'<small>'+esc(q.author)+(q.ref?' · '+esc(q.ref):'')+(tag?' · <b>'+tag+'</b>':'')+'</small></div><div class="qbt"><button class="btn sm" data-d="'+today+'" data-q="'+q.id+'">'+t("citToday2")+'</button><button class="btn sm" data-d="'+tom+'" data-q="'+q.id+'">'+t("citTomorrow")+'</button></div></div>'}).join("");
+    $$("#ql button").forEach(function(bt){bt.onclick=function(){bt.disabled=true;rpc("edu_quote_admin_set_day",{p_day:bt.getAttribute("data-d"),p_quote:+bt.getAttribute("data-q")},tok).then(function(){days[bt.getAttribute("data-d")]={quote_id:+bt.getAttribute("data-q")};toast("📜 "+t("citDone"));citCache("today",null);draw();if(bt.getAttribute("data-d")===today){m.remove();citView()}}).catch(function(){bt.disabled=false;toast(t("citDenied"))})}})}
+   $("#qs2").oninput=draw;draw()}).catch(function(){b.innerHTML='<p>'+t("citDenied")+'</p>'})})}
 function nav(){var cur=(location.hash||"#/").split("/")[1]||"";var h='<a href="#/" class="'+(cur===""?"on":"")+'">⌂ '+t("home")+'</a><div class="sh">'+t("subj")+'</div>';
  var lk="",ck="";SUBJ.forEach(function(s){var on=location.hash==="#/s/"+s.id?" on":"";lk+='<a href="#/s/'+s.id+'" class="sj'+on+'"><i>'+esc(s.ic)+'</i>'+esc(tr(s.t))+'</a>';ck+='<a href="#/s/'+s.id+'" class="sj'+on+'" tabindex="-1"><i>'+esc(s.ic)+'</i>'+esc(tr(s.t))+'</a>'});
  h+='<div class="car side" id="scar" aria-label="'+t("subj")+'"><div class="car-in" style="animation-duration:'+(SUBJ.length*2.6)+'s">'+lk+'<div class="clone" aria-hidden="true">'+ck+'</div></div></div><a href="#/all" class="allb">'+t("showall")+' ('+SUBJ.length+')</a>';
- h+='<div class="sh">·</div><a href="#/d">🎮 '+t("games")+'</a><a href="#/e" class="'+(cur==="e"?"on":"")+'">🧩 '+t("enig")+'</a><a href="#/f">🃏 '+t("flash")+'</a><a href="#/r">🎲 '+t("surprise")+'</a><a href="#/v">🩺 '+t("becomev")+'</a><a href="#/g">'+t("gloss")+'</a><a href="#/gal">'+t("gal")+'</a><a href="#/p">'+t("prog")+'</a>';side.innerHTML=h}
+ h+='<div class="sh">·</div><a href="#/d">🎮 '+t("games")+'</a><a href="#/e" class="'+(cur==="e"?"on":"")+'">🧩 '+t("enig")+'</a><a href="#/k" class="'+(cur==="k"?"on":"")+'">📜 '+t("cit")+'</a><a href="#/f">🃏 '+t("flash")+'</a><a href="#/r">🎲 '+t("surprise")+'</a><a href="#/v">🩺 '+t("becomev")+'</a><a href="#/g">'+t("gloss")+'</a><a href="#/gal">'+t("gal")+'</a><a href="#/p">'+t("prog")+'</a>';side.innerHTML=h}
 function home(){
  var d=Math.floor((new Date()-new Date(new Date().getFullYear(),0,0))/864e5),a=ART[d%ART.length];
  var lv=[1,2,3].map(function(n){return'<a class="lvc" href="#/l/'+n+'"><span class="n">'+n+'</span><b>'+t(LVN[n])+'</b><span>'+t("lvd"+n)+'</span></a>'}).join("");
@@ -6377,13 +6448,13 @@ function searchView(q){var Q=q.toLowerCase().trim();var res=[];
 function refreshStats(){var el=$("#mini");if(el)el.textContent="★ "+points()+" · 🔥 "+streak()}
 function route(){var h=location.hash.replace(/^#\/?/,""),p=h.split("/");if(window.__zeT){clearInterval(window.__zeT);window.__zeT=null}nav();window.scrollTo(0,0);
  if(speechSynthesis&&speechSynthesis.cancel)try{speechSynthesis.cancel()}catch(e){}
- if(p[0]==="a")artView(p[1]);else if(p[0]==="s")subjView(p[1]);else if(p[0]==="l")levelView(+p[1]||1);else if(p[0]==="g")glossView();else if(p[0]==="gal")galView();else if(p[0]==="p")progView();else if(p[0]==="q")searchView(decodeURIComponent(p.slice(1).join("/")));else if(p[0]==="all")allView();else if(p[0]==="v")verifyView();else if(p[0]==="e")enigView(p[1]);else if(p[0]==="d")gamesView();else if(p[0]==="m")blitzView();else if(p[0]==="c")dailyView();else if(p[0]==="f")flashView();else if(p[0]==="r"){location.replace("#/a/"+ART[Math.floor(Math.random()*ART.length)].id);return}else home();
+ if(p[0]==="a")artView(p[1]);else if(p[0]==="s")subjView(p[1]);else if(p[0]==="l")levelView(+p[1]||1);else if(p[0]==="g")glossView();else if(p[0]==="gal")galView();else if(p[0]==="p")progView();else if(p[0]==="q")searchView(decodeURIComponent(p.slice(1).join("/")));else if(p[0]==="all")allView();else if(p[0]==="v")verifyView();else if(p[0]==="e")enigView(p[1]);else if(p[0]==="k")citView();else if(p[0]==="d")gamesView();else if(p[0]==="m")blitzView();else if(p[0]==="c")dailyView();else if(p[0]==="f")flashView();else if(p[0]==="r"){location.replace("#/a/"+ART[Math.floor(Math.random()*ART.length)].id);return}else{home();homeQuote()}
  document.title=(p[0]==="a"&&artById(p[1])?tr(artById(p[1]).t)+" · ":"")+"Zetwal Edu"}
 function chrome(){
  document.documentElement.lang=LCODE[lang];
  $("#sk").textContent=t("skip");$("#qs").placeholder=t("ph");$("#qb").textContent=t("go");$("#fo").textContent=t("foot");$("#hm").textContent="← "+t("zhome");$("#hm").title=t("zhome");$("#hf").textContent=t("zhome");$("#ad").textContent=t("addr");
  $("#lg").innerHTML=LANGS.map(function(l){return'<button class="lb'+(l[0]===lang?" on":"")+'" data-l="'+l[0]+'" aria-label="'+l[1]+'" title="'+l[1]+'">'+l[0].toUpperCase()+'</button>'}).join("");
- $("#bar").innerHTML=[["#/","⌂",t("home")],["#/d","🎮",t("games")],["#/e","🧩",t("enig")],["#/f","🃏",t("flash")],["#/p","★",t("prog")]].map(function(x){return'<a href="'+x[0]+'"><i>'+x[1]+'</i>'+x[2]+'</a>'}).join("");
+ $("#bar").innerHTML=[["#/","⌂",t("home")],["#/d","🎮",t("games")],["#/e","🧩",t("enig")],["#/k","📜",t("cit")],["#/f","🃏",t("flash")],["#/p","★",t("prog")]].map(function(x){return'<a href="'+x[0]+'"><i>'+x[1]+'</i>'+x[2]+'</a>'}).join("");
  $$(".lb").forEach(function(b){b.onclick=function(){lang=b.getAttribute("data-l");sset("ze_lang",lang);P.langs[lang]=1;save();checkBadges();chrome();route()}});refreshStats()}
 $("#sf").onsubmit=function(e){e.preventDefault();var q=$("#qs").value.trim();if(q)location.hash="#/q/"+encodeURIComponent(q)};
 lang=sget("ze_lang",null)||(function(){var n=(navigator.language||"ht").slice(0,2);return LCODE[n]?n:"ht"})();
