@@ -177,3 +177,39 @@ insert into public.edu_quotes(author,work,ref,fr,en,sort,school,verified,source_
 ($z$Épictète$z$,$z$Manuel$z$,$z$ch. VIII$z$,$z$Ne cherche pas à ce que les événements arrivent comme tu le veux ; veuille plutôt que les choses arrivent comme elles arrivent, et ta vie s'écoulera paisiblement.$z$,$z$Seek not that the things which happen should happen as you wish; but wish the things which happen to be as they are, and you will have a tranquil flow of life.$z$,97),
 ($z$Marc Aurèle$z$,$z$Pensées$z$,$z$livre VIII$z$,$z$Ne te trouble pas en pensant à toute ta vie.$z$,$z$Do not disturb thyself by thinking of the whole of thy life.$z$,98)
 ) as v(a,w,r,f,e,s) on conflict (author,fr) do nothing;
+
+-- Mise à jour 2026-12-02 : citation du jour au hasard parmi celles non utilisées (ni prévues) depuis 365 jours ;
+-- sinon la moins récemment utilisée. Statistiques pour le dashboard admin.
+create or replace function public.edu_quote_today() returns jsonb language plpgsql security definer set search_path=public as $$
+declare d date := public.z_edu_day(); q public.edu_quotes;
+begin
+  select eq.* into q from public.edu_quote_daily x join public.edu_quotes eq on eq.id=x.quote_id where x.day=d and eq.active;
+  if not found then
+    perform pg_advisory_xact_lock(884201);
+    select eq.* into q from public.edu_quote_daily x join public.edu_quotes eq on eq.id=x.quote_id where x.day=d and eq.active;
+    if not found then
+      select eq.* into q from public.edu_quotes eq
+        where eq.active and not exists (select 1 from public.edu_quote_daily x where x.quote_id=eq.id and x.day between d-365 and d+365 and x.day<>d)
+        order by random() limit 1;
+      if q.id is null then
+        select eq.* into q from public.edu_quotes eq where eq.active
+          order by coalesce((select max(x.day) from public.edu_quote_daily x where x.quote_id=eq.id and x.day<=d), date '1900-01-01'), random() limit 1;
+      end if;
+      if q.id is null then return null; end if;
+      insert into public.edu_quote_daily(day,quote_id,set_by) values (d,q.id,'auto')
+        on conflict (day) do update set quote_id=excluded.quote_id, set_by='auto', set_at=now();
+    end if;
+  end if;
+  return public.z_edu_qjson(q) || jsonb_build_object('day',d,'next_at',(((d+1)::timestamp + time '08:00') at time zone 'America/Port-au-Prince'));
+end $$;
+
+create or replace function public.edu_quote_admin_stats() returns jsonb language plpgsql stable security definer set search_path=public as $$
+declare n int; used int;
+begin
+  if not public.is_admin() then raise exception 'denied'; end if;
+  select count(*) into n from public.edu_quotes where active;
+  select count(distinct quote_id) into used from public.edu_quote_daily where day between public.z_edu_day()-365 and public.z_edu_day()+365;
+  return jsonb_build_object('active',n,'used_year',used,'free',greatest(n-used,0),'needed',365);
+end $$;
+grant execute on function public.edu_quote_admin_stats() to authenticated;
+revoke execute on function public.edu_quote_admin_stats() from anon, public;

@@ -2325,7 +2325,7 @@ tbody tr:last-child td{border-bottom:none}
       <div class="card">
         <div class="card-head"><h3><span data-icon="star"></span> Citation du jour</h3><button class="btn btn-ghost btn-sm" onclick="loadCitations()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button></div>
         <p class="card-sub">La citation change chaque jour à 8 h (heure de Gonaïves). Sans choix de votre part, Zetwal prend automatiquement la citation utilisée il y a le plus longtemps. Choisissez ici celle de n'importe quel jour à venir.</p>
-        <div id="ct-today"></div>
+        <div id="ct-stats" class="card-sub" style="margin:8px 0 14px"></div><div id="ct-today"></div>
         <div class="zp-t">Planning des 14 prochains jours</div><div id="ct-plan"></div>
       </div>
       <div class="card" style="margin-top:var(--s4)">
@@ -4619,6 +4619,8 @@ async function loadCitations(){
   try{
     const {data,error}=await db.rpc('edu_quote_admin_list'); if(error) throw error;
     CT.quotes=data.quotes||[]; CT.days=data.days||[]; CT.today=data.today; ctDraw(); ctPlan();
+    try{ const st=await db.rpc('edu_quote_admin_stats'); const x=st.data; if(x){ const miss=Math.max(0,x.needed-x.active);
+      document.getElementById('ct-stats').innerHTML='<b>'+x.active+'</b> citations actives. La citation du jour est tirée au hasard parmi celles non utilisées depuis un an. '+(miss>0?'<span style="color:var(--warn,#b45309)"><b>Il en manque '+miss+'</b> pour ne jamais répéter pendant 365 jours : sans ajout, une citation reviendra au bout de '+x.active+' jours.</span>':'Aucune répétition pendant 365 jours : tout est en ordre.')+' Encore libres cette année : <b>'+x.free+'</b>.'; } }catch(e){}
   }catch(e){ document.getElementById('ct-list').innerHTML=errorState('Citations indisponibles','','loadCitations()',e.message); }
 }
 function ctQ(id){ return CT.quotes.find(q=>q.id===id); }
