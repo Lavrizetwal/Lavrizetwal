@@ -4,7 +4,7 @@
    move koneksyon. Li PA JANM kenbe done : pri, kòmand, pwen ak
    machin yo toujou soti dirèk nan sèvè a.
    ════════════════════════════════════════════════════════════════ */
-const VERSION = 'zetwal-v146';
+const VERSION = 'zetwal-v147';
 
 /* Paj ak fichye ki chaje depi telefòn nan */
 const SHELL = [
@@ -29,6 +29,7 @@ const SHELL = [
   '/noel.js',
   '/zenigme.js',
   '/zsavais.js',
+  '/zpush.js',
   '/edu-enigmes.js',
   '/edu-enigmes2.js',
   '/edu-enigmes3.js',
@@ -120,3 +121,39 @@ self.addEventListener('fetch', function(e){
 
 /* Lè ou mete yon nouvo vèsyon sou sèvè a, chanje VERSION anwo a :
    ansyen kach la efase pou kont li nan pwochen vizit la. */
+
+/* ── Notifikasyon push ─────────────────────────────────────────
+   Sèvè a voye { title, body, url, tag }. Pou enigm / « èske ou te
+   konnen » pa gen kontni nan notifikasyon an : li louvri sit la sèlman. */
+self.addEventListener('push', function(e){
+  var d = {};
+  try{ d = e.data ? e.data.json() : {}; }catch(err){ d = { title:'Zetwal', body: e.data ? e.data.text() : '' }; }
+  var title = String(d.title || 'Zetwal').slice(0, 90);
+  var url = (typeof d.url === 'string' && d.url.charAt(0) === '/' && d.url.charAt(1) !== '/') ? d.url : '/';
+  e.waitUntil(self.registration.showNotification(title, {
+    body: String(d.body || '').slice(0, 200),
+    icon: '/logo-192.png',
+    badge: '/logo-192.png',
+    tag: String(d.tag || 'zetwal'),
+    renotify: true,
+    data: { url: url }
+  }));
+});
+self.addEventListener('notificationclick', function(e){
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || '/';
+  var full = new URL(url, self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type:'window', includeUncontrolled:true }).then(function(list){
+    for(var i = 0; i < list.length; i++){
+      var c = list[i];
+      if(c.url.indexOf(self.location.origin) === 0 && 'focus' in c){
+        return c.focus().then(function(w){ return (w && 'navigate' in w) ? w.navigate(full) : null; });
+      }
+    }
+    return self.clients.openWindow(full);
+  }));
+});
+self.addEventListener('pushsubscriptionchange', function(e){
+  /* L'abonnement a expiré : la page se réabonne au prochain chargement (zpush.js). */
+  e.waitUntil(self.clients.matchAll({ type:'window' }).then(function(list){ list.forEach(function(c){ c.postMessage({ zp:'resub' }); }); }));
+});

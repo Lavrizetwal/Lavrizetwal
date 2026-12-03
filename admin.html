@@ -2004,6 +2004,50 @@ tbody tr:last-child td{border-bottom:none}
       </div>
     </section>
 
+    <!-- ═════ NOTIFICATIONS PUSH ═════ -->
+    <section class="panel" id="tab-push">
+      <div class="card">
+        <div class="card-head"><h3><span data-icon="send"></span> Notifications push</h3>
+          <button class="btn btn-ghost btn-sm" onclick="pushLoad()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button></div>
+        <p class="card-sub">Notification sur le téléphone ou l'ordinateur des personnes qui l'ont activée. Gratuit. Elle arrive en quelques secondes, mais l'appareil peut la retarder. Sur iPhone, seulement si Zetwal est installé sur l'écran d'accueil.</p>
+        <div id="pu-counts" class="card-sub" style="margin-top:6px">Chargement…</div>
+        <div class="toolbar" style="flex-wrap:wrap;gap:10px;margin-top:10px">
+          <select id="pu-aud" class="input" onchange="puAud()">
+            <option value="all">Tout le monde (tous les appareils)</option>
+            <option value="users">Comptes connectés</option>
+            <option value="drivers">Chauffeurs</option>
+            <option value="partners">Partenaires</option>
+            <option value="admins">Admins</option>
+            <option value="user">Un compte précis</option>
+          </select>
+          <input type="text" id="pu-q" class="input" placeholder="Nom, e-mail ou téléphone du compte" style="min-width:250px;display:none" oninput="puFind()" autocomplete="off">
+        </div>
+        <div id="pu-found" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
+        <div class="fld" style="margin-top:12px"><label for="pu-t">Titre <span id="pu-tc" style="color:var(--muted)">0 / 80</span></label>
+          <input type="text" id="pu-t" class="input" maxlength="80" oninput="puCount()" placeholder="Ex. : Votre linge est prêt"></div>
+        <div class="fld" style="margin-top:10px"><label for="pu-b">Message <span id="pu-bc" style="color:var(--muted)">0 / 180</span></label>
+          <textarea id="pu-b" class="input" rows="3" maxlength="180" oninput="puCount()" placeholder="Ex. : Vous pouvez passer le récupérer chez Lavri Zetwal."></textarea></div>
+        <div class="fld" style="margin-top:10px"><label for="pu-u">Page à ouvrir au toucher</label>
+          <select id="pu-u" class="input"><option value="/">Accueil</option><option value="/lavri">Lavri (linge)</option><option value="/taxi">Taxi</option>
+            <option value="/shop">Shop</option><option value="/mall">Mall</option><option value="/games">Jeux</option><option value="/edu">Edu</option><option value="/travay">Travay</option></select></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center">
+          <button class="btn btn-ghost" onclick="puCountBtn()">Compter les appareils</button>
+          <button class="btn btn-gold" id="pu-go" onclick="puSend()">Envoyer</button>
+          <span id="pu-res" style="font-size:.8rem;color:var(--muted)"></span>
+        </div>
+        <p class="card-sub" style="margin-top:14px">Limite : 30 envois manuels par heure. Les appels de service (linge prêt, course, commande…) partent tout seuls.</p>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Envois automatiques</h3></div>
+        <div id="pu-set" style="display:flex;flex-direction:column;gap:10px"></div>
+        <p class="card-sub" style="margin-top:12px">Énigmes et « Le savais-tu ? » : la notification est générique, elle n'affiche jamais le contenu. La citation du jour est affichée dans la notification. Aucun envoi automatique pendant les heures calmes (heure de Port-au-Prince).</p>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Derniers envois</h3></div>
+        <div id="pu-log" style="overflow:auto"></div>
+      </div>
+    </section>
+
     <section class="panel" id="tab-secu">
       <div class="card">
         <div class="card-head"><h3><span data-icon="lock"></span> Sécurité des comptes — seconde sécurité (empreinte / visage)</h3></div>
@@ -2961,6 +3005,7 @@ const NAV=[
   {g:'Réglages', items:[
     {id:'profils',label:'Pwofil & Mesaj',icon:'user'},
     {id:'broadcast',label:'Messages e-mail / SMS',icon:'send'},
+    {id:'push',label:'Notifications push',icon:'send'},
     {id:'secu',label:'Sécurité des comptes',icon:'lock'},
     {id:'transfers',label:'Transactions de points',icon:'swap'},
     {id:'pointasks',label:'Demann pwen',icon:'send'},
@@ -2991,6 +3036,7 @@ const TAB_META={
   transfers:{t:'Transactions de points',s:'Envois, ventes en magasin et paiements Shop'},
   cashpay:{t:'Paiements en liquide',s:'Commandes Shop payées en espèces'},
   broadcast:{t:'Messages Zetwal',s:'E-mail ou SMS à une personne ou un groupe'},
+  push:{t:'Notifications push',s:'Notification sur le téléphone d\'une personne ou d\'un groupe'},
   secu:{t:'Sécurité des comptes',s:'Réinitialiser la seconde sécurité d\'un utilisateur'},
   qrlabels:{t:'Étiquettes QR',s:'Imprimer les étiquettes des produits'},
   pointasks:{t:'Demann pwen',s:'Les clients demandent, vous décidez'},
@@ -3085,6 +3131,7 @@ window.switchTab = (name)=>{
   if(name==='transfers')     loadTransfers();
   if(name==='cashpay')       loadCashPay();
   if(name==='broadcast')     bcAud();
+  if(name==='push')          { puAud(); pushLoad(); }
   if(name==='qrlabels')      { loadProducts().then(renderLabels); renderLabels(); }
   if(name==='pointasks')     loadPointAsks();
   if(name==='profils')       initProfilSearch();
@@ -3813,6 +3860,74 @@ window.filterWash=()=>{
     const d=r.details||{}, ph=(r.phone||d.phone||''), rs=(r.status||d.status||'pending');
     return (!q||r.customer_name?.toLowerCase().includes(q)||ph.includes(q))&&(!st||rs===st);
   }));
+};
+
+/* ═══ NOTIFICATIONS PUSH (admin) ═══ */
+let PU_UID=null;
+const PU_AUD={all:'Tout le monde',users:'Comptes connectés',drivers:'Chauffeurs',partners:'Partenaires',admins:'Admins',user:'Un compte'};
+const PU_SET=[['zp_on','Notifications push (interrupteur général)'],['zp_events','Notifications de service (linge prêt, course, commande, candidature)'],['zp_enigme','Énigmes (4 par jour)'],['zp_savais','« Le savais-tu ? » (toutes les 4 h)'],['zp_citation','Citation du jour (08 h)']];
+window.puAud=()=>{ const one=document.getElementById('pu-aud').value==='user'; document.getElementById('pu-q').style.display=one?'':'none'; if(!one){ PU_UID=null; document.getElementById('pu-found').textContent=''; } };
+window.puCount=()=>{ document.getElementById('pu-tc').textContent=document.getElementById('pu-t').value.length+' / 80'; document.getElementById('pu-bc').textContent=document.getElementById('pu-b').value.length+' / 180'; };
+let puTm=null;
+window.puFind=()=>{ clearTimeout(puTm); puTm=setTimeout(async()=>{
+  const q=(document.getElementById('pu-q').value||'').trim(), box=document.getElementById('pu-found'); PU_UID=null; box.textContent='';
+  if(q.length<3) return;
+  const {data,error}=await db.rpc('push_admin_find',{p_q:q});
+  if(error){ box.textContent='Recherche impossible.'; return; }
+  if(!data||!data.length){ box.textContent='Aucun compte trouvé.'; return; }
+  data.forEach(c=>{ const b=document.createElement('button'); b.type='button'; b.className='btn btn-ghost btn-sm'; b.style.textAlign='left';
+    b.textContent=(c.name||'Sans nom')+' · '+(c.email||c.phone||c.uid)+' · '+c.devices+' appareil(s)';
+    b.onclick=()=>{ PU_UID=c.uid; box.textContent='Compte choisi : '+b.textContent; }; box.appendChild(b); });
+},350); };
+async function puCall(op,extra){
+  if(!window.ZB) return {ok:false,error:'unavailable'};
+  const tok=await ZB.token(); if(!tok) return {ok:false,error:'login'};
+  const aud=document.getElementById('pu-aud').value;
+  const body=Object.assign({op:op,aud:aud,uid:aud==='user'?PU_UID:null},extra||{});
+  try{
+    const r=await fetch(SUPABASE_URL+'/functions/v1/zpush',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok,'apikey':SUPABASE_KEY},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({})); if(!r.ok) return {ok:false,error:j.error||'server'}; return j;
+  }catch(e){ return {ok:false,error:'network'}; }
+}
+const PU_ERR={forbidden:'Accès refusé.',login:'Reconnectez-vous.',uid_required:'Choisissez un compte dans la liste.',title_body_required:'Titre et message obligatoires.',rate_limit:'Maximum 30 envois par heure.',network:'Réseau indisponible.',server:'Erreur du serveur.',bad_aud:'Groupe inconnu.'};
+window.puCountBtn=async()=>{ const out=document.getElementById('pu-res'); if(document.getElementById('pu-aud').value==='user'&&!PU_UID){ out.textContent=PU_ERR.uid_required; return; }
+  out.textContent='Calcul…'; const r=await puCall('count'); out.textContent=r.ok?(r.count+' appareil(s) joignable(s)'):(PU_ERR[r.error]||('Erreur : '+r.error)); };
+window.puSend=async()=>{
+  const out=document.getElementById('pu-res'), btn=document.getElementById('pu-go');
+  const t=(document.getElementById('pu-t').value||'').trim(), b=(document.getElementById('pu-b').value||'').trim();
+  if(!t||!b){ out.textContent=PU_ERR.title_body_required; return; }
+  const aud=document.getElementById('pu-aud').value;
+  if(aud==='user'&&!PU_UID){ out.textContent=PU_ERR.uid_required; return; }
+  out.textContent='Calcul…'; const c=await puCall('count');
+  if(!c.ok){ out.textContent=PU_ERR[c.error]||('Erreur : '+c.error); return; }
+  if(!c.count){ out.textContent='Aucun appareil joignable pour ce groupe.'; return; }
+  if(!confirm('Envoyer à '+c.count+' appareil(s) ('+PU_AUD[aud]+') ?\n\n'+t+'\n'+b)) return;
+  btn.disabled=true; out.textContent='Envoi…';
+  const r=await puCall('send',{title:t,body:b,url:document.getElementById('pu-u').value});
+  btn.disabled=false;
+  if(r.ok){ out.textContent='Envoyé : '+r.sent+' réussi(s), '+r.failed+' échec(s).'; toast('Notification envoyée à '+r.sent+' appareil(s)','success'); document.getElementById('pu-t').value=''; document.getElementById('pu-b').value=''; puCount(); pushLoad(); }
+  else out.textContent=PU_ERR[r.error]||('Erreur : '+r.error);
+};
+window.pushLoad=async()=>{
+  const cnt=document.getElementById('pu-counts');
+  const [c,s,l]=await Promise.all([db.rpc('push_admin_counts'),db.rpc('push_admin_get_settings'),db.rpc('push_admin_log',{p_limit:30})]);
+  if(c.error){ cnt.textContent='Impossible de lire les compteurs (droits admin requis).'; return; }
+  const d=c.data||{}; cnt.textContent='Appareils inscrits : '+d.devices+' · joignables : '+d.all+' · comptes connectés : '+d.users+' · chauffeurs : '+d.drivers+' · partenaires : '+d.partners+' · admins : '+d.admins;
+  const set=s.data||{}, box=document.getElementById('pu-set'); box.textContent='';
+  PU_SET.forEach(([k,lab])=>{ const row=document.createElement('label'); row.style.cssText='display:flex;gap:10px;align-items:center'; const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=(set[k]??'1')==='1';
+    cb.onchange=async()=>{ const r=await db.rpc('push_admin_set_setting',{p_key:k,p_value:cb.checked?'1':'0'}); if(r.error){ cb.checked=!cb.checked; toast('Réglage non enregistré','error'); } else toast('Réglage enregistré','success'); };
+    row.appendChild(cb); row.appendChild(document.createTextNode(lab)); box.appendChild(row); });
+  ['zp_quiet_from','zp_quiet_to'].forEach((k,i)=>{ const row=document.createElement('label'); row.style.cssText='display:flex;gap:10px;align-items:center'; row.appendChild(document.createTextNode(i?'Heures calmes — jusqu\'à (h) :':'Heures calmes — à partir de (h) :'));
+    const n=document.createElement('input'); n.type='number'; n.min=0; n.max=23; n.className='input'; n.style.width='80px'; n.value=set[k]??(i?'6':'21');
+    n.onchange=async()=>{ const v=String(parseInt(n.value,10)); const r=await db.rpc('push_admin_set_setting',{p_key:k,p_value:v}); if(r.error){ toast('Heure invalide (0 à 23)','error'); } else toast('Réglage enregistré','success'); };
+    row.appendChild(n); box.appendChild(row); });
+  const lg=document.getElementById('pu-log'); lg.textContent='';
+  const rows=l.data||[]; if(!rows.length){ lg.textContent='Aucun envoi pour le moment.'; return; }
+  const tb=document.createElement('table'); tb.className='tbl'; tb.style.width='100%';
+  const th=tb.createTHead().insertRow(); ['Date','Type','Groupe','Titre','OK','Échec'].forEach(h=>{ const e=document.createElement('th'); e.textContent=h; th.appendChild(e); });
+  const bd=tb.createTBody(); rows.forEach(r=>{ const tr=bd.insertRow(); const dt=new Date(r.created_at).toLocaleString('fr-FR',{timeZone:'America/Port-au-Prince',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    [dt,r.kind==='admin'?'Manuel'+(r.by_email?' ('+r.by_email+')':''):r.kind==='auto'?'Auto':'Service',PU_AUD[r.aud]||r.aud||'',r.title||'',r.sent,r.failed].forEach(v=>{ tr.insertCell().textContent=v==null?'':String(v); }); });
+  const wrap=document.createElement('div'); wrap.style.overflow='auto'; wrap.appendChild(tb); lg.appendChild(wrap);
 };
 
 /* ═══ MESSAGES ZETWAL (e-mail / SMS) + notifications d'événements ═══ */
@@ -9130,5 +9245,6 @@ initAuth();
 <script src="zcontract.js" defer></script>
 <script src="promo.js" defer></script>
 <script src="zlink.js" defer></script>
+<script src="zpush.js" defer></script>
 </body>
 </html>
