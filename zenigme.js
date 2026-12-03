@@ -216,6 +216,7 @@ async function start(){
   if(ST.answered){ cacheState(); schedule(endMs); return; }
   schedule(endMs);
   if(!tok && sget('zr:anon') === (ST.day + ':' + ST.slot)) return;
+  if(/[?&]zp=enigme\b/.test(location.search)) sset('zr:skip', ''); /* arrivée depuis la notification */
   var skipped = sget('zr:skip') === (ST.day + ':' + ST.slot);
   if(PILL_ONLY || skipped){ showPill(); return; }
   openModal();
