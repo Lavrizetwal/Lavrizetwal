@@ -92,12 +92,12 @@ async function enable(prefs){
   }
   var res = await sync(sub, prefs);
   if(!res || !res.ok) return { ok:false, error:'fail' };
-  sset('zp:on', '1');
+  sset('zp:on', '1'); if(BELL) BELL.classList.add('on');
   return { ok:true, prefs:res.prefs };
 }
 async function disable(){
   try{ var sub = await currentSub(); if(sub){ var ep = sub.endpoint; await sub.unsubscribe(); try{ await rpc('push_unsubscribe', { p_endpoint:ep }); }catch(e){} } }catch(e){}
-  sset('zp:on', '0'); return { ok:true };
+  sset('zp:on', '0'); if(BELL) BELL.classList.remove('on'); return { ok:true };
 }
 async function getPrefs(){ var s = await currentSub(); if(!s) return null; try{ var g = await rpc('push_get', { p_endpoint:s.endpoint }); return g && g.ok ? g.prefs : null; }catch(e){ return null; } }
 async function setPrefs(p){ var s = await currentSub(); if(!s) return null; try{ var g = await rpc('push_set_prefs', { p_endpoint:s.endpoint, p_prefs:p, p_lang:lg() }); return g && g.ok ? g.prefs : null; }catch(e){ return null; } }
@@ -106,6 +106,7 @@ async function setPrefs(p){ var s = await currentSub(); if(!s) return null; try{
 var CSS = '.zp-bar{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:99990;max-width:460px;margin:0 auto;background:#14213d;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 28px rgba(0,0,0,.35);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}' +
   '.zp-bar span{flex:1 1 200px;min-width:0}.zp-b{border:0;border-radius:10px;padding:9px 14px;font:600 14px system-ui,sans-serif;cursor:pointer;background:#fca311;color:#14213d}.zp-b.g{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)}' +
   '.zp-b:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
+  '.zp-bell{position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:99980;width:40px;height:40px;border-radius:50%;border:0;background:#14213d;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer;font-size:19px;line-height:40px;padding:0;opacity:.9}.zp-bell.on{background:#2a6f4a}.zp-bell:focus-visible{outline:3px solid #fca311;outline-offset:2px}' +
   '.zp-mask{position:fixed;inset:0;z-index:99995;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}' +
   '.zp-box{background:#fff;color:#14213d;border-radius:16px;max-width:380px;width:100%;padding:18px;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-height:90vh;overflow:auto}' +
   '.zp-box h3{margin:0 0 10px;font-size:18px}.zp-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #e5e7eb}.zp-row label{flex:1}.zp-row input{width:20px;height:20px}' +
@@ -165,6 +166,16 @@ async function openPanel(enableFirst){
   var f = box.querySelector('button, input'); if(f) f.focus();
 }
 
+
+var BELL = null;
+function showBell(){
+  if(BELL || !swOk() || minorMode()) return; css();
+  BELL = el('button', 'zp-bell', '\uD83D\uDD14'); BELL.type = 'button'; BELL.setAttribute('aria-label', tt('title'));
+  if(Notification.permission === 'granted' && sget('zp:on') === '1') BELL.classList.add('on');
+  BELL.onclick = function(){ hideBar(); openPanel(false); };
+  document.body.appendChild(BELL);
+}
+
 window.ZPush = { supported:supported, enable:enable, disable:disable, open:function(){ return openPanel(false); }, prefs:getPrefs };
 document.addEventListener('click', function(e){ var t = e.target && e.target.closest && e.target.closest('[data-zpush]'); if(t){ e.preventDefault(); openPanel(false); } });
 
@@ -172,6 +183,7 @@ document.addEventListener('click', function(e){ var t = e.target && e.target.clo
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function(e){ if(e.data && e.data.zp === 'resub' && sget('zp:on') === '1'){ sset('zp:sync', '0'); enable().catch(function(){}); } });
 async function boot(){
   if(!swOk() || minorMode()) return;
+  showBell();
   var perm = Notification.permission;
   if(perm === 'granted'){
     /* appareil déjà abonné : on resynchronise (lie le compte si connecté, rafraîchit la langue) */
