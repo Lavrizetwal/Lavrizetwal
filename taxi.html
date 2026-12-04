@@ -6979,9 +6979,38 @@ function renderPfInfo(){
     + '<div class="fld"><label for="pf-bday">Dat nesans</label><input type="date" id="pf-bday" value="' + esc(prof.birthdate||'') + '"></div>'
     + '<div class="fld"><label for="pf-bio">Byografi</label><textarea id="pf-bio" placeholder="Kèk mo sou ou…">' + esc(prof.bio||'') + '</textarea></div>'
     + '<button class="btn btn-g" id="pf-save" style="width:100%">Anrejistre chanjman yo</button>'
-    + '<p class="hintline">Enfo sa yo parèt lè w pataje pwofil ou ak yon zanmi.</p>';
+    + '<p class="hintline">Enfo sa yo parèt lè w pataje pwofil ou ak yon zanmi.</p><div id="pf-em"></div>';
   $('#pf-photo').addEventListener('change', pfUploadPhoto);
+  emRender();
   $('#pf-save').addEventListener('click', pfSaveInfo);
+}
+/* ── Fich ijans kliyan an (emergency_info) — prive; pataje sèlman pandan yon ijans aktive ── */
+async function emRender(){
+  var box = $('#pf-em'); if(!box || !sb || !window._me) return;
+  if(ROLE.driver){ box.innerHTML = '<div class="warn" style="margin-top:16px">Enfo ijans ou yo (gwoup san, alèji, kontak) ranpli nan <b>Espas chofè → Badj mwen</b>.</div>'; return; }
+  var row = null;
+  try{ var r = await sb.from('emergency_info').select('*').eq('uid', window._me.uid).maybeSingle(); row = r && r.data || null; }catch(e){}
+  if(!$('#pf-em')) return; var b = row || {};
+  var opt = '<option value="">—</option>' + BD_GROUPS.map(function(g){ return '<option' + (b.blood_group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('');
+  $('#pf-em').innerHTML =
+      '<h3 style="margin:22px 0 6px">Enfo ijans mwen</h3>'
+    + '<p class="hintline" style="margin:0 0 12px">Prive. Si w peze bouton ijans pandan yon kous e yon admin aktive ijans lan, chofè a ak moun k ap vin ede w ka wè enfo sa yo pou ede w pi vit. Pa gen lòt moun ki wè yo.</p>'
+    + '<div class="two"><div class="fld"><label for="em-bg">Gwoup san</label><select id="em-bg">' + opt + '</select></div>'
+    + '<div class="fld"><label for="em-bd">Dat nesans</label><input type="date" id="em-bd" value="' + esc(b.birth_date || '') + '"></div></div>'
+    + '<div class="fld"><label for="em-al">Alèji</label><input type="text" id="em-al" maxlength="300" placeholder="Egz. penisilin — oswa ‘pa gen’" value="' + esc(b.allergies || '') + '"></div>'
+    + '<div class="fld"><label for="em-co">Maladi oswa medikaman chak jou</label><input type="text" id="em-co" maxlength="300" placeholder="Egz. dyabèt, opresyon — oswa ‘pa gen’" value="' + esc(b.conditions || '') + '"></div>'
+    + '<div class="two"><div class="fld"><label for="em-en">Moun pou rele nan ijans</label><input type="text" id="em-en" maxlength="80" value="' + esc(b.em_name || '') + '"></div>'
+    + '<div class="fld"><label for="em-ep">Telefòn li</label><input type="tel" id="em-ep" maxlength="30" value="' + esc(b.em_phone || '') + '"></div></div>'
+    + '<div class="fld"><label for="em-er">Ki relasyon (manman, frè, zanmi…)</label><input type="text" id="em-er" maxlength="40" value="' + esc(b.em_rel || '') + '"></div>'
+    + '<button class="btn btn-g" id="em-save" style="width:100%">Anrejistre enfo ijans mwen</button>';
+  $('#em-save').addEventListener('click', async function(){
+    var v = function(id){ var e = $('#'+id); return e ? e.value.trim() : ''; }, btn = this;
+    btn.disabled = true; btn.textContent = 'N ap anrejistre…';
+    var r = await sb.rpc('emergency_save', { p_blood:v('em-bg') || null, p_birth:v('em-bd') || null, p_allergies:v('em-al') || null, p_conditions:v('em-co') || null,
+      p_name:v('em-en') || null, p_phone:v('em-ep') || null, p_rel:v('em-er') || null });
+    btn.disabled = false; btn.textContent = 'Anrejistre enfo ijans mwen';
+    toast(r.error ? (/Dat nesans/.test(r.error.message || '') ? 'Dat nesans lan pa bon' : 'Nou pa ka anrejistre kounye a — eseye ankò') : 'Enfo ijans ou anrejistre');
+  });
 }
 async function pfUploadPhoto(e){
   var f = e.target.files && e.target.files[0]; if(!f || !sb || !window._me) return;
@@ -8104,7 +8133,7 @@ var SQ = {
 var SOS = { armed:null, armT:null, scan:null, last:{} };
 function sosBox(o){
   if(!o || o._t !== 'ride' || ['accepted','on_way','arrived','picked'].indexOf(o.status) < 0) return '';
-  return '<div class="sos-box" data-sos-box="' + esc(o.id) + '"><button type="button" class="sos-b" data-sos="' + esc(o.id) + '">🚨 Ijans</button><div class="sos-s" data-sos-st="' + esc(o.id) + '" aria-live="assertive"></div><div data-sos-q="' + esc(o.id) + '"></div></div>';
+  return '<div class="sos-box" data-sos-box="' + esc(o.id) + '"><button type="button" class="sos-b" data-sos="' + esc(o.id) + '">🚨 Ijans</button><div class="sos-s" data-sos-st="' + esc(o.id) + '" aria-live="assertive"></div><div data-sos-q="' + esc(o.id) + '"></div><div data-sos-med="' + esc(o.id) + '"></div></div>';
 }
 function sosPaint(id, a){
   SOS.last[id] = a;
@@ -8120,6 +8149,7 @@ function sosPaint(id, a){
   $$('[data-sos-st="' + id + '"]').forEach(function(el){ el.textContent = txt; if(sub){ var m = document.createElement('small'); m.textContent = sub; el.appendChild(m); } });
   $$('[data-sos=\"' + id + '\"]').forEach(function(b){ b.hidden = hide; });
   sosPaintQ(id, a && a.questions || []);
+  if(a && a.status === 'active' && a.id) sosMed(id, a.id); else $$('[data-sos-med="' + id + '"]').forEach(function(x){ x.textContent = ''; x.removeAttribute('data-sig'); });
 }
 function sosPaintQ(id, qs){
   $$('[data-sos-q="' + id + '"]').forEach(function(box){
@@ -8136,6 +8166,44 @@ function sosPaintQ(id, qs){
       });
       w.appendChild(row); box.appendChild(w);
     });
+  });
+}
+/* ── Enfo medikal pandan yon ijans (sos_medical) : lòt moun nan kous la + swayan yo wè l SÈLMAN lè admin aktive ijans lan ── */
+SOS.med = {};
+function medBlock(p){
+  var d = hsEl('div', null, 'margin-top:8px;padding:10px;border:1px solid #B3261E;border-radius:10px;background:rgba(179,38,30,.06)');
+  d.appendChild(hsEl('div', (p.role === 'driver' ? 'Chofè' : 'Kliyan') + (p.name ? ' — ' + p.name : ''), 'font-weight:800'));
+  if(p.phone){ var t = hsEl('a', 'Rele ' + p.phone); t.href = 'tel:' + p.phone; t.style.display = 'block'; d.appendChild(t); }
+  if(!p.filled){ d.appendChild(hsEl('div', 'Moun nan poko ranpli enfo ijans li.', 'color:#888;margin-top:4px')); return d; }
+  var row = hsEl('div', null, 'display:flex;gap:12px;align-items:center;margin-top:6px');
+  row.appendChild(hsEl('div', p.blood || '?', 'font-size:1.9rem;font-weight:900;color:#B3261E;min-width:3.2rem;text-align:center'));
+  var col = hsEl('div', null, 'font-size:.9rem;line-height:1.45');
+  col.appendChild(hsEl('div', 'Gwoup san' + (p.age != null ? ' · ' + p.age + ' an' : '')));
+  col.appendChild(hsEl('div', 'Alèji : ' + (p.allergies || 'pa endike')));
+  col.appendChild(hsEl('div', 'Sante : ' + (p.conditions || 'pa endike')));
+  row.appendChild(col); d.appendChild(row);
+  if(p.em_name || p.em_phone){
+    var e = hsEl('div', 'Kontak ijans : ' + (p.em_name || '') + (p.em_rel ? ' (' + p.em_rel + ')' : '') + ' ', 'margin-top:6px;font-weight:600');
+    if(p.em_phone){ var a = hsEl('a', p.em_phone); a.href = 'tel:' + p.em_phone; e.appendChild(a); }
+    d.appendChild(e);
+  }
+  return d;
+}
+async function sosMed(rideId, alertId){
+  var boxes = $$('[data-sos-med="' + rideId + '"]'); if(!boxes.length) return;
+  var c = SOS.med[alertId];
+  if(!c || Date.now() - c.t > 20000){
+    var r = await tlRpc('sos_medical', { p_alert:alertId });
+    if(r && r.ok){ c = SOS.med[alertId] = { t:Date.now(), d:r }; } else if(!c){ return; }
+  }
+  var r2 = c.d, other = r2.me === 'client' ? r2.driver : r2.me === 'driver' ? r2.client : null;
+  if(!other) return;
+  var sig = alertId + ':' + c.t;
+  $$('[data-sos-med="' + rideId + '"]').forEach(function(b){
+    if(b.getAttribute('data-sig') === sig) return;
+    b.setAttribute('data-sig', sig); b.textContent = '';
+    b.appendChild(hsEl('div', 'Enfo pou ede (pataje paske ijans lan aktive) :', 'margin-top:10px;font-weight:700'));
+    b.appendChild(medBlock(other));
   });
 }
 document.addEventListener('click', async function(ev){
@@ -8260,6 +8328,13 @@ async function hsLoad(){
     if(a.note) c.appendChild(hsEl('div', a.note));
     if(a.phone){ var tel = hsEl('a', 'Rele ' + a.phone); tel.href = 'tel:' + a.phone; tel.style.display = 'block'; tel.style.margin = '6px 0'; c.appendChild(tel); }
     if(a.lat != null){ var m = hsEl('a', 'Louvri kat la (' + Number(a.lat).toFixed(5) + ', ' + Number(a.lng).toFixed(5) + ')'); m.href = 'https://www.openstreetmap.org/?mlat=' + a.lat + '&mlon=' + a.lng + '#map=17/' + a.lat + '/' + a.lng; m.target = '_blank'; m.rel = 'noopener'; m.style.display = 'block'; c.appendChild(m); }
+    var md = hsEl('div', null, 'margin-top:8px'); c.appendChild(md);
+    tlRpc('sos_medical', { p_alert:a.id }).then(function(m){
+      if(!m || !m.ok) return; md.textContent = '';
+      md.appendChild(hsEl('div', 'Enfo medikal moun yo (sèlman pou ou, pandan ijans lan) :', 'font-weight:700'));
+      if(m.client) md.appendChild(medBlock(m.client));
+      if(m.driver) md.appendChild(medBlock(m.driver));
+    });
     var qa = hsEl('div', null, 'margin-top:10px'); c.appendChild(qa); hsQa(a.id, qa);
     var row = hsEl('div', null, 'display:flex;gap:8px;margin-top:10px');
     var y = hsEl('button', a.status === 'coming' ? '✅ Ou di w ap vini' : 'Mwen vini'); y.className = 'btn btn-g'; y.disabled = a.status === 'coming';

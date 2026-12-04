@@ -4033,6 +4033,24 @@ const SOS_Q={
   car_moves:{q:'Le véhicule peut rouler ?',a:{yes:'Oui',no:'Non'}}
 };
 SOSV.qa={};
+SOSV.med={};
+function sosMedBlock(p){
+  const d=document.createElement('div'); d.style.cssText='margin-top:6px;padding:8px 10px;border:1px solid #B3261E;border-radius:8px';
+  const t=document.createElement('div'); t.style.fontWeight='700'; t.textContent=(p.role==='driver'?'Chauffeur':'Client')+(p.name?' — '+p.name:'')+(p.phone?' · '+p.phone:''); d.appendChild(t);
+  const l=(x)=>{ const e=document.createElement('div'); e.className='card-sub'; e.style.margin='2px 0 0'; e.textContent=x; d.appendChild(e); };
+  if(!p.filled){ l('Fiche d\'urgence non remplie.'); return d; }
+  l('Groupe sanguin : '+(p.blood||'?')+(p.age!=null?' · '+p.age+' ans':''));
+  l('Allergies : '+(p.allergies||'non indiqué')); l('Santé : '+(p.conditions||'non indiqué'));
+  if(p.em_name||p.em_phone) l('Contact d\'urgence : '+(p.em_name||'')+(p.em_rel?' ('+p.em_rel+')':'')+' '+(p.em_phone||''));
+  return d;
+}
+async function sosMed(id,box){
+  const draw=(m)=>{ box.textContent=''; const h=document.createElement('div'); h.style.cssText='font-weight:700;margin-top:4px'; h.textContent='Infos médicales (consultation journalisée)'; box.appendChild(h); if(m.client) box.appendChild(sosMedBlock(m.client)); if(m.driver) box.appendChild(sosMedBlock(m.driver)); };
+  const c=SOSV.med[id]; if(c) draw(c.d);
+  if(c && Date.now()-c.t<30000) return;
+  const {data}=await db.rpc('sos_medical',{p_alert:id}); if(data&&data.ok){ SOSV.med[id]={t:Date.now(),d:data}; draw(data); }
+}
+
 async function sosQa(id,box){
   const draw=(list)=>{ box.textContent='';
     list.forEach(q=>{ const d=SOS_Q[q.code]; if(!d) return; const x=document.createElement('div'); x.className='card-sub'; x.style.margin='2px 0'; x.textContent=d.q+' → '+(q.answer?(d.a[q.answer]||q.answer):'… en attente')+' ('+q.by+')'; if(q.answer) x.style.fontWeight='700'; box.appendChild(x); });
@@ -4073,6 +4091,7 @@ function sosRender(){
     if(a.ack_by) l('Pris en charge par '+a.ack_by);
     (a.responders||[]).forEach(r=>l('Soignant '+r.name+' ('+r.phone+') : '+({notified:'alerté ('+(r.pushes||0)+' push, sans réponse)',coming:'EN ROUTE',declined:'indisponible'}[r.status]||r.status)+(r.dist_km!=null?' · '+r.dist_km+' km':'')));
     if(isLive){
+      const mb=document.createElement('div'); mb.style.marginTop='8px'; c.appendChild(mb); sosMed(a.id,mb);
       const qb=document.createElement('div'); qb.style.marginTop='8px'; c.appendChild(qb); sosQa(a.id,qb);
       const row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
       if(a.status==='open') row.appendChild(sosBtn('Je prends en charge','btn-gold',async()=>{ const {error}=await db.rpc('sos_admin_ack',{p_id:a.id}); if(error) throw error; toast('Pris en charge','success'); }));
