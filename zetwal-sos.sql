@@ -265,3 +265,85 @@ end $$;
 revoke all on function public.sos_push_health(uuid) from public, anon, authenticated;
 revoke all on function public.sos_admin_activate(uuid,int), public.sos_admin_list() from public, anon;
 grant execute on function public.sos_admin_activate(uuid,int), public.sos_admin_list() to authenticated;
+
+-- ============ v1.2 : questions préenregistrées (admin / soignant → personne en danger) ============
+create table if not exists public.sos_qa(
+  id bigserial primary key, alert_id uuid not null references public.sos_alerts(id) on delete cascade,
+  asked_by_role text not null check (asked_by_role in ('admin','health')), asked_by text, asked_by_name text, code text not null,
+  asked_at timestamptz not null default now(), answer text, answered_by text, answered_at timestamptz);
+create index if not exists sos_qa_alert_idx on public.sos_qa(alert_id);
+alter table public.sos_qa enable row level security;
+
+create or replace function public.sos_qcat(p_code text) returns text[] language sql immutable as $$
+  select case p_code
+    when 'hurt_where' then array['head','neck','chest','belly','back','arm','leg','none']
+    when 'injured'    then array['yes','no','unknown']
+    when 'bleeding'   then array['bleed_lot','bleed_little','no']
+    when 'breathing'  then array['yes','hard']
+    when 'walk'       then array['yes','no']
+    when 'others'     then array['n0','n1','n2','n3p']
+    when 'safe'       then array['yes','no']
+    when 'car_moves'  then array['yes','no']
+  end $$;
+
+create or replace function public.sos_ask(p_alert uuid, p_code text) returns jsonb language plpgsql security definer set search_path=public as $$
+declare a public.sos_alerts; rl text; who text; nm text; h public.health_staff;
+begin
+  if public.sos_qcat(p_code) is null then return jsonb_build_object('ok', false, 'error', 'bad_code'); end if;
+  select * into a from public.sos_alerts where id = p_alert and status in ('open','ack','active');
+  if not found then return jsonb_build_object('ok', false, 'error', 'closed'); end if;
+  if public.sos_is_staff() then rl := 'admin'; who := public.z_email(); nm := 'Admin Zetwal';
+  else
+    select * into h from public.health_staff where uid = public.z_uid() and active;
+    if found and exists (select 1 from public.sos_responders s where s.alert_id = p_alert and s.staff_uid = h.uid and s.status <> 'declined') then rl := 'health'; who := h.uid; nm := h.name;
+    else return jsonb_build_object('ok', false, 'error', 'forbidden'); end if;
+  end if;
+  if exists (select 1 from public.sos_qa where alert_id = p_alert and code = p_code and answer is null) then return jsonb_build_object('ok', true, 'existing', true); end if;
+  if (select count(*) from public.sos_qa where alert_id = p_alert) >= 20 then return jsonb_build_object('ok', false, 'error', 'limit'); end if;
+  insert into public.sos_qa(alert_id, asked_by_role, asked_by, asked_by_name, code) values (p_alert, rl, who, left(nm, 60), p_code);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.sos_answer(p_qid bigint, p_answer text) returns jsonb language plpgsql security definer set search_path=public as $$
+declare q public.sos_qa; a public.sos_alerts; u text := public.z_uid();
+begin
+  select * into q from public.sos_qa where id = p_qid;
+  if not found then return jsonb_build_object('ok', false, 'error', 'none'); end if;
+  select * into a from public.sos_alerts where id = q.alert_id and status in ('open','ack','active');
+  if not found then return jsonb_build_object('ok', false, 'error', 'closed'); end if;
+  if u is null or not (a.trigger_uid = u or exists (select 1 from public.rides r where r.id = a.ride_id and (r.client_uid = u or r.driver_uid = u))) then return jsonb_build_object('ok', false, 'error', 'forbidden'); end if;
+  if not (p_answer = any(public.sos_qcat(q.code))) then return jsonb_build_object('ok', false, 'error', 'bad_answer'); end if;
+  update public.sos_qa set answer = p_answer, answered_by = u, answered_at = now() where id = p_qid and answer is null;
+  return jsonb_build_object('ok', found);
+end $$;
+
+-- sos_mine : visible par le client ET le chauffeur de la course, avec les questions en attente
+create or replace function public.sos_mine(p_ride uuid) returns jsonb language plpgsql stable security definer set search_path=public as $$
+declare a public.sos_alerts; u text := public.z_uid();
+begin
+  select a2.* into a from public.sos_alerts a2 join public.rides r on r.id = a2.ride_id
+   where a2.ride_id = p_ride and (a2.trigger_uid = u or r.client_uid = u or r.driver_uid = u) order by a2.created_at desc limit 1;
+  if not found then return jsonb_build_object('ok', true, 'alert', null); end if;
+  return jsonb_build_object('ok', true, 'alert', jsonb_build_object('id', a.id, 'status', a.status, 'age_s', extract(epoch from now() - a.created_at)::int, 'mine', a.trigger_uid = u,
+    'helpers', (select count(*) from public.sos_responders where alert_id = a.id and status = 'coming'),
+    'questions', case when a.status in ('open','ack','active') then coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'code', q.code, 'answers', to_jsonb(public.sos_qcat(q.code))) order by q.id)
+        from public.sos_qa q where q.alert_id = a.id and q.answer is null), '[]'::jsonb) else '[]'::jsonb end));
+end $$;
+
+-- Q/R visibles de l'admin et du soignant
+create or replace function public.sos_qa_json(p_alert uuid) returns jsonb language sql stable security definer set search_path=public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'code', q.code, 'by', q.asked_by_name, 'answer', q.answer, 'age_s', extract(epoch from now() - q.asked_at)::int) order by q.id), '[]'::jsonb)
+    from public.sos_qa q where q.alert_id = p_alert $$;
+
+create or replace function public.sos_admin_qa(p_alert uuid) returns jsonb language plpgsql stable security definer set search_path=public as $$
+begin if not public.sos_is_staff() then raise exception 'forbidden'; end if; return public.sos_qa_json(p_alert); end $$;
+
+create or replace function public.sos_health_qa(p_alert uuid) returns jsonb language plpgsql stable security definer set search_path=public as $$
+begin
+  if not exists (select 1 from public.sos_responders s join public.health_staff h on h.uid = s.staff_uid and h.active where s.alert_id = p_alert and s.staff_uid = public.z_uid() and s.status <> 'declined') then raise exception 'forbidden'; end if;
+  return public.sos_qa_json(p_alert);
+end $$;
+
+revoke all on function public.sos_qa_json(uuid), public.sos_qcat(text) from public, anon, authenticated;
+revoke all on function public.sos_ask(uuid,text), public.sos_answer(bigint,text), public.sos_mine(uuid), public.sos_admin_qa(uuid), public.sos_health_qa(uuid) from public, anon;
+grant execute on function public.sos_ask(uuid,text), public.sos_answer(bigint,text), public.sos_mine(uuid), public.sos_admin_qa(uuid), public.sos_health_qa(uuid) to authenticated;

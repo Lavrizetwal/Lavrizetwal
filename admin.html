@@ -3996,6 +3996,27 @@ async function tlCfgLoad(){
 /* ═══ URGENCES (admin) ═══ */
 const SOSV={data:null,timer:null,beep:0,banner:null,busy:false};
 const SOS_ST={open:'NON PRISE EN CHARGE',ack:'Prise en charge',active:'Aide activée',resolved:'Résolue',false_alarm:'Fausse alerte',expired:'Expirée (personne n\'a répondu)'};
+const SOS_Q={
+  hurt_where:{q:'Où es-tu touché(e) ?',a:{head:'Tête',neck:'Cou',chest:'Poitrine',belly:'Ventre',back:'Dos',arm:'Bras',leg:'Jambe',none:'Nulle part'}},
+  injured:{q:'Es-tu blessé(e) ?',a:{yes:'Oui',no:'Non',unknown:'Ne sait pas'}},
+  bleeding:{q:'Saignes-tu ?',a:{bleed_lot:'Oui, beaucoup',bleed_little:'Oui, un peu',no:'Non'}},
+  breathing:{q:'Respires-tu bien ?',a:{yes:'Oui',hard:'Difficilement'}},
+  walk:{q:'Peux-tu marcher ?',a:{yes:'Oui',no:'Non'}},
+  others:{q:'Combien de blessés ?',a:{n0:'Personne',n1:'1',n2:'2',n3p:'3 ou plus'}},
+  safe:{q:'Es-tu en sécurité ?',a:{yes:'Oui',no:'Non, danger'}},
+  car_moves:{q:'Le véhicule peut rouler ?',a:{yes:'Oui',no:'Non'}}
+};
+SOSV.qa={};
+async function sosQa(id,box){
+  const draw=(list)=>{ box.textContent='';
+    list.forEach(q=>{ const d=SOS_Q[q.code]; if(!d) return; const x=document.createElement('div'); x.className='card-sub'; x.style.margin='2px 0'; x.textContent=d.q+' → '+(q.answer?(d.a[q.answer]||q.answer):'… en attente')+' ('+q.by+')'; if(q.answer) x.style.fontWeight='700'; box.appendChild(x); });
+    const row=document.createElement('div'); row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-top:8px';
+    Object.keys(SOS_Q).forEach(code=>{ const pend=list.some(q=>q.code===code&&!q.answer); const b=document.createElement('button'); b.type='button'; b.className='btn btn-ghost btn-sm'; b.textContent=SOS_Q[code].q; b.disabled=pend;
+      b.onclick=async()=>{ b.disabled=true; const {data,error}=await db.rpc('sos_ask',{p_alert:id,p_code:code}); if(error||!data||!data.ok) toast('Question non envoyée','error'); else toast('Question envoyée','success'); sosQa(id,box); }; row.appendChild(b); });
+    box.appendChild(row); };
+  if(SOSV.qa[id]) draw(SOSV.qa[id]);
+  const {data}=await db.rpc('sos_admin_qa',{p_alert:id}); if(Array.isArray(data)){ SOSV.qa[id]=data; draw(data); }
+}
 function sosAge(s){ s=Math.max(0,Math.round(s)); return s<90?s+' s':Math.round(s/60)+' min'; }
 function sosBanner(n){
   let b=document.getElementById('sos-ban');
@@ -4026,6 +4047,7 @@ function sosRender(){
     if(a.ack_by) l('Pris en charge par '+a.ack_by);
     (a.responders||[]).forEach(r=>l('Soignant '+r.name+' ('+r.phone+') : '+({notified:'alerté ('+(r.pushes||0)+' push, sans réponse)',coming:'EN ROUTE',declined:'indisponible'}[r.status]||r.status)+(r.dist_km!=null?' · '+r.dist_km+' km':'')));
     if(isLive){
+      const qb=document.createElement('div'); qb.style.marginTop='8px'; c.appendChild(qb); sosQa(a.id,qb);
       const row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
       if(a.status==='open') row.appendChild(sosBtn('Je prends en charge','btn-gold',async()=>{ const {error}=await db.rpc('sos_admin_ack',{p_id:a.id}); if(error) throw error; toast('Pris en charge','success'); }));
       row.appendChild(sosBtn(a.status==='active'?'Alerter plus de soignants':'Activer l\'aide (soignants)','btn-gold',async()=>{ const {data,error}=await db.rpc('sos_admin_activate',{p_id:a.id,p_n:3}); if(error) throw error; toast(data&&data.notified?data.notified+' soignant(s) alerté(s), '+(data.reachable||0)+' joignable(s) par push — relance toutes les 10 s':'Aucun soignant disponible — appelez les secours','error'); }));
