@@ -2016,6 +2016,11 @@ tbody tr:last-child td{border-bottom:none}
         <h4 style="margin:18px 0 8px">Chauffeurs en ligne</h4>
         <div id="tl-drv"></div>
       </div>
+      <div class="card">
+        <div class="card-head"><h3><span data-icon="truck"></span> Excès de vitesse</h3></div>
+        <p class="card-sub">Une seule alerte par excès (pas de répétition), avec l'heure de Haïti et la distance exacte parcourue au-dessus de la limite. La vitesse est calculée entre deux positions successives du chauffeur : c'est une estimation, à confirmer avec lui avant toute décision.</p>
+        <div id="tl-speed"></div>
+      </div>
       <div class="card" id="tl-cfg-card">
         <div class="card-head"><h3><span data-icon="settings"></span> Réglages du calcul</h3></div>
         <p class="card-sub">Temps = distance à vol d'oiseau × détour ÷ vitesse. Modifiez avec prudence : ces valeurs s'appliquent tout de suite.</p>
@@ -3907,7 +3912,7 @@ window.filterWash=()=>{
 /* ═══ TAXI EN DIRECT (admin) ═══ */
 const TLV={map:null,mk:{},timer:null,data:null,cfgLoaded:false,sel:null,busy:false};
 const TL_ST={requested:'En attente',accepted:'Acceptée',on_way:'En route',arrived:'Arrivé',picked:'En course'};
-const TL_CFG=[['speed_kmh','Vitesse moyenne (km/h)'],['road_factor','Détour routes (×)'],['client_margin_min','Marge client (min)'],['wave_size','Chauffeurs par vague'],['wave_secs','Durée d\'une vague (s)'],['loc_fresh_secs','Position récente (s)'],['open_all_secs','Ouverture à tous après (s)']];
+const TL_CFG=[['speed_kmh','Vitesse moyenne (km/h)'],['road_factor','Détour routes (×)'],['client_margin_min','Marge client (min)'],['wave_size','Chauffeurs par vague'],['wave_secs','Durée d\'une vague (s)'],['loc_fresh_secs','Position récente (s)'],['open_all_secs','Ouverture à tous après (s)'],['speed_limit_kmh','Limite de vitesse (km/h)'],['speed_min_m','Distance minimale d\'excès (m)']];
 function tlLib(){ return new Promise((res,rej)=>{ if(window.maplibregl) return res();
   const c=document.createElement('link'); c.rel='stylesheet'; c.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css'; document.head.appendChild(c);
   const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
@@ -3918,6 +3923,7 @@ window.loadTaxiLive=async function(){
   try{
     const {data,error}=await db.rpc('taxi_admin_live'); if(error) throw error;
     TLV.data=data; tlRender();
+    if((TLV.n=(TLV.n||0)+1)%6===1) tlSpeed();
   }catch(e){ const b=document.getElementById('tl-rides'); if(b) b.textContent='Suivi indisponible : '+(e.message||e); }
   TLV.busy=false;
 };
@@ -3976,6 +3982,26 @@ async function tlMap(fit){
     if(sel){ use=[]; if(sel.from_lat) use.push([sel.from_lng,sel.from_lat]); if(sel.driver_lat) use.push([sel.driver_lng,sel.driver_lat]); if(sel.status==='picked'&&sel.to_lat) use.push([sel.to_lng,sel.to_lat]); if(!use.length) use=pts; }
     const b=new maplibregl.LngLatBounds(use[0],use[0]); use.forEach(p=>b.extend(p)); TLV.map.fitBounds(b,{padding:50,maxZoom:15,duration:500});
   }
+}
+
+function tlHT(d){ return new Date(d).toLocaleString('fr-FR',{timeZone:'America/Port-au-Prince',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+async function tlSpeed(){
+  const box=document.getElementById('tl-speed'); if(!box) return;
+  const {data,error}=await db.rpc('taxi_admin_speed',{p_hours:72});
+  if(error){ box.textContent='Indisponible : '+error.message; return; }
+  box.textContent='';
+  if(!data.length){ box.textContent='Aucun excès de vitesse sur les 72 dernières heures.'; return; }
+  data.forEach(a=>{
+    const c=document.createElement('div'); c.className='card'; c.style.cssText='padding:10px 12px;margin:0 0 8px'+(a.ack_by?';opacity:.65':'');
+    const h=document.createElement('div'); h.style.fontWeight='700'; h.textContent=(a.driver_name||'Chauffeur')+(a.vehicle_plate?' ('+a.vehicle_plate+')':'')+' · '+a.max_kmh+' km/h (limite '+a.limit_kmh+') sur '+a.dist_m+' m'; c.appendChild(h);
+    const l=(t)=>{ const x=document.createElement('div'); x.className='card-sub'; x.style.margin='3px 0 0'; x.textContent=t; return x; };
+    c.appendChild(l('Le '+tlHT(a.started_at)+' (heure de Haïti)'+(a.ended_at?' → '+new Date(a.ended_at).toLocaleTimeString('fr-FR',{timeZone:'America/Port-au-Prince',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'')+' · '+(a.with_client?'avec client'+(a.client_name?' ('+a.client_name+')':''):'sans client')));
+    const pos=l('Du point '); const lk=(lat,lng)=>{ const k=document.createElement('a'); k.href='https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lng+'#map=18/'+lat+'/'+lng; k.target='_blank'; k.rel='noopener'; k.textContent=Number(lat).toFixed(5)+', '+Number(lng).toFixed(5); return k; };
+    if(a.start_lat!=null&&a.end_lat!=null){ pos.appendChild(lk(a.start_lat,a.start_lng)); pos.appendChild(document.createTextNode(' au point ')); pos.appendChild(lk(a.end_lat,a.end_lng)); c.appendChild(pos); }
+    if(a.ack_by) c.appendChild(l('Vu par '+a.ack_by));
+    else { const b=document.createElement('button'); b.type='button'; b.className='btn btn-ghost btn-sm'; b.style.marginTop='6px'; b.textContent='Marquer comme vu'; b.onclick=async()=>{ b.disabled=true; await db.rpc('taxi_admin_speed_ack',{p_id:a.id}); tlSpeed(); }; c.appendChild(b); }
+    box.appendChild(c);
+  });
 }
 async function tlCfgLoad(){
   const box=document.getElementById('tl-cfg'); if(!box) return;
