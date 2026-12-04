@@ -191,3 +191,77 @@ grant execute on function public.sos_trigger(uuid,double precision,double precis
 
 do $$ begin perform cron.unschedule('sos_tick'); exception when others then null; end $$;
 select cron.schedule('sos_tick', '10 seconds', $c$select public.sos_tick()$c$);
+
+-- ============ v1.1 : relance des soignants toutes les 10 s jusqu'à leur réponse ============
+alter table public.sos_responders add column if not exists last_push_at timestamptz;
+alter table public.sos_responders add column if not exists push_count int not null default 0;
+
+create or replace function public.sos_push_health(p_id uuid) returns int language plpgsql security definer set search_path=public as $$
+declare u text[]; n int;
+begin
+  with up as (
+    update public.sos_responders s set last_push_at = now(), push_count = s.push_count + 1
+     where s.alert_id = p_id and s.status = 'notified' and (s.last_push_at is null or s.last_push_at <= now() - interval '9 seconds')
+       and exists (select 1 from public.sos_alerts a where a.id = p_id and a.status = 'active' and a.activated_at > now() - interval '20 minutes')
+    returning s.staff_uid, s.push_count)
+  select array_agg(staff_uid), coalesce(max(push_count), 0) into u, n from up;
+  if u is null then return 0; end if;
+  perform public.z_push_fire(jsonb_build_object('op','event','ev','sos_health','uids', to_jsonb(u),'dedup','soshealth:' || p_id || ':' || n || ':' || extract(epoch from clock_timestamp())::bigint,'tag','zp-soshealth-' || p_id || '-' || n));
+  return array_length(u, 1);
+exception when others then return 0; end $$;
+
+create or replace function public.sos_tick() returns void language plpgsql security definer set search_path=public as $$
+declare r record;
+begin
+  update public.sos_alerts set status = 'expired', resolved_at = now() where status = 'open' and created_at < now() - interval '20 minutes';
+  for r in select id from public.sos_alerts where status = 'open' and (last_push_at is null or last_push_at <= now() - interval '9 seconds') loop
+    perform public.sos_push_admins(r.id);
+  end loop;
+  for r in select distinct s.alert_id from public.sos_responders s join public.sos_alerts a on a.id = s.alert_id
+            where a.status = 'active' and s.status = 'notified' and a.activated_at > now() - interval '20 minutes' loop
+    perform public.sos_push_health(r.alert_id);
+  end loop;
+end $$;
+
+-- l'activation marque le premier envoi (la relance prend le relais 10 s plus tard)
+create or replace function public.sos_admin_activate(p_id uuid, p_n int default 3) returns jsonb language plpgsql security definer set search_path=public as $$
+declare a public.sos_alerts; u text[]; n int := greatest(1, least(coalesce(p_n, 3), 10)); vlat double precision; vlng double precision; reach int;
+begin
+  if not public.sos_is_staff() then raise exception 'forbidden'; end if;
+  select * into a from public.sos_alerts where id = p_id and status in ('open','ack','active');
+  if not found then return jsonb_build_object('ok', false, 'error', 'closed'); end if;
+  select coalesce(r.driver_lat, a.lat), coalesce(r.driver_lng, a.lng) into vlat, vlng from public.sos_alerts x left join public.rides r on r.id = x.ride_id where x.id = p_id;
+  with c as (
+    select h.uid, case when h.lat is not null and h.pos_at > now() - interval '15 minutes' and vlat is not null then public.z_hav_km(vlat, vlng, h.lat, h.lng) end as d
+      from public.health_staff h where h.active and h.available
+       and not exists (select 1 from public.sos_responders s where s.alert_id = p_id and s.staff_uid = h.uid)
+     order by 2 nulls last limit n),
+  ins as (insert into public.sos_responders(alert_id, staff_uid, dist_km) select p_id, uid, round(d::numeric, 1) from c returning staff_uid)
+  select array_agg(staff_uid) into u from ins;
+  update public.sos_alerts set status = 'active', activated_at = coalesce(activated_at, now()), ack_by = coalesce(ack_by, public.z_email()), ack_at = coalesce(ack_at, now()) where id = p_id;
+  perform public.sos_push_health(p_id);
+  select count(distinct s.staff_uid) into reach from public.sos_responders s join public.push_subs p on p.uid = s.staff_uid and p.fails < 5 where s.alert_id = p_id;
+  return jsonb_build_object('ok', true, 'notified', coalesce(array_length(u, 1), 0), 'reachable', reach);
+end $$;
+
+-- l'admin voit si chaque soignant peut recevoir des push
+create or replace function public.sos_admin_list() returns jsonb language plpgsql stable security definer set search_path=public as $$
+begin
+  if not public.sos_is_staff() then raise exception 'forbidden'; end if;
+  return jsonb_build_object(
+    'alerts', coalesce((select jsonb_agg(x order by x.created_at desc) from (
+      select a.id, a.created_at, a.status, a.trigger_role, a.name, a.phone, a.note, a.ack_by, a.push_count,
+             coalesce(r.driver_lat, a.lat) as lat, coalesce(r.driver_lng, a.lng) as lng, a.lat as lat0, a.lng as lng0,
+             extract(epoch from now() - r.driver_updated_at)::int as pos_age_s,
+             r.id as ride_id, r.client_name, r.client_phone, r.driver_name, r.driver_phone, r.vehicle_plate, r.from_addr, r.to_addr, r.status as ride_status,
+             (select coalesce(jsonb_agg(jsonb_build_object('uid', h.uid, 'name', h.name, 'phone', h.phone, 'status', s.status, 'dist_km', s.dist_km, 'pushes', s.push_count)), '[]'::jsonb)
+                from public.sos_responders s join public.health_staff h on h.uid = s.staff_uid where s.alert_id = a.id) as responders
+        from public.sos_alerts a left join public.rides r on r.id = a.ride_id
+       where a.status in ('open','ack','active') or a.created_at > now() - interval '24 hours') x), '[]'::jsonb),
+    'staff', coalesce((select jsonb_agg(jsonb_build_object('uid', h.uid, 'name', h.name, 'phone', h.phone, 'specialty', h.specialty, 'active', h.active, 'available', h.available,
+        'push', (select count(*) from public.push_subs p where p.uid = h.uid and p.fails < 5),
+        'pos_age_s', extract(epoch from now() - h.pos_at)::int) order by h.active desc, h.name) from public.health_staff h), '[]'::jsonb));
+end $$;
+revoke all on function public.sos_push_health(uuid) from public, anon, authenticated;
+revoke all on function public.sos_admin_activate(uuid,int), public.sos_admin_list() from public, anon;
+grant execute on function public.sos_admin_activate(uuid,int), public.sos_admin_list() to authenticated;
