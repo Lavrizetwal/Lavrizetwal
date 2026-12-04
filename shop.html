@@ -2858,7 +2858,8 @@ function openPDetail(sid){
     + '<div class="dacts">' + (canBuy
         ? '<button class="btn btn-g" id="pd-go" type="button">' + (open ? 'Kòmande sou Kòmand' : 'Kòmande pou pita') + '</button>'
         : '<div class="btn btn-o" style="cursor:default;opacity:.6">' + esc(window.ZHours ? ZHours.availTxt(x) : 'Pa disponib') + '</div>')
-      + '<button class="btn btn-o" id="pd-share" type="button">Pataje</button></div>';
+      + '<button class="btn btn-o" id="pd-share" type="button">Pataje</button>'
+      + (v.id ? '<button class="btn btn-o" type="button" data-zchat-partner="' + esc(v.id) + '" data-zchat-topic="' + esc((x.name || '').slice(0, 60)) + '">Poze yon kesyon</button>' : '') + '</div>';
   function note(){
     $('#pd-note').innerHTML = mode === 'pickup'
       ? 'Ou ap pran kolis la nan magazen an : <b>' + esc(v.address || '') + '</b>. <a href="' + esc(mapsLink(v.address)) + '" target="_blank" rel="noopener noreferrer">Wè sou kat</a>. Ou peye pwodwi a sèlman, san frè livrezon.'
@@ -2982,8 +2983,9 @@ async function smExtra(){
       if(Number(d.points) > 0) h += '<div class="pd-note" style="margin-bottom:12px;border:1px solid var(--ok);border-radius:10px;padding:10px"><b>' + fmt(d.points) + ' pwen</b> ap tann ou (' + (d.orders || 0) + ' kòmand fini).<br><button type="button" class="btn btn-g" id="sm-cash" style="margin-top:8px;width:100%">Ranmase pwen yo</button></div>';
     }catch(e){}
   }
-  h = '<div id="sm-hours"></div>' + h + '<div id="sm-retrait"></div>';
+  h = '<div id="sm-hours"></div><div id="sm-inbox"></div>' + h + '<div id="sm-retrait"></div>';
   ex.innerHTML = h;
+  if(window.ZChat && cp.id) ZChat.inbox($('#sm-inbox'), { sb:sb });
   if(window.ZHours && cp.id) ZHours.partnerPanel($('#sm-hours'), { sb:sb, partner:cp, onChange:function(){ loadMarketItems(); } });
   if(window.ZRetrait && cp.id) ZRetrait.render($('#sm-retrait'), { sb:sb });
   var sg = $('#sm-sign'); if(sg) sg.addEventListener('click', async function(){
@@ -3100,6 +3102,13 @@ async function smSubmit(){
   }
   SM.busy = false; btn.disabled = false; btn.textContent = 'Pibliye';
 }
+/* « 45 min », « 2 è », « 3 jou » → minutes (0 = maintenant) ; null si illisible */
+function parseDelay(s){
+  s = String(s || '').trim().toLowerCase().replace(',', '.'); if(!s) return null;
+  var m = /^(\d+(?:\.\d+)?)\s*(min|minit|m|h|è|e|èdtan|heure|heures|j|jou|jours|d)?$/.exec(s); if(!m) return null;
+  var n = parseFloat(m[1]), u = m[2] || 'h', mult = /^(min|minit|m)$/.test(u) ? 1 : /^(j|jou|jours|d)$/.test(u) ? 1440 : 60;
+  return Math.min(Math.round(n * mult), 129600);
+}
 async function smLoad(){
   var box = $('#sm-list'), pid = $('#sm-pk').value || SM.cur;
   box.innerHTML = '<p class="pd-note">K ap chaje…</p>';
@@ -3119,7 +3128,7 @@ async function smLoad(){
       + '<div class="tx"><b>' + esc(x.name) + '</b><span>' + fmt(x.price) + ' HTG · ' + esc(st) + '</span>'
       + (x.status === 'rejected' && x.admin_note ? '<br><span>' + esc(x.admin_note) + '</span>' : '')
       + '<div class="ac">'
-        + (x.status === 'approved' ? '<button type="button" data-a="toggle">' + (x.available ? 'Pa disponib' : 'Disponib ankò') + '</button>' : '')
+        + (x.status === 'approved' ? '<button type="button" data-a="toggle">' + (x.available ? 'Pa disponib…' : 'Disponib kounye a') + '</button>' + (!x.available ? '<button type="button" data-a="eta">Chanje delè a</button>' : '') : '')
         + '<button type="button" data-a="price">Chanje pri</button><button type="button" data-a="del">Efase</button></div></div></div>';
   }).join('');
 }
@@ -3129,14 +3138,20 @@ $('#sm-list').addEventListener('click', async function(ev){
   var a = b.getAttribute('data-a');
   try{
     if(a === 'toggle'){
-      var mins = null;
+      var mins = null, want = !x.available;
       if(x.available){
-        var ans = prompt('Nan konbyen èdtan atik la ap disponib ankò ? (kite vid si w pa konnen)', '');
+        var ans = prompt('Atik la pa disponib. Disponib nan konbyen tan ? Egzanp : 45 min, 2 è, 3 jou. (Kite vid si w poko konnen.)', '');
         if(ans === null) return;
-        var hrs = parseFloat(String(ans).replace(',', '.')); mins = hrs > 0 ? Math.round(hrs * 60) : null;
+        mins = parseDelay(ans); if(ans.trim() && mins == null){ toast('Mwen pa konprann delè a. Egzanp : 2 è oswa 3 jou'); return; }
       }
-      var r = await sb.rpc('partner_item_stock', { p_item:id, p_available:!x.available, p_minutes:mins }); if(r.error || !(r.data && r.data.ok)) throw (r.error || new Error('stock'));
+      var r = await sb.rpc('partner_item_stock', { p_item:id, p_available:want, p_minutes:mins }); if(r.error || !(r.data && r.data.ok)) throw (r.error || new Error('stock'));
       loadMarketItems();
+    } else if(a === 'eta'){
+      var ans2 = prompt('Nouvo delè : disponib nan konbyen tan ? Egzanp : 45 min, 2 è, 3 jou. Tape 0 si l disponib kounye a.', '');
+      if(ans2 === null) return;
+      var m2 = parseDelay(ans2); if(m2 == null){ toast('Mwen pa konprann delè a. Egzanp : 2 è oswa 3 jou'); return; }
+      var r4 = await sb.rpc('partner_item_stock', { p_item:id, p_available:(m2 === 0), p_minutes:m2 }); if(r4.error || !(r4.data && r4.data.ok)) throw (r4.error || new Error('stock'));
+      toast(m2 === 0 ? 'Atik la disponib kounye a' : 'Delè a chanje'); loadMarketItems();
     } else if(a === 'price'){
       var v = parseFloat(prompt('Nouvo pri (HTG) :', x.price)); if(!(v > 0)) return;
       var r2 = await sb.from('partner_items').update({ price:v }).eq('id', id); if(r2.error) throw r2.error;
@@ -3807,6 +3822,7 @@ function zxDetail(o){
   if(o.payment_status) row('Eta peman', PS[o.payment_status] || o.payment_status);
   if(o.created_at) row('Dat', new Date(o.created_at).toLocaleString('fr-FR', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }));
   row('Referans', '#' + String(o.id || '').replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase());
+  if(!isRide && o.id && o.partner_id !== undefined) L.push('<div style="padding-top:8px"><button type="button" class="mini" data-zchat-order="' + esc(o.id) + '"' + (o.partner_id ? ' data-zchat-partner="' + esc(o.partner_id) + '"' : '') + ' data-zchat-topic="Kòmand #' + esc(String(o.id).replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase()) + '">Mesaj bay Zetwal / patnè a</button></div>');
   return L.length ? '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(128,128,128,.35);font-size:.78rem">' + L.join('') + '</div>' : '';
 }
 /* Kòmand mwen yo */
@@ -7314,6 +7330,7 @@ function zrBuild(rec){
 <script src="zcontract.js" defer></script>
 <script src="zretrait.js" defer></script>
 <script src="zhours.js" defer></script>
+<script src="zchat.js" defer></script>
 <script src="zstore.js" defer></script>
 <script src="promo.js" defer></script>
 <script src="adrese.js" defer></script>
