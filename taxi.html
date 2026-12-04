@@ -7799,24 +7799,61 @@ function tlNear(o, mine){
 /* ══ URGENCE (SOS) en course ═══════════════════════════════════════
    Client ou chauffeur d'une course en cours : 2 touches (armer, confirmer) → sos_trigger. Les admins reçoivent une alerte push
    toutes les 10 s jusqu'à prise en charge ; la personne voit l'état de l'alerte.                                            */
+/* kesyon pre-anrejistre (kòd yo menm ak sèvè a) */
+var SQ = {
+  hurt_where:{ q:'Kote w frape?', a:{ head:'Tèt', neck:'Kou', chest:'Pwatrin', belly:'Vant', back:'Do', arm:'Bra', leg:'Janm', none:'Okenn kote' } },
+  injured:{ q:'Èske w blese?', a:{ yes:'Wi', no:'Non', unknown:'Mwen pa konnen' } },
+  bleeding:{ q:'Èske w ap senyen?', a:{ bleed_lot:'Wi, anpil', bleed_little:'Wi, yon ti kras', no:'Non' } },
+  breathing:{ q:'Èske w ka respire byen?', a:{ yes:'Wi', hard:'Mwen jwenn li difisil' } },
+  walk:{ q:'Èske w ka mache?', a:{ yes:'Wi', no:'Non' } },
+  others:{ q:'Konbyen moun blese?', a:{ n0:'Pèsonn', n1:'1 moun', n2:'2 moun', n3p:'3 oswa plis' } },
+  safe:{ q:'Èske w an sekirite kote w ye a?', a:{ yes:'Wi', no:'Non, gen danje' } },
+  car_moves:{ q:'Èske machin nan ka deplase?', a:{ yes:'Wi', no:'Non' } }
+};
 var SOS = { armed:null, armT:null, scan:null, last:{} };
 function sosBox(o){
   if(!o || o._t !== 'ride' || ['accepted','on_way','arrived','picked'].indexOf(o.status) < 0) return '';
-  return '<div class="sos-box" data-sos-box="' + esc(o.id) + '"><button type="button" class="sos-b" data-sos="' + esc(o.id) + '">🚨 Ijans</button><div class="sos-s" data-sos-st="' + esc(o.id) + '" aria-live="assertive"></div></div>';
+  return '<div class="sos-box" data-sos-box="' + esc(o.id) + '"><button type="button" class="sos-b" data-sos="' + esc(o.id) + '">🚨 Ijans</button><div class="sos-s" data-sos-st="' + esc(o.id) + '" aria-live="assertive"></div><div data-sos-q="' + esc(o.id) + '"></div></div>';
 }
 function sosPaint(id, a){
   SOS.last[id] = a;
   var txt = '', sub = '', hide = false;
   if(a){
-    if(a.status === 'open'){ txt = 'Alèt la voye. N ap tann yon admin Zetwal…'; hide = true; }
+    if(a.mine === false && a.status !== 'resolved' && a.status !== 'false_alarm' && a.status !== 'expired'){ txt = 'Yon moun nan kous la peze bouton ijans lan. Admin yo avèti.'; hide = true; }
+    else if(a.status === 'open'){ txt = 'Alèt la voye. N ap tann yon admin Zetwal…'; hide = true; }
     else if(a.status === 'ack'){ txt = 'Yon admin Zetwal pran alèt la. Rete kote w ye.'; hide = true; }
     else if(a.status === 'active'){ txt = a.helpers > 0 ? a.helpers + ' moun k ap ede w ap vini.' : 'Admin lan ap voye èd.'; hide = true; }
     else { txt = 'Alèt la fèmen.'; }
     if(hide) sub = 'Si ou an danje imedya, rele sèvis ijan lokal yo tou.';
   }
   $$('[data-sos-st="' + id + '"]').forEach(function(el){ el.textContent = txt; if(sub){ var m = document.createElement('small'); m.textContent = sub; el.appendChild(m); } });
-  $$('[data-sos="' + id + '"]').forEach(function(b){ b.hidden = hide; });
+  $$('[data-sos=\"' + id + '\"]').forEach(function(b){ b.hidden = hide; });
+  sosPaintQ(id, a && a.questions || []);
 }
+function sosPaintQ(id, qs){
+  $$('[data-sos-q="' + id + '"]').forEach(function(box){
+    var sig = qs.map(function(q){ return q.id; }).join(',');
+    if(box.getAttribute('data-sig') === sig) return;
+    box.setAttribute('data-sig', sig); box.textContent = '';
+    qs.forEach(function(q){
+      var def = SQ[q.code]; if(!def) return;
+      var w = document.createElement('div'); w.style.cssText = 'margin-top:10px;padding:10px;border:2px solid #B3261E;border-radius:10px';
+      var t = document.createElement('div'); t.textContent = def.q; t.style.cssText = 'font-weight:800;margin-bottom:8px'; w.appendChild(t);
+      var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
+      (q.answers || []).forEach(function(c){
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-o'; b.textContent = def.a[c] || c; b.setAttribute('data-sos-a', c); b.setAttribute('data-qid', q.id); row.appendChild(b);
+      });
+      w.appendChild(row); box.appendChild(w);
+    });
+  });
+}
+document.addEventListener('click', async function(ev){
+  var b = ev.target.closest && ev.target.closest('[data-sos-a]'); if(!b) return;
+  b.disabled = true;
+  var r = await tlRpc('sos_answer', { p_qid:Number(b.getAttribute('data-qid')), p_answer:b.getAttribute('data-sos-a') });
+  if(!(r && r.ok)){ b.disabled = false; toast('Repons lan pa pase. Eseye ankò.'); return; }
+  toast('Repons voye'); sosScan();
+});
 async function sosScan(){
   if(document.hidden) return;
   var ids = {}; $$('[data-sos-box]').forEach(function(el){ ids[el.getAttribute('data-sos-box')] = 1; });
@@ -7932,6 +7969,7 @@ async function hsLoad(){
     if(a.note) c.appendChild(hsEl('div', a.note));
     if(a.phone){ var tel = hsEl('a', 'Rele ' + a.phone); tel.href = 'tel:' + a.phone; tel.style.display = 'block'; tel.style.margin = '6px 0'; c.appendChild(tel); }
     if(a.lat != null){ var m = hsEl('a', 'Louvri kat la (' + Number(a.lat).toFixed(5) + ', ' + Number(a.lng).toFixed(5) + ')'); m.href = 'https://www.openstreetmap.org/?mlat=' + a.lat + '&mlon=' + a.lng + '#map=17/' + a.lat + '/' + a.lng; m.target = '_blank'; m.rel = 'noopener'; m.style.display = 'block'; c.appendChild(m); }
+    var qa = hsEl('div', null, 'margin-top:10px'); c.appendChild(qa); hsQa(a.id, qa);
     var row = hsEl('div', null, 'display:flex;gap:8px;margin-top:10px');
     var y = hsEl('button', a.status === 'coming' ? '✅ Ou di w ap vini' : 'Mwen vini'); y.className = 'btn btn-g'; y.disabled = a.status === 'coming';
     var no = hsEl('button', 'Mwen pa ka'); no.className = 'btn btn-o';
@@ -7939,6 +7977,26 @@ async function hsLoad(){
     no.onclick = async function(){ await tlRpc('sos_health_respond', { p_id:a.id, p_coming:false }); hsLoad(); };
     row.append(y, no); c.appendChild(row); box.appendChild(c);
   });
+}
+var HS_QA = {};
+async function hsQa(id, box){
+  var draw = function(list){
+    box.textContent = '';
+    list.forEach(function(q){ var d = SQ[q.code]; if(!d) return;
+      box.appendChild(hsEl('div', d.q + ' → ' + (q.answer ? (d.a[q.answer] || q.answer) : '… ap tann repons'), 'font-size:.9rem;margin:2px 0;' + (q.answer ? 'font-weight:700' : 'color:#888')));
+    });
+    var row = hsEl('div', null, 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px');
+    Object.keys(SQ).forEach(function(code){
+      var pend = list.some(function(q){ return q.code === code && !q.answer; });
+      var b = hsEl('button', SQ[code].q); b.className = 'btn btn-o'; b.style.fontSize = '.78rem'; b.style.padding = '6px 9px'; b.disabled = pend;
+      b.onclick = async function(){ b.disabled = true; var r = await tlRpc('sos_ask', { p_alert:id, p_code:code }); toast(r && r.ok ? 'Kesyon voye' : 'Pa ka voye kesyon an'); hsQa(id, box); };
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  };
+  if(HS_QA[id]) draw(HS_QA[id]);
+  var r = await tlRpc('sos_health_qa', { p_alert:id });
+  if(Array.isArray(r)){ HS_QA[id] = r; draw(r); }
 }
 function hsRoute(){ if(location.hash === '#urgence') hsOpen(); }
 window.addEventListener('hashchange', hsRoute);
