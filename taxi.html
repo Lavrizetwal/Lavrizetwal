@@ -5441,6 +5441,7 @@ function zxDetail(o){
   if(o.payment_status) row('Eta peman', PS[o.payment_status] || o.payment_status);
   if(o.created_at) row('Dat', new Date(o.created_at).toLocaleString('fr-FR', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }));
   row('Referans', '#' + String(o.id || '').replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase());
+  if(!isRide && o.id && o.partner_id !== undefined) L.push('<div style="padding-top:8px"><button type="button" class="mini" data-zchat-order="' + esc(o.id) + '"' + (o.partner_id ? ' data-zchat-partner="' + esc(o.partner_id) + '"' : '') + ' data-zchat-topic="Kòmand #' + esc(String(o.id).replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase()) + '">Mesaj bay Zetwal / patnè a</button></div>');
   return L.length ? '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(128,128,128,.35);font-size:.78rem">' + L.join('') + '</div>' : '';
 }
 function renderMine(){
@@ -6829,9 +6830,10 @@ async function paintSpExtra(){
       }
     }catch(e){}
   }
-  html += '<div id="sp-hours"></div><div id="sp-retrait"></div>';
+  html += '<div id="sp-hours"></div><div id="sp-inbox"></div><div id="sp-retrait"></div>';
   html += '<button class="btn btn-o" id="sp-wallb" type="button" style="width:100%;margin-bottom:14px">Mi, pwofil ak chif magazen mwen</button><div id="sp-wall" style="display:none;margin-bottom:16px"></div>';
   ex.innerHTML = html;
+  if(window.ZChat && spPartner && spPartner.id) ZChat.inbox($('#sp-inbox'), { sb: sb });
   if(window.ZHours && spPartner && spPartner.id) ZHours.partnerPanel($('#sp-hours'), { sb: sb, partner: spPartner, onChange: function(){ try{ loaded.manje = loaded.pake = false; }catch(e){} } });
   if(window.ZRetrait && spPartner && spPartner.id) ZRetrait.render($('#sp-retrait'), { sb: sb });
   var wb = $('#sp-wallb');
@@ -8409,6 +8411,7 @@ if('serviceWorker' in navigator){
 <script src="zcontract.js" defer></script>
 <script src="zretrait.js" defer></script>
 <script src="zhours.js" defer></script>
+<script src="zchat.js" defer></script>
 <script src="zstore.js" defer></script>
 <script src="promo.js" defer></script>
 <script src="zlink.js" defer></script>

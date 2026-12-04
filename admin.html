@@ -2251,6 +2251,7 @@ tbody tr:last-child td{border-bottom:none}
           <button class="btn btn-ghost btn-sm" onclick="loadPayouts()">Paiements aux partenaires</button>
           <button class="btn btn-ghost btn-sm" onclick="loadWithdrawals()">Retraits en argent</button>
           <button class="btn btn-ghost btn-sm" onclick="loadZHours()">Horaires de Zetwal</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadChats()">Messages clients / partenaires</button>
           <button class="btn btn-ghost btn-sm" onclick="loadReviews()">Avis des clients</button>
         </div>
         <div id="cm-list" style="margin-top:var(--s3)"></div>
@@ -5584,6 +5585,7 @@ window.saveZHours=async()=>{
   try{ const {error}=await db.from('site_settings').upsert([{key:'zshop_open_from',value:f},{key:'zshop_open_to',value:t},{key:'zshop_open',value:o}],{onConflict:'key'}); if(error) throw error; msg.textContent='Enregistré.'; toast('Horaires enregistrés','success'); }
   catch(e){ msg.textContent='Enregistrement impossible : '+rlsHint(e); }
 };
+window.loadChats=()=>{ const b=cmBox(); if(!window.ZChat){ b.innerHTML='<p style="color:var(--muted)">Module de messagerie non chargé, rechargez la page.</p>'; return; } b.innerHTML='<p class="card-sub">Relais automatique : le client écrit, le partenaire voit le message (prénom seulement). Un message contenant un contact ou un produit interdit est retenu : ouvrez le fil pour le libérer ou le supprimer. Vous pouvez aussi répondre dans chaque fil.</p><div id="chat-box"></div>'; ZChat.inbox(document.getElementById('chat-box'),{sb:db,staff:true}); };
 window.loadReviews=async()=>{
   const b=cmBox(); b.innerHTML=skeletonCards(1);
   try{
@@ -9606,6 +9608,7 @@ initAuth();
 </script>
 <script>window.ZPROMO_OFF=true;</script>
 <script src="zcontract.js" defer></script>
+<script src="zchat.js" defer></script>
 <script src="promo.js" defer></script>
 <script src="zlink.js" defer></script>
 <script src="zpush.js" defer></script>
