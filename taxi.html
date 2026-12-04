@@ -7672,6 +7672,7 @@ function tlRpc(name, args){ if(!sb) return Promise.resolve(null); return sb.rpc(
 /* ── Client ── */
 function tlCarEl(){ var d = document.createElement('div'); d.className = 'tl-car'; d.textContent = '🚕'; return d; }
 function tlStop(){
+  tlCStop();
   clearInterval(TL.poll); TL.poll = null;
   if(TL.map){ try{ TL.map.remove(); }catch(e){} }
   TL.map = null; TL.box = null; TL.rid = null; TL.st = null; TL.mk = {}; TL.phase = null; TL.txt = '';
@@ -7681,6 +7682,7 @@ async function tlAttach(o){
   var active = o && o._t === 'ride' && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 && o.from_lat;
   if(!host || !active){ if(TL.rid) tlStop(); return; }
   TL.st = o.status;
+  if(o.status === 'picked') tlCStart(o.id); else tlCStop();
   if(TL.rid === o.id && TL.box){ host.appendChild(TL.box); if(TL.map) TL.map.resize(); tlTick(); return; }
   tlStop(); TL.rid = o.id; TL.st = o.status;
   var box = document.createElement('div'); box.className = 'tl-map'; TL.box = box; host.appendChild(box);
@@ -7726,6 +7728,120 @@ async function tlTick(){
   if(el){ el.textContent = t; if(sub){ var sm = document.createElement('small'); sm.textContent = sub; el.appendChild(sm); } }
 }
 
+
+/* Position de secours : pendant la course (le client est dans la voiture), le téléphone du client complète celui du chauffeur
+   si la page du chauffeur est fermée ; le serveur ne l'utilise que si le chauffeur n'a rien envoyé depuis 20 s. */
+var TLC = { wid:null, ride:null, sent:0 };
+function tlCStart(id){
+  if(!navigator.geolocation || !sb) return;
+  if(TLC.wid != null && TLC.ride === id) return;
+  tlCStop(); TLC.ride = id;
+  TLC.wid = navigator.geolocation.watchPosition(function(p){
+    var now = Date.now(); if(now - TLC.sent < 5000) return; TLC.sent = now;
+    tlRpc('taxi_client_ping', { p_ride:id, p_lat:p.coords.latitude, p_lng:p.coords.longitude });
+  }, function(){}, { enableHighAccuracy:true, maximumAge:4000, timeout:25000 });
+}
+function tlCStop(){ if(TLC.wid != null && navigator.geolocation) navigator.geolocation.clearWatch(TLC.wid); TLC.wid = null; TLC.ride = null; }
+
+
+/* ══ GUIDAGE : « vire agoch / adwat » ═══════════════════════════════
+   Itinéraire demandé à la fonction zroute (fournisseur configuré côté serveur) au départ, quand le chauffeur sort de la route
+   ou change de cible ; ensuite les virages sont calculés ici avec la position GPS, sans nouvelle requête.                        */
+var GD = { route:null, key:'', busy:false, fetched:0, off:0, on:true, idx:0, said:{}, ban:null, voice:false };
+try{ GD.voice = localStorage.getItem('zt:voice') === '1'; }catch(e){}
+var GD_ARROW = { 'left':'⬅️', 'right':'➡️', 'slight left':'↖️', 'slight right':'↗️', 'sharp left':'↙️', 'sharp right':'↘️', 'straight':'⬆️', 'uturn':'↩️' };
+function gdKind(st){
+  var t = st.t, m = st.m;
+  if(t === 'arrive') return 'arrive';
+  if(t === 'depart') return 'depart';
+  if(t === 'roundabout' || t === 'rotary' || t === 'roundabout turn' || t === 'exit roundabout' || t === 'exit rotary') return 'round';
+  return m || 'straight';
+}
+function gdText(st, fr){
+  var k = gdKind(st);
+  var T = fr
+    ? { arrive:'Vous êtes arrivé', depart:'Départ', round:'Prenez le rond-point', left:'Tournez à gauche', right:'Tournez à droite', 'slight left':'Légèrement à gauche', 'slight right':'Légèrement à droite', 'sharp left':'Tournez fortement à gauche', 'sharp right':'Tournez fortement à droite', straight:'Continuez tout droit', uturn:'Faites demi-tour' }
+    : { arrive:'Ou rive', depart:'Pati', round:'Pran won pwen an', left:'Vire agoch', right:'Vire adwat', 'slight left':'Yon ti kras agoch', 'slight right':'Yon ti kras adwat', 'sharp left':'Vire agoch fò', 'sharp right':'Vire adwat fò', straight:'Kontinye tou dwat', uturn:'Fè demi-tou' };
+  return T[k] || T.straight;
+}
+function gdBuild(j){
+  var g = j.geo || [], cum = [0];
+  for(var i = 1; i < g.length; i++) cum.push(cum[i-1] + haversine(g[i-1][1], g[i-1][0], g[i][1], g[i][0]) * 1000);
+  var steps = (j.steps || []).map(function(st){
+    var best = 0, bd = 1e12;
+    for(var i = 0; i < g.length; i++){ var d = Math.abs(g[i][0] - st.l[0]) + Math.abs(g[i][1] - st.l[1]); if(d < bd){ bd = d; best = i; } }
+    return { t:st.t, m:st.m, n:st.n, i:best };
+  });
+  return { g:g, cum:cum, steps:steps, total:cum[cum.length - 1] || 0 };
+}
+function gdNearest(rt, lat, lng, from){
+  /* projection sur les segments (les points d'un itinéraire peuvent être à plusieurs centaines de mètres sur une ligne droite) */
+  var g = rt.g, n = g.length, kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110574, best = from, bd = 1e12, balong = rt.cum[from] || 0;
+  var lo = Math.max(0, from - 3), hi = Math.min(n - 2, from + 60);
+  for(var pass = 0; pass < 2; pass++){
+    for(var i = lo; i <= hi; i++){
+      var ax = (g[i][0] - lng) * kx, ay = (g[i][1] - lat) * ky, bx = (g[i+1][0] - lng) * kx, by = (g[i+1][1] - lat) * ky;
+      var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+      var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
+      if(d < bd){ bd = d; best = i; balong = rt.cum[i] + t * (rt.cum[i+1] - rt.cum[i]); }
+    }
+    if(bd < 80 || pass) break; lo = 0; hi = n - 2;
+  }
+  return { idx:best, off:bd, along:balong };
+}
+function gdNext(rt, along){
+  for(var k = 0; k < rt.steps.length; k++){ var st = rt.steps[k]; if(st.t !== 'depart' && rt.cum[st.i] > along + 1) return { st:st, dist:rt.cum[st.i] - along }; }
+  var last = rt.steps[rt.steps.length - 1]; return last ? { st:last, dist:Math.max(0, rt.total - along) } : null;
+}
+function gdFmt(m){ return m < 1000 ? (m < 100 ? Math.round(m / 10) * 10 : Math.round(m / 50) * 50) + ' m' : (m / 1000).toFixed(1) + ' km'; }
+function gdTarget(){
+  var id = TL.ride, o = id && (jobsAll || []).filter(function(x){ return x.id === id; })[0]; if(!o) return null;
+  if(o.status === 'picked') return o.to_lat ? { lat:o.to_lat, lng:o.to_lng, key:id + ':trip' } : null;
+  if(o.status === 'accepted' || o.status === 'on_way') return o.from_lat ? { lat:o.from_lat, lng:o.from_lng, key:id + ':pickup' } : null;
+  return null;
+}
+function gdHide(){ if(GD.ban) GD.ban.style.display = 'none'; GD.route = null; GD.key = ''; }
+function gdShow(arrow, text, sub){
+  if(!GD.ban){
+    var d = document.createElement('div'); d.id = 'gd-ban'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
+    d.style.cssText = 'position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));z-index:8500;background:#111;color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+    d.innerHTML = '<div id="gd-a" style="font-size:34px;line-height:1"></div><div style="flex:1;min-width:0"><div id="gd-t" style="font-weight:800;font-size:1.05rem"></div><div id="gd-s" style="opacity:.8;font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div></div><button type="button" id="gd-v" style="background:transparent;border:1px solid #666;color:#fff;border-radius:8px;padding:6px 8px;font-size:1rem" aria-label="Vwa">🔈</button>';
+    document.body.appendChild(d); GD.ban = d;
+    d.querySelector('#gd-v').onclick = function(){ GD.voice = !GD.voice; try{ localStorage.setItem('zt:voice', GD.voice ? '1' : '0'); }catch(e){} gdVoiceBtn(); if(GD.voice) gdSay('Guidage vocal activé'); };
+  }
+  GD.ban.style.display = 'flex'; GD.ban.querySelector('#gd-a').textContent = arrow; GD.ban.querySelector('#gd-t').textContent = text; GD.ban.querySelector('#gd-s').textContent = sub || ''; gdVoiceBtn();
+}
+function gdVoiceBtn(){ var b = GD.ban && GD.ban.querySelector('#gd-v'); if(b) b.textContent = GD.voice ? '🔊' : '🔈'; }
+function gdSay(txt){ try{ if(GD.voice && window.speechSynthesis){ var u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; speechSynthesis.cancel(); speechSynthesis.speak(u); } }catch(e){} }
+async function gdFetch(lat, lng, tg){
+  if(GD.busy || Date.now() - GD.fetched < 15000) return;
+  GD.busy = true; GD.fetched = Date.now();
+  try{
+    var tok = window.ZB && ZB.token ? await ZB.token() : null; if(!tok){ GD.busy = false; return; }
+    var r = await fetch(CONFIG.supabaseUrl + '/functions/v1/zroute', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok, 'apikey':CONFIG.supabaseKey },
+      body: JSON.stringify({ from_lat:lat, from_lng:lng, to_lat:tg.lat, to_lng:tg.lng }) });
+    var j = await r.json();
+    if(j && j.error === 'no_provider'){ GD.on = false; }
+    else if(j && j.ok && j.geo && j.geo.length > 1){ GD.route = gdBuild(j); GD.key = tg.key; GD.idx = 0; GD.off = 0; GD.said = {}; }
+  }catch(e){}
+  GD.busy = false;
+}
+function gdUpdate(lat, lng){
+  if(!GD.on) return;
+  var tg = gdTarget(); if(!tg){ if(GD.route || (GD.ban && GD.ban.style.display !== 'none')) gdHide(); return; }
+  if(!GD.route || GD.key !== tg.key){ if(GD.key !== tg.key) GD.route = null; gdFetch(lat, lng, tg); if(!GD.route) return; }
+  var rt = GD.route, nr = gdNearest(rt, lat, lng, GD.idx);
+  GD.idx = nr.idx;
+  if(nr.off > 70){ if(++GD.off >= 2){ GD.off = 0; gdFetch(lat, lng, tg); } } else GD.off = 0;
+  var nx = gdNext(rt, nr.along); if(!nx) return;
+  var st = nx.st, k = gdKind(st), arrow = k === 'arrive' ? '🏁' : k === 'round' ? '🔄' : (GD_ARROW[k] || '⬆️');
+  gdShow(arrow, gdText(st, false) + ' · ' + gdFmt(nx.dist), st.n ? 'sou ' + st.n : '');
+  var sid = st.i + ':' + st.t;
+  var flags = GD.said[sid] || (GD.said[sid] = {});
+  if(nx.dist <= 300 && !flags.a){ flags.a = 1; gdSay(gdText(st, true) + ' dans ' + gdFmt(nx.dist).replace(' m', ' mètres').replace(' km', ' kilomètres')); }
+  if(nx.dist <= 100 && !flags.b){ flags.b = 1; gdSay(gdText(st, true) + ' maintenant'); try{ navigator.vibrate && navigator.vibrate([200, 100, 200]); }catch(e){} }
+}
+
 /* ── Chofè ── */
 function tlActiveRide(){
   var u = window._me && window._me.uid;
@@ -7742,6 +7858,7 @@ document.addEventListener('visibilitychange', function(){ if(!document.hidden &&
 function tlOnFix(pos){
   var c = pos.coords; TL.last = { lat:c.latitude, lng:c.longitude, t:Date.now() };
   var now = Date.now();
+  if(TL.ride){ try{ gdUpdate(c.latitude, c.longitude); }catch(e){} } else if(GD.ban && GD.ban.style.display !== 'none') gdHide();
   if(TL.ride){
     if(now - TL.sentR >= 5000){ TL.sentR = now; tlRpc('taxi_ping', { p_ride:TL.ride, p_lat:c.latitude, p_lng:c.longitude }); }
   } else if(TL.online && now - TL.sentP >= 15000){
@@ -7760,6 +7877,7 @@ function tlDStop(){
 function tlDSync(){
   if(!ROLE.driver || !navigator.geolocation || !sb){ tlDStop(); return; }
   TL.ride = tlActiveRide();
+  if(!TL.ride) gdHide();
   if(TL.online || TL.ride){ tlDStart(); if(TL.ride && !TL.etaT) TL.etaT = setInterval(tlDEta, 10000); }
   else tlDStop();
   if(!TL.ride && TL.etaT){ clearInterval(TL.etaT); TL.etaT = null; }
