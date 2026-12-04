@@ -2023,6 +2023,21 @@ tbody tr:last-child td{border-bottom:none}
       </div>
     </section>
 
+    <!-- ═════ URGENCES ═════ -->
+    <section class="panel" id="tab-sos">
+      <div class="card">
+        <div class="card-head"><h3><span data-icon="orders"></span> Urgences en course</h3>
+          <button class="btn btn-ghost btn-sm" onclick="loadSos()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button></div>
+        <p class="card-sub">Une alerte vient d'un client ou d'un chauffeur en course. Tant que personne ne la prend en charge, chaque admin reçoit un push toutes les 10 secondes. « Activer l'aide » prévient les soignants validés et disponibles les plus proches ; ils voient la position et répondent. Appelez toujours la personne.</p>
+        <div id="sos-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3><span data-icon="user"></span> Soignants</h3></div>
+        <p class="card-sub">Un soignant s'inscrit sur la page « /urgence ». Vérifiez son diplôme avant de le valider : seuls les soignants validés reçoivent les alertes.</p>
+        <div id="sos-staff"></div>
+      </div>
+    </section>
+
     <!-- ═════ NOTIFICATIONS PUSH ═════ -->
     <section class="panel" id="tab-push">
       <div class="card">
@@ -3004,6 +3019,7 @@ const NAV=[
   {g:'Move', items:[
     {id:'move',label:'Courses & commandes',icon:'orders'},
     {id:'taxilive',label:'Taxi en direct',icon:'truck'},
+    {id:'sos',label:'Urgences',icon:'orders'},
     {id:'apply',label:'Demandes reçues',icon:'user'},
     {id:'drivers',label:'Chofè yo',icon:'truck'},
     {id:'taxavis',label:'Avis Taxi',icon:'trophy'},
@@ -3065,6 +3081,7 @@ const TAB_META={
   drivers:{t:'Chofè yo',s:'Véhicule, photo et certification'},
   shopreq:{t:'Demandes de produits',s:'Produits à acheter pour les clients : devis, paiement, livraison ou retrait'},
   shopmod:{t:'Revue produits (IA)',s:'Produits des associés signalés par l\'IA : vous seul décidez de les publier'},
+  sos:{t:'Urgences',s:'Alertes en course, soignants, prise en charge'},
   taxilive:{t:'Taxi en direct',s:'Position des chauffeurs, temps d\'arrivée, demandes envoyées'},
   taxavis:{t:'Avis Taxi',s:'Notes chauffeurs et clients, alertes, bannissements'},
   partners:{t:'Partenaires',s:'Restaurants, magasins et leurs articles'},
@@ -3150,6 +3167,7 @@ window.switchTab = (name)=>{
   if(name==='machines')      { loadMachinesAdmin(); loadLavriPrices(); }
   if(name==='move')          loadMove();
   if(name==='taxilive')      startTaxiLive(); else stopTaxiLive();
+  if(name==='sos')           loadSos();
   if(name==='transfers')     loadTransfers();
   if(name==='cashpay')       loadCashPay();
   if(name==='broadcast')     bcAud();
@@ -3225,10 +3243,11 @@ async function bootSession(email, isAdmin, perms){
   await Promise.all([loadProducts(),loadWashRecords(),loadSales(),loadOrders(),loadNotifications(),loadRates()]);
   loadStats();
   if(isAdmin){ try{ smBadge(); }catch(e){} }
+  try{ sosWatch(); }catch(e){}
   if(isAdmin || (perms&&perms.indexOf('cashpay')>=0)) cpBadge();
   if(isAdmin || (perms&&perms.indexOf('travay')>=0)){ travayBadge(); setInterval(()=>{ try{ if(currentUser && !document.hidden) travayBadge(); }catch(e){} },90000); }
   if(!isAdmin && perms) applyTempAccessRestrictions(perms);
-  else { switchTab(isAdmin && location.hash==='#shopmod' ? 'shopmod' : isAdmin && location.hash==='#zpage' ? 'zpage' : isAdmin && location.hash==='#citations' ? 'citations' : 'home'); }
+  else { switchTab(isAdmin && location.hash==='#sos' ? 'sos' : isAdmin && location.hash==='#shopmod' ? 'shopmod' : isAdmin && location.hash==='#zpage' ? 'zpage' : isAdmin && location.hash==='#citations' ? 'citations' : 'home'); }
 }
 async function checkTempAccess(email){
   try{
@@ -3971,6 +3990,59 @@ async function tlCfgLoad(){
     b.onclick=async()=>{ const v=parseFloat(i.value); if(!isFinite(v)){ toast('Valeur invalide','error'); return; }
       const {error:e}=await db.rpc('taxi_admin_cfg_set',{p_k:k,p_v:v}); if(e) toast(/bad_value/.test(e.message)?'Valeur hors limites':e.message,'error'); else { toast('Enregistré','success'); loadTaxiLive(); } };
     w.append(l,i,b); box.appendChild(w); });
+}
+
+
+/* ═══ URGENCES (admin) ═══ */
+const SOSV={data:null,timer:null,beep:0,banner:null,busy:false};
+const SOS_ST={open:'NON PRISE EN CHARGE',ack:'Prise en charge',active:'Aide activée',resolved:'Résolue',false_alarm:'Fausse alerte',expired:'Expirée (personne n\'a répondu)'};
+function sosAge(s){ s=Math.max(0,Math.round(s)); return s<90?s+' s':Math.round(s/60)+' min'; }
+function sosBanner(n){
+  let b=document.getElementById('sos-ban');
+  if(!n){ if(b) b.remove(); document.title=document.title.replace(/^🚨 /,''); return; }
+  if(!b){ b=document.createElement('a'); b.id='sos-ban'; b.href='#sos'; b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#B3261E;color:#fff;text-align:center;padding:12px 16px;font-weight:800;font-size:1rem;text-decoration:none;cursor:pointer';
+    b.onclick=(e)=>{ e.preventDefault(); switchTab('sos'); }; document.body.appendChild(b); }
+  b.textContent='🚨 URGENCE : '+n+' alerte(s) non prise(s) en charge — toucher pour ouvrir';
+  if(!/^🚨 /.test(document.title)) document.title='🚨 '+document.title;
+  try{ const A=window.AudioContext||window.webkitAudioContext; if(A && Date.now()-SOSV.beep>9000){ SOSV.beep=Date.now(); const c=new A(), o=c.createOscillator(), g=c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value=880; g.gain.value=.15; o.start(); o.stop(c.currentTime+.4); setTimeout(()=>c.close(),800); } }catch(e){}
+}
+function sosWatch(){ if(SOSV.timer) return; const tick=async()=>{ if(!currentUser||document.hidden) return; try{ const {data,error}=await db.rpc('sos_admin_list'); if(error) return; SOSV.data=data; sosBanner((data.alerts||[]).filter(a=>a.status==='open').length); if(currentTab==='sos') sosRender(); }catch(e){} }; tick(); SOSV.timer=setInterval(tick,5000); }
+window.loadSos=async function(){ if(SOSV.busy) return; SOSV.busy=true; try{ const {data,error}=await db.rpc('sos_admin_list'); if(error) throw error; SOSV.data=data; sosRender(); }catch(e){ const b=document.getElementById('sos-list'); if(b) b.textContent='Indisponible : '+(e.message||e); } SOSV.busy=false; };
+function sosBtn(label,cls,fn){ const b=document.createElement('button'); b.type='button'; b.className='btn btn-sm '+cls; b.textContent=label; b.onclick=async()=>{ b.disabled=true; try{ await fn(); }catch(e){ toast(e.message||'Erreur','error'); } b.disabled=false; loadSos(); sosWatchNow(); }; return b; }
+function sosWatchNow(){ if(SOSV.timer){ clearInterval(SOSV.timer); SOSV.timer=null; } sosWatch(); }
+function sosRender(){
+  const d=SOSV.data; if(!d) return;
+  const box=document.getElementById('sos-list'); if(!box) return; box.textContent='';
+  const al=d.alerts||[]; const live=al.filter(a=>['open','ack','active'].includes(a.status)), old=al.filter(a=>!['open','ack','active'].includes(a.status));
+  if(!live.length){ const p=document.createElement('p'); p.className='card-sub'; p.textContent='Aucune alerte en cours.'; box.appendChild(p); }
+  const draw=(a,isLive)=>{
+    const c=document.createElement('div'); c.className='card'; c.style.cssText='padding:12px 14px;margin:0 0 10px;'+(a.status==='open'?'border:2px solid #B3261E':'');
+    const h=document.createElement('div'); h.style.fontWeight='700'; h.textContent=(a.status==='open'?'🚨 ':'')+(SOS_ST[a.status]||a.status)+' · '+(a.trigger_role==='client'?'client':'chauffeur')+' · '+(a.name||'?')+' · il y a '+sosAge((Date.now()-new Date(a.created_at))/1000); c.appendChild(h);
+    const l=(t)=>{ const x=document.createElement('div'); x.className='card-sub'; x.style.margin='3px 0 0'; x.textContent=t; c.appendChild(x); return x; };
+    l('Téléphone : '+(a.phone||a.client_phone||'—')+(a.trigger_role==='client'&&a.driver_name?' · Chauffeur : '+a.driver_name+' '+(a.driver_phone||'')+' '+(a.vehicle_plate||''):'')+(a.trigger_role==='driver'&&a.client_name?' · Client : '+a.client_name+' '+(a.client_phone||''):''));
+    if(a.from_addr||a.to_addr) l('Trajet : '+(a.from_addr||'?')+' → '+(a.to_addr||'?'));
+    if(a.lat!=null){ const x=l('Position '+(a.pos_age_s!=null?'(il y a '+sosAge(a.pos_age_s)+') ':'')+': '); const k=document.createElement('a'); k.href='https://www.openstreetmap.org/?mlat='+a.lat+'&mlon='+a.lng+'#map=17/'+a.lat+'/'+a.lng; k.target='_blank'; k.rel='noopener'; k.textContent=Number(a.lat).toFixed(5)+', '+Number(a.lng).toFixed(5); x.appendChild(k); }
+    if(a.note) l('Message : '+a.note);
+    if(a.ack_by) l('Pris en charge par '+a.ack_by);
+    (a.responders||[]).forEach(r=>l('Soignant '+r.name+' ('+r.phone+') : '+({notified:'alerté',coming:'EN ROUTE',declined:'indisponible'}[r.status]||r.status)+(r.dist_km!=null?' · '+r.dist_km+' km':'')));
+    if(isLive){
+      const row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
+      if(a.status==='open') row.appendChild(sosBtn('Je prends en charge','btn-gold',async()=>{ const {error}=await db.rpc('sos_admin_ack',{p_id:a.id}); if(error) throw error; toast('Pris en charge','success'); }));
+      row.appendChild(sosBtn(a.status==='active'?'Alerter plus de soignants':'Activer l\'aide (soignants)','btn-gold',async()=>{ const {data,error}=await db.rpc('sos_admin_activate',{p_id:a.id,p_n:3}); if(error) throw error; toast(data&&data.notified?data.notified+' soignant(s) alerté(s)':'Aucun soignant disponible — appelez les secours','error'); }));
+      row.appendChild(sosBtn('Résolue','btn-ghost',async()=>{ const {error}=await db.rpc('sos_admin_resolve',{p_id:a.id,p_false:false}); if(error) throw error; }));
+      row.appendChild(sosBtn('Fausse alerte','btn-ghost',async()=>{ const {error}=await db.rpc('sos_admin_resolve',{p_id:a.id,p_false:true}); if(error) throw error; }));
+      c.appendChild(row);
+    }
+    box.appendChild(c);
+  };
+  live.forEach(a=>draw(a,true));
+  if(old.length){ const t=document.createElement('h4'); t.style.margin='16px 0 8px'; t.textContent='Dernières 24 h'; box.appendChild(t); old.forEach(a=>draw(a,false)); }
+  const sb=document.getElementById('sos-staff'); sb.textContent='';
+  const st=d.staff||[]; if(!st.length) sb.textContent='Aucun soignant inscrit.';
+  st.forEach(h=>{ const r=document.createElement('div'); r.className='card'; r.style.cssText='padding:8px 12px;margin:0 0 6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+    const t=document.createElement('div'); t.style.flex='1 1 220px'; t.textContent=h.name+' · '+h.phone+(h.specialty?' · '+h.specialty:'')+' · '+(h.active?(h.available?'DISPONIBLE':'validé, indisponible'):'EN ATTENTE DE VALIDATION')+(h.pos_age_s!=null?' · position '+sosAge(h.pos_age_s):''); r.appendChild(t);
+    r.appendChild(sosBtn(h.active?'Retirer':'Valider','btn-ghost',async()=>{ const {error}=await db.rpc('sos_admin_staff_set',{p_uid:h.uid,p_active:!h.active}); if(error) throw error; toast(h.active?'Soignant retiré':'Soignant validé','success'); }));
+    sb.appendChild(r); });
 }
 
 /* ═══ NOTIFICATIONS PUSH (admin) ═══ */
@@ -8577,7 +8649,7 @@ const TEMP_TABS=[
   {id:'sales',label:'Ventes'},{id:'orders',label:'Commandes'},{id:'notifications',label:'Notifications'},
   {id:'scan',label:'Scanner'},{id:'wash',label:'Fiche de lavage'},{id:'history',label:'Fiches enregistrées'},
   {id:'analytics',label:'Analytics'},{id:'calculator',label:'Calculatrice'},
-  {id:'machines',label:'Machines'},{id:'move',label:'Courses & commandes'},{id:'taxilive',label:'Taxi en direct'},{id:'apply',label:'Demandes reçues'},{id:'transfers',label:'Transactions de points'},
+  {id:'machines',label:'Machines'},{id:'move',label:'Courses & commandes'},{id:'taxilive',label:'Taxi en direct'},{id:'sos',label:'Urgences'},{id:'apply',label:'Demandes reçues'},{id:'transfers',label:'Transactions de points'},
   {id:'cashpay',label:'Paiements en liquide'},{id:'qrlabels',label:'Étiquettes QR'},
   {id:'partners',label:'Partenaires'},{id:'moveprice',label:'Tarifs Move'},{id:'travay',label:'Travay (modération des annonces)'},{id:'points',label:'Points clients'},
   {id:'media',label:'Images du site'},{id:'settings',label:'Paramètres'},

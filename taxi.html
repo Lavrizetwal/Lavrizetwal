@@ -2414,6 +2414,12 @@ footer #top{margin-right:76px}
 .tl-on input{width:22px;height:22px;margin-top:2px;accent-color:#B8912A;flex:none}
 .tl-on b{display:block;font-size:.92rem}.tl-on small{display:block;font-size:.76rem;color:var(--ink-3);margin-top:2px}
 .tl-on.on{border-left-color:var(--ok)}
+.sos-box{margin:12px 0}
+.sos-b{width:100%;padding:13px 14px;border:2px solid #B3261E;border-radius:12px;background:#fff;color:#B3261E;font-weight:800;font-size:1rem;cursor:pointer}
+.sos-b.arm{background:#B3261E;color:#fff;animation:sosp 1s infinite}
+@keyframes sosp{50%{opacity:.75}}
+@media (prefers-reduced-motion:reduce){.sos-b.arm{animation:none}}
+.sos-s{font-size:.86rem;margin-top:8px;font-weight:600;color:#B3261E}.sos-s small{display:block;font-weight:500;color:var(--ink-3);margin-top:3px}
 .jb-near{font-size:.78rem;color:var(--gold-ink);font-weight:600;margin-top:2px}
 
 .trk-eta{font-size:.74rem;color:var(--ink-3);margin-bottom:14px}
@@ -5539,7 +5545,7 @@ function trackTpl(o){
         + '<button type="button" class="btn btn-g" data-rt-open="' + esc(o.id) + '">Note chofè a</button></div>';
   }
   return '<button class="trk-back" id="trk-back" type="button">← Tounen nan lis la</button>'
-    + big + live + eta + '<div class="trk-h"><div class="trk-t">' + esc(title) + '</div><span class="rc-b" style="' + S.s + '">' + S.t + '</span></div>'
+    + big + live + sosBox(o) + eta + '<div class="trk-h"><div class="trk-t">' + esc(title) + '</div><span class="rc-b" style="' + S.s + '">' + S.t + '</span></div>'
     + driver + (pos1||'') + route + '<div class="trk-steps">' + rows + '</div>' + wait + pen + code + rate;
 }
 function renderTrack(){
@@ -6400,6 +6406,7 @@ function jobCard(o, mine){
   if(next) b += '<button class="btn btn-g" data-job="' + esc(o.id) + '" data-kind="' + o._t
     + '" data-to="' + next + '">' + lab + '</button>';
   if(mine) b += '<a class="btn btn-o" href="tel:' + esc(o.client_phone||'') + '">Rele kliyan an</a>';
+  if(mine) b += sosBox(o);
   return '<div class="jb' + (mine?' mine':'') + '">'
     + '<div class="jb-t">' + esc(title) + '</div>'
     + '<div class="jb-s">' + esc(sub) + (o.client_name ? ' · ' + esc(o.client_name) : '') + '</div>'
@@ -7787,6 +7794,144 @@ function tlNear(o, mine){
   if(!TL.last || Date.now() - TL.last.t > 120000) return '<div class="jb-s">Limen « Mwen sou entènèt » pou wè distans lan.</div>';
   return '<div class="jb-near">📍 ≈ ' + haversine(TL.last.lat, TL.last.lng, o.from_lat, o.from_lng).toFixed(1) + ' km de ou</div>';
 }
+
+
+/* ══ URGENCE (SOS) en course ═══════════════════════════════════════
+   Client ou chauffeur d'une course en cours : 2 touches (armer, confirmer) → sos_trigger. Les admins reçoivent une alerte push
+   toutes les 10 s jusqu'à prise en charge ; la personne voit l'état de l'alerte.                                            */
+var SOS = { armed:null, armT:null, scan:null, last:{} };
+function sosBox(o){
+  if(!o || o._t !== 'ride' || ['accepted','on_way','arrived','picked'].indexOf(o.status) < 0) return '';
+  return '<div class="sos-box" data-sos-box="' + esc(o.id) + '"><button type="button" class="sos-b" data-sos="' + esc(o.id) + '">🚨 Ijans</button><div class="sos-s" data-sos-st="' + esc(o.id) + '" aria-live="assertive"></div></div>';
+}
+function sosPaint(id, a){
+  SOS.last[id] = a;
+  var txt = '', sub = '', hide = false;
+  if(a){
+    if(a.status === 'open'){ txt = 'Alèt la voye. N ap tann yon admin Zetwal…'; hide = true; }
+    else if(a.status === 'ack'){ txt = 'Yon admin Zetwal pran alèt la. Rete kote w ye.'; hide = true; }
+    else if(a.status === 'active'){ txt = a.helpers > 0 ? a.helpers + ' moun k ap ede w ap vini.' : 'Admin lan ap voye èd.'; hide = true; }
+    else { txt = 'Alèt la fèmen.'; }
+    if(hide) sub = 'Si ou an danje imedya, rele sèvis ijan lokal yo tou.';
+  }
+  $$('[data-sos-st="' + id + '"]').forEach(function(el){ el.textContent = txt; if(sub){ var m = document.createElement('small'); m.textContent = sub; el.appendChild(m); } });
+  $$('[data-sos="' + id + '"]').forEach(function(b){ b.hidden = hide; });
+}
+async function sosScan(){
+  if(document.hidden) return;
+  var ids = {}; $$('[data-sos-box]').forEach(function(el){ ids[el.getAttribute('data-sos-box')] = 1; });
+  var k = Object.keys(ids); if(!k.length){ clearInterval(SOS.scan); SOS.scan = null; return; }
+  for(var i = 0; i < k.length; i++){ var r = await tlRpc('sos_mine', { p_ride:k[i] }); if(r && r.ok) sosPaint(k[i], r.alert); }
+}
+function sosEnsure(){ if(!SOS.scan) SOS.scan = setInterval(sosScan, 5000); sosScan(); }
+function sosPos(){
+  return new Promise(function(res){
+    if(!navigator.geolocation) return res(null);
+    var done = false, t = setTimeout(function(){ if(!done){ done = true; res(null); } }, 4500);
+    navigator.geolocation.getCurrentPosition(function(p){ if(!done){ done = true; clearTimeout(t); res(p.coords); } }, function(){ if(!done){ done = true; clearTimeout(t); res(null); } }, { enableHighAccuracy:true, timeout:4000, maximumAge:15000 });
+  });
+}
+document.addEventListener('click', async function(ev){
+  var b = ev.target.closest && ev.target.closest('[data-sos]'); if(!b) return;
+  var id = b.getAttribute('data-sos');
+  if(SOS.armed !== id){
+    SOS.armed = id; clearTimeout(SOS.armT);
+    $$('[data-sos]').forEach(function(x){ x.classList.add('arm'); x.textContent = '🚨 Peze ankò pou konfime'; });
+    SOS.armT = setTimeout(function(){ SOS.armed = null; $$('[data-sos]').forEach(function(x){ x.classList.remove('arm'); x.textContent = '🚨 Ijans'; }); }, 6000);
+    return;
+  }
+  SOS.armed = null; clearTimeout(SOS.armT); b.disabled = true;
+  $$('[data-sos-st="' + id + '"]').forEach(function(el){ el.textContent = 'N ap voye alèt la…'; });
+  var c = await sosPos();
+  var r = await tlRpc('sos_trigger', { p_ride:id, p_lat: c ? c.latitude : null, p_lng: c ? c.longitude : null, p_note:null });
+  b.disabled = false; b.classList.remove('arm'); b.textContent = '🚨 Ijans';
+  if(r && r.ok){ sosEnsure(); sosPaint(id, { status:r.status || 'open', helpers:0 }); toast('Alèt ijans voye'); }
+  else {
+    var m = r && r.error === 'limit' ? 'Twòp alèt jodi a. Rele sèvis ijans yo.' : 'Alèt la pa pase. Eseye ankò oswa rele sèvis ijans yo.';
+    $$('[data-sos-st="' + id + '"]').forEach(function(el){ el.textContent = m; }); toast(m);
+  }
+});
+new MutationObserver(function(){
+  if(!document.querySelector('[data-sos-box]')) return;
+  if(!SOS.scan) sosEnsure();
+  $$('[data-sos-st]').forEach(function(el){ var id = el.getAttribute('data-sos-st'); if(!el.textContent && SOS.last[id]) sosPaint(id, SOS.last[id]); });
+}).observe(document.body, { childList:true, subtree:true });
+
+
+/* ══ ESPACE SOIGNANT (/urgence) ═══════════════════════════════════
+   Page ouverte par le lien du push (« /urgence » → /taxi#urgence). Le soignant s'inscrit, l'admin le valide, puis il se met
+   « disponible » (sa position est partagée tant que la page est ouverte) et répond aux alertes : « Je viens » / « Je ne peux pas ». */
+var HS = { el:null, poll:null, wid:null, last:null, sent:0, me:null };
+function hsOpen(){
+  if(!HS.el){
+    var d = document.createElement('div'); d.id = 'hs'; d.setAttribute('role','dialog'); d.setAttribute('aria-label','Espas swen ijans');
+    d.style.cssText = 'position:fixed;inset:0;z-index:9000;background:var(--bg,#fff);color:var(--ink,#111);overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 40px';
+    d.innerHTML = '<div style="max-width:560px;margin:0 auto"><button type="button" id="hs-x" class="btn btn-o" style="margin-bottom:12px">← Retounen</button><h2 style="margin:0 0 6px">🚑 Espas swen ijans</h2><div id="hs-b"></div></div>';
+    document.body.appendChild(d); HS.el = d;
+    d.querySelector('#hs-x').onclick = hsClose;
+  }
+  HS.el.style.display = 'block'; hsLoad(); clearInterval(HS.poll); HS.poll = setInterval(function(){ if(!document.hidden) hsLoad(); }, 6000);
+}
+function hsClose(){
+  if(HS.el) HS.el.style.display = 'none'; clearInterval(HS.poll); HS.poll = null; hsGeoStop();
+  if(location.hash === '#urgence'){ try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){} }
+}
+function hsGeoStop(){ if(HS.wid != null && navigator.geolocation) navigator.geolocation.clearWatch(HS.wid); HS.wid = null; }
+function hsGeoStart(){
+  if(HS.wid != null || !navigator.geolocation) return;
+  HS.wid = navigator.geolocation.watchPosition(function(p){
+    var now = Date.now(); HS.last = p.coords;
+    if(now - HS.sent > 15000){ HS.sent = now; tlRpc('sos_health_set', { p_available:true, p_lat:p.coords.latitude, p_lng:p.coords.longitude }); }
+  }, function(){}, { enableHighAccuracy:true, maximumAge:5000, timeout:25000 });
+  tlWake(true);
+}
+function hsEl(tag, txt, css){ var e = document.createElement(tag); if(txt != null) e.textContent = txt; if(css) e.style.cssText = css; return e; }
+async function hsLoad(){
+  var box = $('#hs-b'); if(!box) return;
+  if(!window._me){ box.textContent = ''; box.appendChild(hsEl('p', 'Konekte avèk kont Zetwal ou pou kontinye.')); var b = hsEl('button', 'Konekte'); b.className = 'btn btn-g'; b.onclick = function(){ hsClose(); openAuth(); }; box.appendChild(b); return; }
+  var r = await tlRpc('sos_health_me', {});
+  if(!r || !r.ok){ box.textContent = 'Pa disponib kounye a.'; return; }
+  HS.me = r; box.textContent = '';
+  if(!r.staff){
+    box.appendChild(hsEl('p', 'Ou se yon pwofesyonèl sante (doktè, enfimyè, sekouris…) ? Enskri. Yon admin Zetwal ap verifye dokiman ou anvan ou resevwa alèt.'));
+    var f = document.createElement('form'); f.style.cssText = 'display:grid;gap:8px';
+    var mk = function(ph, nm, req){ var i = document.createElement('input'); i.placeholder = ph; i.name = nm; i.required = !!req; i.className = 'inp'; i.style.cssText = 'padding:11px;border:1px solid var(--line,#ccc);border-radius:10px;font:inherit'; return i; };
+    var n = mk('Non konplè', 'n', 1), t = mk('Telefòn (WhatsApp)', 't', 1), sp = mk('Pwofesyon (ex. enfimyè)', 's', 1);
+    var sub = hsEl('button', 'Voye demann nan'); sub.className = 'btn btn-g'; sub.type = 'submit';
+    f.append(n, t, sp, sub);
+    f.onsubmit = async function(e){ e.preventDefault(); sub.disabled = true; var x = await tlRpc('sos_health_apply', { p_name:n.value, p_phone:t.value, p_specialty:sp.value }); sub.disabled = false; toast(x && x.ok ? 'Demann voye. N ap verifye l.' : 'Verifye non ak telefòn nan'); hsLoad(); };
+    box.appendChild(f); return;
+  }
+  if(!r.staff.active){ box.appendChild(hsEl('p', 'Demann ou an ap tann validasyon yon admin Zetwal. Ou pral resevwa alèt apre sa.')); return; }
+  var lab = document.createElement('label'); lab.className = 'tl-on' + (r.staff.available ? ' on' : '');
+  var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!r.staff.available;
+  var sp2 = document.createElement('span'); sp2.append(hsEl('b', 'Mwen disponib kounye a'), hsEl('small', 'Pozisyon ou pataje ak Zetwal sèlman lè w disponib epi paj sa a louvri. Kenbe ekran an limen.'));
+  lab.append(cb, sp2); box.appendChild(lab);
+  cb.onchange = async function(){
+    if(cb.checked){ hsGeoStart(); var c = HS.last; await tlRpc('sos_health_set', { p_available:true, p_lat:c ? c.latitude : null, p_lng:c ? c.longitude : null }); }
+    else { hsGeoStop(); tlWake(false); await tlRpc('sos_health_set', { p_available:false }); }
+    toast(cb.checked ? 'Ou disponib' : 'Ou pa disponib ankò'); hsLoad();
+  };
+  if(r.staff.available) hsGeoStart();
+  var al = r.alerts || [];
+  box.appendChild(hsEl('h3', al.length ? 'Alèt ki ouvè' : 'Pa gen alèt kounye a', 'margin:16px 0 8px'));
+  al.forEach(function(a){
+    var c = hsEl('div', null, 'border:2px solid #B3261E;border-radius:12px;padding:12px;margin:0 0 10px');
+    c.appendChild(hsEl('div', '🚨 ' + (a.name || 'Moun') + ' · ' + (a.dist_km != null ? a.dist_km + ' km de ou · ' : '') + 'sa gen ' + Math.max(0, Math.round(a.age_s / 60)) + ' min', 'font-weight:700'));
+    if(a.note) c.appendChild(hsEl('div', a.note));
+    if(a.phone){ var tel = hsEl('a', 'Rele ' + a.phone); tel.href = 'tel:' + a.phone; tel.style.display = 'block'; tel.style.margin = '6px 0'; c.appendChild(tel); }
+    if(a.lat != null){ var m = hsEl('a', 'Louvri kat la (' + Number(a.lat).toFixed(5) + ', ' + Number(a.lng).toFixed(5) + ')'); m.href = 'https://www.openstreetmap.org/?mlat=' + a.lat + '&mlon=' + a.lng + '#map=17/' + a.lat + '/' + a.lng; m.target = '_blank'; m.rel = 'noopener'; m.style.display = 'block'; c.appendChild(m); }
+    var row = hsEl('div', null, 'display:flex;gap:8px;margin-top:10px');
+    var y = hsEl('button', a.status === 'coming' ? '✅ Ou di w ap vini' : 'Mwen vini'); y.className = 'btn btn-g'; y.disabled = a.status === 'coming';
+    var no = hsEl('button', 'Mwen pa ka'); no.className = 'btn btn-o';
+    y.onclick = async function(){ await tlRpc('sos_health_respond', { p_id:a.id, p_coming:true }); toast('Admin lan wè w ap vini'); hsLoad(); };
+    no.onclick = async function(){ await tlRpc('sos_health_respond', { p_id:a.id, p_coming:false }); hsLoad(); };
+    row.append(y, no); c.appendChild(row); box.appendChild(c);
+  });
+}
+function hsRoute(){ if(location.hash === '#urgence') hsOpen(); }
+window.addEventListener('hashchange', hsRoute);
+window.addEventListener('load', function(){ setTimeout(hsRoute, 600); });
 
 buildRideCard(); price(); paintCart();
 loadConfig(); loadPtsRate(); openSharedFromURL();
