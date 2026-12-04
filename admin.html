@@ -2250,6 +2250,7 @@ tbody tr:last-child td{border-bottom:none}
           <button class="btn btn-ghost btn-sm" onclick="loadContracts()">Contrats signés</button>
           <button class="btn btn-ghost btn-sm" onclick="loadPayouts()">Paiements aux partenaires</button>
           <button class="btn btn-ghost btn-sm" onclick="loadWithdrawals()">Retraits en argent</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadZHours()">Horaires de Zetwal</button>
           <button class="btn btn-ghost btn-sm" onclick="loadReviews()">Avis des clients</button>
         </div>
         <div id="cm-list" style="margin-top:var(--s3)"></div>
@@ -5560,6 +5561,28 @@ window.wdPay=async(id)=>{
     if(!data||!data.ok){ msg.textContent=E[data&&data.error]||'Refusé.'; btn.disabled=false; if(data&&data.error==='not_found') loadWithdrawals(); return; }
     toast('Retrait payé','success'); loadWithdrawals();
   }catch(e){ msg.textContent='Paiement impossible : '+rlsHint(e); btn.disabled=false; }
+};
+
+/* Horaires de la boutique Zetwal elle-même (mêmes règles que les partenaires : 1 h avant la fermeture, commande différée) */
+window.loadZHours=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('z_shop_hours'); if(error) throw error; const d=data||{};
+    let o=''; for(let i=0;i<=24;i++) o+='<option value="'+i+'">'+i+'h</option>';
+    b.innerHTML='<p class="card-sub">Heures automatiques de la boutique Zetwal (heure d\'Haïti). Vide = toujours ouvert. Une heure avant la fermeture, le client doit choisir une date et une heure de réception.</p>'
+      +'<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="field"><label for="zh-f">Ouvre à</label><select id="zh-f" class="input"><option value="">—</option>'+o+'</select></div>'
+      +'<div class="field"><label for="zh-t">Ferme à</label><select id="zh-t" class="input"><option value="">—</option>'+o+'</select></div>'
+      +'<div class="field"><label for="zh-o">État</label><select id="zh-o" class="input"><option value="1">Ouvert (selon les heures)</option><option value="0">Fermé maintenant</option></select></div>'
+      +'<button class="btn btn-gold btn-sm" onclick="saveZHours()">Enregistrer</button></div><p class="card-sub" id="zh-msg" role="status"></p>';
+    document.getElementById('zh-f').value=d.from==null?'':d.from; document.getElementById('zh-t').value=d.to==null?'':d.to; document.getElementById('zh-o').value=d.open===false?'0':'1';
+  }catch(e){ b.innerHTML=errorState('Horaires indisponibles','','loadZHours()',e.message); }
+};
+window.saveZHours=async()=>{
+  const f=document.getElementById('zh-f').value, t=document.getElementById('zh-t').value, o=document.getElementById('zh-o').value, msg=document.getElementById('zh-msg');
+  if((f===''||t==='')&&!(f===''&&t==='')){ msg.textContent='Renseignez les deux heures (ou aucune).'; return; }
+  if(f!==''&&(+f<0||+f>23||+t<1||+t>24)){ msg.textContent='Heures invalides (ouverture 0-23, fermeture 1-24).'; return; }
+  try{ const {error}=await db.from('site_settings').upsert([{key:'zshop_open_from',value:f},{key:'zshop_open_to',value:t},{key:'zshop_open',value:o}],{onConflict:'key'}); if(error) throw error; msg.textContent='Enregistré.'; toast('Horaires enregistrés','success'); }
+  catch(e){ msg.textContent='Enregistrement impossible : '+rlsHint(e); }
 };
 window.loadReviews=async()=>{
   const b=cmBox(); b.innerHTML=skeletonCards(1);

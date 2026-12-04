@@ -2644,6 +2644,8 @@ function paint(){
   wireCards();
 }
 
+var ZSHOPV = null;
+(function(){ var n = 0, iv = setInterval(function(){ n++; if(n > 60){ clearInterval(iv); return; } if(!(window.ZHours && typeof sb !== 'undefined' && sb)) return; clearInterval(iv); ZHours.zshop(sb).then(function(v){ ZSHOPV = v; try{ paint(); }catch(e){} }); }, 500); })();
 function card(p){
   var s = stateOf(p), inC = CART.has(p.id), it = CART.get(p.id);
   var badge = s==='ok'    ? '<span class="pc-st st-ok">Disponib</span>'
@@ -2656,6 +2658,7 @@ function card(p){
   if(s==='ok' && p.stock_quantity) metas.push('<span class="tagx gold">'+p.stock_quantity+' an stòk</span>');
   if(s==='coming' && d!==null) metas.push('<span class="tagx gold">'+(d>0?'Nan '+d+' jou':'Byen vit')+'</span>');
   if(p.delivery_available) metas.push('<span class="tagx">Livrab</span>');
+  if(window.ZHours && ZSHOPV && ZHours.state(ZSHOPV).state !== 'open') metas.push('<span class="tagx" style="color:var(--bad)">Zetwal : ' + esc(ZHours.badge(ZSHOPV).text.toLowerCase()) + '</span>');
 
   var acts;
   if(s==='sold') acts = '<div class="pc-acts"><span class="mini ghost" style="flex:1;cursor:default">Pwodwi vandi</span></div>';
@@ -2752,6 +2755,7 @@ function closeSides(){
 }
 function hNow(){ try{ if(typeof haitiHour === 'function') return haitiHour(); }catch(e){} return new Date().getHours(); }
 function pOpen(v){
+  if(window.ZHours && v) return ZHours.state(v).state === 'open';
   if(!v || v.is_open === false) return false;
   if(v.open_from == null || v.open_to == null) return true;
   var h = hNow();
@@ -2774,8 +2778,8 @@ async function loadMarketItems(){
     MKV.forEach(function(x){ VMAP[x.id] = x; });
     var ids = MKV.map(function(x){ return x.id; });
     if(!ids.length){ MKI = []; return; }
-    var it = await sb.from('partner_items').select('id,partner_id,category,name,description,price,image_url,gallery,available,position,created_at,age_min')
-      .in('partner_id', ids).eq('available', true).eq('status', 'approved').order('position').limit(300);
+    var it = await sb.from('partner_items').select('id,partner_id,category,name,description,price,image_url,gallery,available,available_at,is_service,position,created_at,age_min')
+      .in('partner_id', ids).or('available.eq.true,available_at.not.is.null').eq('status', 'approved').order('position').limit(300);
     if(it.error) throw it.error;
     await loadMarkup();
     MKI = (it.data || []).filter(function(x){ return VMAP[x.partner_id]; }).map(function(x){
@@ -2797,7 +2801,8 @@ function openPartnerLink(){
 function pcard(x){
   var v = x._v || {}, open = pOpen(v);
   var cover = safeImg(x.image_url);
-  var badge = open ? '<span class="pc-st st-ok">Disponib kounye a</span>' : '<span class="pc-st st-out">Fèmen kounye a</span>';
+  var vb = window.ZHours ? ZHours.badge(v) : { text: open ? 'Disponib kounye a' : 'Fèmen kounye a' };
+  var badge = open ? '<span class="pc-st st-ok">' + esc(x.available === false ? ZHours.availTxt(x) : 'Disponib kounye a') + '</span>' : '<span class="pc-st st-out">' + esc(vb.text) + '</span>';
   var metas = [];
   if(x.category) metas.push('<span class="tagx">' + esc(x.category) + '</span>');
   if(x.age_min) metas.unshift('<span class="tagx gold">' + x.age_min + '+</span>');
@@ -2827,8 +2832,10 @@ function openPDetail(sid){
       + (imgs.length > 1 ? '<div class="pg-ths">' + imgs.map(function(u, i){
           return '<button type="button" class="pg-th' + (i ? '' : ' on') + '" data-i="' + i + '" aria-label="Foto ' + (i + 1) + '"><img src="' + esc(u) + '" alt=""></button>'; }).join('') + '</div>' : '')
     : ICON_BOX.replace('class="none"', 'class="none" style="width:74px;height:74px"');
-  var badge = open ? '<span class="pc-st st-ok" style="position:static">Disponib kounye a</span>' : '<span class="pc-st st-out" style="position:static">Fèmen kounye a</span>';
+  var vb = window.ZHours ? ZHours.badge(v) : { text: open ? 'Ouvè kounye a' : 'Fèmen kounye a', cls: open ? 'open' : 'closed' };
+  var badge = open ? '<span class="pc-st st-ok" style="position:static">Disponib kounye a</span>' : '<span class="pc-st st-out" style="position:static">' + esc(vb.text) + '</span>';
   var hrs = pHours(v);
+  var canBuy = x.available !== false;
   $('#d-body').innerHTML =
      '<div class="dtop">' + (x.category ? '<span class="tagx gold">' + esc(x.category) + '</span>' : '') + (x.age_min ? '<span class="tagx gold">' + x.age_min + '+</span>' : '') + badge + '<span class="tagx">#' + ref(x.id) + '</span></div>'
     + '<h2 class="dname" id="d-name">' + esc(x.name || 'San non') + '</h2>'
@@ -2837,7 +2844,8 @@ function openPDetail(sid){
     + (x.description ? '<p class="ddesc">' + esc(x.description) + '</p>' : '')
     + '<button type="button" class="pd-sel" id="pd-vendor">' + vAv(v) + '<span style="min-width:0"><small>Vann pa</small><b>' + esc(v.name || '') + '</b></span><span style="margin-left:auto;font-size:.7rem;color:var(--gold-ink);white-space:nowrap">Wè tout pwodwi li yo</span></button>'
     + '<div class="dgrid">'
-      + '<div class="dcell"><div class="dlab">Eta</div><div class="dv" style="color:' + (open ? 'var(--ok)' : 'var(--bad)') + '">' + (open ? 'Ouvri kounye a' : 'Fèmen kounye a') + '</div></div>'
+      + '<div class="dcell"><div class="dlab">Eta</div><div class="dv" style="color:' + (open ? 'var(--ok)' : 'var(--bad)') + '">' + esc(vb.text) + '</div></div>'
+      + '<div class="dcell"><div class="dlab">Atik la</div><div class="dv" style="color:' + (canBuy ? 'var(--ok)' : 'var(--bad)') + '">' + esc(window.ZHours ? ZHours.availTxt(x) : (canBuy ? 'Disponib' : 'Pa disponib')) + '</div></div>'
       + (hrs ? '<div class="dcell"><div class="dlab">Orè</div><div class="dv">' + esc(hrs) + '</div></div>' : '')
       + '<div class="dcell" style="grid-column:1/-1"><div class="dlab">Adrès magazen an</div><div class="dv">' + esc(v.address || '—') + '</div></div>'
     + '</div>'
@@ -2846,9 +2854,10 @@ function openPDetail(sid){
         + '<button type="button" class="kind on" data-pm="delivery"><b style="display:block;font-size:.82rem;margin-bottom:2px">Livrezon lakay</b><span style="font-size:.63rem;color:var(--ink-4)">Nou pote l kay ou</span></button>'
         + '<button type="button" class="kind" data-pm="pickup"><b style="display:block;font-size:.82rem;margin-bottom:2px">Vin chèche l</b><span style="font-size:.63rem;color:var(--ink-4)">Nan magazen an</span></button>'
       + '</div><p class="pd-note" id="pd-note"></p></div>'
-    + '<div class="dacts">' + (open
-        ? '<button class="btn btn-g" id="pd-go" type="button">Kòmande sou Kòmand</button>'
-        : '<div class="btn btn-o" style="cursor:default;opacity:.6">Magazen an fèmen kounye a</div>')
+    + (open || !canBuy ? '' : '<p class="pd-note">Magazen an ' + esc(vb.text.toLowerCase()) + '. Ou ka kòmande si w chwazi yon dat ak yon lè pou resevwa kòmand lan (omwen yon èdtan anvan fèmti). N ap avize w lè li ouvri.</p>')
+    + '<div class="dacts">' + (canBuy
+        ? '<button class="btn btn-g" id="pd-go" type="button">' + (open ? 'Kòmande sou Kòmand' : 'Kòmande pou pita') + '</button>'
+        : '<div class="btn btn-o" style="cursor:default;opacity:.6">' + esc(window.ZHours ? ZHours.availTxt(x) : 'Pa disponib') + '</div>')
       + '<button class="btn btn-o" id="pd-share" type="button">Pataje</button></div>';
   function note(){
     $('#pd-note').innerHTML = mode === 'pickup'
@@ -2973,8 +2982,9 @@ async function smExtra(){
       if(Number(d.points) > 0) h += '<div class="pd-note" style="margin-bottom:12px;border:1px solid var(--ok);border-radius:10px;padding:10px"><b>' + fmt(d.points) + ' pwen</b> ap tann ou (' + (d.orders || 0) + ' kòmand fini).<br><button type="button" class="btn btn-g" id="sm-cash" style="margin-top:8px;width:100%">Ranmase pwen yo</button></div>';
     }catch(e){}
   }
-  h += '<div id="sm-retrait"></div>';
+  h = '<div id="sm-hours"></div>' + h + '<div id="sm-retrait"></div>';
   ex.innerHTML = h;
+  if(window.ZHours && cp.id) ZHours.partnerPanel($('#sm-hours'), { sb:sb, partner:cp, onChange:function(){ loadMarketItems(); } });
   if(window.ZRetrait && cp.id) ZRetrait.render($('#sm-retrait'), { sb:sb });
   var sg = $('#sm-sign'); if(sg) sg.addEventListener('click', async function(){
     if(!window.ZContract){ toast('Kontra a poko chaje — eseye ankò'); return; }
@@ -3094,14 +3104,14 @@ async function smLoad(){
   var box = $('#sm-list'), pid = $('#sm-pk').value || SM.cur;
   box.innerHTML = '<p class="pd-note">K ap chaje…</p>';
   try{
-    var r = await sb.from('partner_items').select('id,name,price,category,image_url,gallery,status,available,ai_status,admin_note,created_at,review_kind,age_min,blurred')
+    var r = await sb.from('partner_items').select('id,name,price,category,image_url,gallery,status,available,available_at,ai_status,admin_note,created_at,review_kind,age_min,blurred')
       .eq('partner_id', pid).order('created_at', { ascending:false }).limit(100);
     if(r.error) throw r.error; SM.items = r.data || [];
   }catch(e){ box.innerHTML = '<p class="pd-note">Pa t ka chaje pwodwi yo.</p>'; return; }
   $('#sm-tab-list').textContent = 'Pwodwi mwen yo' + (SM.items.length ? ' (' + SM.items.length + ')' : '');
   if(!SM.items.length){ box.innerHTML = '<p class="pd-note">Ou poko pibliye anyen.</p>'; return; }
   box.innerHTML = SM.items.map(function(x){
-    var st = x.status === 'approved' ? (x.available ? 'Pibliye' : 'Pibliye · kache') : x.status === 'rejected' ? 'Refize' : (x.ai_status === 'risk' || x.ai_status === 'unavailable') ? ({ adult_request:'Demann voye bay avoka Zetwal la (pwodwi pou granmoun)', rum:'Administratè a ap deside si ròm sa a aksepte', banned_product:'Pwodwi sa a pa otorize sou Zetwal — administratè a ap gade l', banned:'Pwodwi sa a pa otorize sou Zetwal — administratè a ap gade l' }[x.review_kind] || 'Ap tann administratè a') : 'Ap verifye';
+    var st = x.status === 'approved' ? (x.available ? 'Pibliye · disponib' : 'Pibliye · ' + (window.ZHours ? ZHours.availTxt(x).toLowerCase() : 'kache')) : x.status === 'rejected' ? 'Refize' : (x.ai_status === 'risk' || x.ai_status === 'unavailable') ? ({ adult_request:'Demann voye bay avoka Zetwal la (pwodwi pou granmoun)', rum:'Administratè a ap deside si ròm sa a aksepte', banned_product:'Pwodwi sa a pa otorize sou Zetwal — administratè a ap gade l', banned:'Pwodwi sa a pa otorize sou Zetwal — administratè a ap gade l' }[x.review_kind] || 'Ap tann administratè a') : 'Ap verifye';
     if(x.age_min) st += ' · ' + x.age_min + '+';
     if(x.blurred) st += ' · foto flou';
     var u = safeImg(x.image_url);
@@ -3109,7 +3119,7 @@ async function smLoad(){
       + '<div class="tx"><b>' + esc(x.name) + '</b><span>' + fmt(x.price) + ' HTG · ' + esc(st) + '</span>'
       + (x.status === 'rejected' && x.admin_note ? '<br><span>' + esc(x.admin_note) + '</span>' : '')
       + '<div class="ac">'
-        + (x.status === 'approved' ? '<button type="button" data-a="toggle">' + (x.available ? 'Kache l' : 'Montre l') + '</button>' : '')
+        + (x.status === 'approved' ? '<button type="button" data-a="toggle">' + (x.available ? 'Pa disponib' : 'Disponib ankò') + '</button>' : '')
         + '<button type="button" data-a="price">Chanje pri</button><button type="button" data-a="del">Efase</button></div></div></div>';
   }).join('');
 }
@@ -3119,7 +3129,13 @@ $('#sm-list').addEventListener('click', async function(ev){
   var a = b.getAttribute('data-a');
   try{
     if(a === 'toggle'){
-      var r = await sb.from('partner_items').update({ available:!x.available }).eq('id', id); if(r.error) throw r.error;
+      var mins = null;
+      if(x.available){
+        var ans = prompt('Nan konbyen èdtan atik la ap disponib ankò ? (kite vid si w pa konnen)', '');
+        if(ans === null) return;
+        var hrs = parseFloat(String(ans).replace(',', '.')); mins = hrs > 0 ? Math.round(hrs * 60) : null;
+      }
+      var r = await sb.rpc('partner_item_stock', { p_item:id, p_available:!x.available, p_minutes:mins }); if(r.error || !(r.data && r.data.ok)) throw (r.error || new Error('stock'));
       loadMarketItems();
     } else if(a === 'price'){
       var v = parseFloat(prompt('Nouvo pri (HTG) :', x.price)); if(!(v > 0)) return;
@@ -3525,6 +3541,12 @@ $('#cart-go').addEventListener('click', async function(){
   var bad = ''; CART.forEach(function(it){ if(!bad && stateOf(it.p) !== 'ok') bad = it.p.name || 'Yon pwodwi'; });
   if(bad){ toast(bad+' pa disponib kounye a — retire l nan panye a'); return; }
 
+  var ackZ = null;
+  if(window.ZWarn){
+    var zl = []; CART.forEach(function(it){ zl.push({ name:it.p.name, q:it.qty, available:true }); });
+    ackZ = await ZWarn.order({ venue: await ZHours.zshop(sb), mode: ckMode, items: zl });
+    if(!ackZ) return;
+  }
   var btn = this;
   btn.disabled = true; btn.textContent = 'K ap verifye…';
   var list = []; CART.forEach(function(it){ list.push({ id:it.p.id, q:it.qty }); });
@@ -3551,16 +3573,17 @@ $('#cart-go').addEventListener('click', async function(){
     address: addr || null, client_name: name, client_phone: tel,
     client_email: window._me.email, client_uid: window._me.uid, status: 'requested'
   };
-  var saved = false, savedRow = null;
+  if(ackZ){ row.terms_ack = ackZ.terms_ack; row.scheduled_for = ackZ.scheduled_for; row.late_ack = ackZ.late_ack; }
+  var saved = false, savedRow = null, srvErr = '';
   if(sb){
-    try{ var r = await insertShopOrder(row); if(!r.error){ saved = true; savedRow = r.data; } }catch(e){}
+    try{ var r = await insertShopOrder(row); if(!r.error){ saved = true; savedRow = r.data; } else srvErr = r.error.message || ''; }catch(e){}
   }
   btn.disabled = false;
 
   if(!saved){
     if(method === 'points') await chargePointsShop(-ptsNeeded);
     paintPointsLine();
-    toast('Nou pa ka voye kòmand la kounye a — eseye ankò');
+    toast(/Magasin|règles|Partage|Choisis|Date de|Prestation/i.test(srvErr) ? srvErr.slice(0, 140) : 'Nou pa ka voye kòmand la kounye a — eseye ankò');
     return;
   }
   if(method === 'points') logShopPayment(savedRow, ptsNeeded, s.total, items.map(function(i){ return i.name+' ×'+i.q; }).join(', '));
@@ -3702,6 +3725,12 @@ async function sendOrder(){
     if(!confirm('Pwodwi sa a pou moun ki gen omwen ' + oProd.age_min + ' an. Eske ou gen ' + oProd.age_min + ' an oswa plis ?')) return;
   }
 
+  var ackD = null;
+  if(window.ZWarn){
+    ackD = await ZWarn.order({ venue: await ZHours.zshop(sb), mode: s.mode, items: [{ name:oProd.name, q:oQty, available:true }] });
+    if(!ackD) return;
+  }
+  if(window.ZGuard && ZGuard.hasContact(note)){ toast(ZGuard.MSG); return; }
   var btn = $('#o-send'); btn.disabled = true; btn.textContent = 'K ap verifye…';
   if(s.pay){
     var chk = await verifyFresh([{ id:oProd.id, q:oQty }]);
@@ -3729,15 +3758,16 @@ async function sendOrder(){
     address: addr || null, client_name: name, client_phone: tel,
     client_email: window._me.email, client_uid: window._me.uid, status: 'requested'
   };
-  var saved = false, savedRow = null;
+  if(ackD){ row.terms_ack = ackD.terms_ack; row.scheduled_for = ackD.scheduled_for; row.late_ack = ackD.late_ack; }
+  var saved = false, savedRow = null, srvErr2 = '';
   if(sb){
-    try{ var r = await insertShopOrder(row); if(!r.error){ saved = true; savedRow = r.data; } }catch(e){}
+    try{ var r = await insertShopOrder(row); if(!r.error){ saved = true; savedRow = r.data; } else srvErr2 = r.error.message || ''; }catch(e){}
   }
   btn.disabled = false;
   if(!saved){
     if(method === 'points') await chargePointsShop(-ptsNeeded);
     oPaint();
-    toast('Nou pa ka voye kòmand la kounye a — eseye ankò');
+    toast(/Magasin|règles|Partage|Choisis|Date de|Prestation/i.test(srvErr2) ? srvErr2.slice(0, 140) : 'Nou pa ka voye kòmand la kounye a — eseye ankò');
     return;
   }
   if(method === 'points') logShopPayment(savedRow, ptsNeeded, total, oProd.name+' ×'+oQty);
@@ -3762,13 +3792,15 @@ function zxDetail(o){
     var it = o.items; if(typeof it === 'string'){ try{ it = JSON.parse(it); }catch(e){ it = []; } }
     (Array.isArray(it) ? it : []).forEach(function(x){
       if(!x) return; var q = x.q || x.qty || x.quantity || 1, p = Number(x.price);
-      row(q + ' × ' + (x.name || 'Atik'), (x.price != null && isFinite(p)) ? fmt(p) + ' HTG × ' + q + ' = ' + fmt(p * q) + ' HTG' : '');
+      row(q + ' × ' + (x.name || 'Atik'), ((x.price != null && isFinite(p)) ? fmt(p) + ' HTG × ' + q + ' = ' + fmt(p * q) + ' HTG' : '') + (x.avail === false ? ' · pa disponib' : (x.avail === true ? ' · disponib ✓' : '')));
     });
     if(Number(o.subtotal)) row('Sou-total', fmt(o.subtotal) + ' HTG');
     if(Number(o.service_fee)) row('Frè sèvis', fmt(o.service_fee) + ' HTG');
     if(Number(o.delivery_fee)) row('Frè livrezon', fmt(o.delivery_fee) + ' HTG');
     row('Total', fmt(o.total != null ? o.total : o.total_estimated) + ' HTG');
     row('Adrès', o.address);
+    if(o.scheduled_for) row('Livrezon pwograme', new Date(o.scheduled_for).toLocaleString('fr-FR', { timeZone:'America/Port-au-Prince', weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' }));
+    if(o.placed_state === 'closed' || o.placed_state === 'closing') row('Magazen an lè w te kòmande', o.placed_state === 'closed' ? 'Fèmen' : 'Ap fèmen');
   }
   row('Peman', Number(o.points_used) > 0 ? 'Pwen (' + Number(o.points_used).toFixed(1) + ' pwen)' : (o.paid_with === 'cash' ? 'Kach' : (o.paid_with || '')));
   var PS = { paid:'Peye', pending:'Ap tann peman', accepted:'Peman aksepte', rejected:'Peman refize' };
@@ -7281,6 +7313,7 @@ function zrBuild(rec){
 </script>
 <script src="zcontract.js" defer></script>
 <script src="zretrait.js" defer></script>
+<script src="zhours.js" defer></script>
 <script src="zstore.js" defer></script>
 <script src="promo.js" defer></script>
 <script src="adrese.js" defer></script>

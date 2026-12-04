@@ -2328,6 +2328,7 @@ select.pill2{appearance:none;-webkit-appearance:none;padding-right:16px;backgrou
 .hit-v b{color:var(--ink-2)}
 .hit-m{display:flex;gap:10px;flex-wrap:wrap;font-size:.74rem;color:var(--ink-3)}
 .hit-na{font-size:.76rem;font-weight:600;color:var(--bad)}
+.hit-av{font-size:.74rem;color:var(--ok)}
 .hit-im{position:relative;width:112px;height:112px;border-radius:14px;background:var(--fill-2);display:grid;place-items:center;overflow:visible}
 .hit-im img{width:100%;height:100%;object-fit:cover;border-radius:14px}
 .hit-im > svg{width:28px;height:28px;stroke:var(--gold-ic);stroke-width:1.1;fill:none;opacity:.4}
@@ -4921,6 +4922,7 @@ async function loadMarket(kind){
   renderMarket(kind);
 }
 function venueOpen(v){
+  if(window.ZHours) return ZHours.state(v).state === 'open';
   if(v.is_open === false) return false;
   if(!v.open_from || !v.open_to) return true;
   var h = hh();
@@ -5039,7 +5041,7 @@ function venueCard(o){
   var v = o.v;
   return '<article class="vc' + (o.open?'':' shut') + '" data-v="'+esc(v.id)+'" tabindex="0" role="button" aria-label="' + esc(v.name||'') + '">'
     + '<div class="vc-im">' + (v.cover_url ? '<img src="'+esc(v.cover_url)+'" alt="" loading="lazy">' : ICON_V)
-      + (o.open ? '' : '<span class="vc-st st-shut">Fèmen kounye a</span>') + '</div>'
+      + (o.open ? '' : '<span class="vc-st st-shut">' + esc(window.ZHours ? ZHours.badge(v).text : 'Fèmen kounye a') + '</span>') + '</div>'
     + '<div class="vc-b"><div class="vc-row"><h3 class="vc-n">' + esc(v.name||'') + '</h3>'
       + '<span class="vc-eta"><b>' + o.eta + '</b><i>min</i></span></div>'
     + '<div class="vc-m"><span>' + feeTxt(v) + '</span>'
@@ -5051,16 +5053,16 @@ function venueCard(o){
 }
 var PLUS_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 function hitCard(h){
-  var x = h.x, v = h.v, can = h.open && x.available !== false;
+  var x = h.x, v = h.v, can = x.available !== false, vb = window.ZHours ? ZHours.badge(v) : { text: h.open ? 'Ouvè' : 'Fèmen kounye a' };
   return '<div class="hit' + (can?'':' off') + '" data-x="'+esc(x.id)+'">'
     + '<div class="hit-b"><div class="hit-n">' + esc(x.name||'') + '</div>'
     + '<div class="hit-pr">' + fmt(x.price) + ' HTG</div>'
     + (x.description ? '<div class="hit-d">'+esc(x.description)+'</div>' : '')
-    + (h.mini ? '' : '<div class="hit-v"><b>' + esc(v.name||'') + '</b>' + (h.open?'':' · fèmen kounye a') + '</div>'
+    + (h.mini ? '' : '<div class="hit-v"><b>' + esc(v.name||'') + '</b>' + (h.open ? '' : ' · ' + esc(vb.text)) + '</div>'
       + '<div class="hit-m"><span>' + h.eta + ' min</span>'
       + (h.dist != null ? '<span>' + h.dist.toFixed(1) + ' km</span>' : '')
       + '<span>' + feeTxt(v) + '</span></div>')
-    + (x.available === false ? '<div class="hit-na">Pa disponib</div>' : '')
+    + '<div class="' + (x.available === false ? 'hit-na' : 'hit-av') + '">' + esc(window.ZHours ? ZHours.availTxt(x) : (x.available === false ? 'Pa disponib' : 'Disponib')) + '</div>'
     + '</div>'
     + '<div class="hit-im">' + (x.image_url ? '<img src="'+esc(x.image_url)+'" alt="" loading="lazy">' : ICON_V)
     + '<button type="button" class="add" data-add="'+esc(x.id)+'" aria-label="Ajoute ' + esc(x.name||'') + ' nan panye a"' + (can?'':' disabled') + '>' + PLUS_I + '</button></div></div>';
@@ -5103,7 +5105,7 @@ function openVenue(id, kind){
       + '<div class="vp-logo">' + (v.logo_url || v.cover_url ? '<img src="'+esc(v.logo_url||v.cover_url)+'" alt="">' : ICON_V) + '</div>'
       + '<div class="vp-info">'
         + '<div class="vp-t"><h3>' + esc(v.name||'') + '</h3>'
-        + '<span class="vc-st st-inl ' + (open?'st-open':'st-shut') + '">' + (open?'Ouvri':'Fèmen') + '</span></div>'
+        + '<span class="vc-st st-inl ' + (open?'st-open':'st-shut') + '">' + esc(window.ZHours ? ZHours.badge(v).text : (open?'Ouvri':'Fèmen')) + '</span></div>'
         + (v.description ? '<p class="vp-d">'+esc(v.description)+'</p>' : '')
         + '<div class="vc-m"><span><b>' + etaOf(v) + ' min</b></span>'
         + (distOf(v) != null ? '<span class="dot"></span><span>' + distOf(v).toFixed(1) + ' km</span>' : '')
@@ -5122,7 +5124,7 @@ function openVenue(id, kind){
         return '<div class="vgal">' + g.map(function(u){
           return '<img src="' + esc(u) + '" alt="" loading="lazy">'; }).join('') + '</div>';
       })()
-    + (open ? '' : '<div class="warn">Patnè sa a <b>fèmen</b> kounye a. Ou ka gade meni an, men ou p ap ka kòmande.</div>')
+    + (open ? '' : '<div class="warn">Patnè sa a <b>' + esc(window.ZHours ? ZHours.badge(v).text.toLowerCase() : 'fèmen kounye a') + '</b>. Ou ka kòmande sèlman si w chwazi yon dat ak yon lè pou resevwa kòmand lan, omwen yon èdtan anvan magazen an fèmen. N ap avize w lè li ouvri.</div>')
     + (its.length ? catKeys.map(function(c, ci){
         var group = its.filter(function(x){ return (x.category||'') === c; });
         if(!group.length) return '';
@@ -5161,8 +5163,9 @@ function addToCart(itemId, kind){
   var x = items.filter(function(y){ return y.id === itemId; })[0];
   if(!x) return;
   var v = venues.filter(function(y){ return y.id === x.partner_id; })[0];
-  if(!v || !venueOpen(v)){ toast('Patnè sa a fèmen kounye a'); return; }
-  if(x.available === false){ toast('Atik sa a pa disponib'); return; }
+  if(!v){ return; }
+  if(x.available === false){ toast(window.ZHours ? ZHours.availTxt(x) : 'Atik sa a pa disponib'); return; }
+  if(window.ZHours && !venueOpen(v)){ toast('Magazen an ' + ZHours.badge(v).text.toLowerCase() + ' — ou pral chwazi lè resevwa kòmand lan'); }
   if(cartVenue && cartVenue !== v.id){
     if(!confirm('Panye ou a gen atik yon lòt patnè. Vide l epi kòmanse ak ' + v.name + ' ?')) return;
     cart = [];
@@ -5257,6 +5260,7 @@ function paintCart(){
     + esc((window._me && window._me.displayName) || '') + '"></div>'
   + '<div class="fld"><label for="k-tel">Telefòn</label><input type="tel" id="k-tel" placeholder="+509 …"></div></div>'
   + '<div class="fld"><label for="k-note">Nòt</label><textarea id="k-note" placeholder="San pwav, ba l madanm nan…"></textarea></div>';
+  if(window.ZGuard && $('#k-note')) ZGuard.guard($('#k-note'));
   $$('#cart-body [data-m]').forEach(function(b){
     b.addEventListener('click', function(){
       var i = +b.getAttribute('data-m');
@@ -5303,6 +5307,15 @@ $('#cart-go').addEventListener('click', async function(){
   if(!tel){  toast('Nou bezwen yon nimewo'); return; }
   if(orderMode !== 'pickup' && !addr){ toast('Ki kote pou nou livre ?'); return; }
 
+  if(window.ZGuard && ZGuard.hasContact(note)){ toast(ZGuard.MSG); return; }
+  var ack = null;
+  if(window.ZWarn){
+    ack = await ZWarn.order({ venue: t.v, mode: orderMode, items: cart.map(function(l){
+      var it = items.filter(function(y){ return y.id === l.id; })[0] || {};
+      return { name: l.name, q: l.q, available: it.available, available_at: it.available_at, is_service: it.is_service };
+    }) });
+    if(!ack) return;
+  }
   var usePts = $('#cart-usepts').checked;
   var ptsNeeded = usePts ? +(t.total / PTS_RATE).toFixed(2) : 0;
   var btn = this; btn.disabled = true;
@@ -5322,8 +5335,14 @@ $('#cart-go').addEventListener('click', async function(){
     address: addr, lat: A ? A.lat : null, lng: A ? A.lng : null,
     notes: note || null, status:'requested'
   };
+  if(ack){ row.terms_ack = ack.terms_ack; row.scheduled_for = ack.scheduled_for; row.late_ack = ack.late_ack; }
+  var srvMsg = '';
   if(sb){
-    try{ var r = await sb.from('move_orders').insert(row); if(!r.error) saved = true; }catch(e){}
+    try{ var r = await sb.from('move_orders').insert(row); if(!r.error) saved = true; else srvMsg = r.error.message || ''; }catch(e){}
+  }
+  if(!saved && srvMsg && /23514|Magasin|Partage|règles|Prestation|indisponible|Choisis|Date de|partenaire/i.test(srvMsg)){
+    if(usePts) await chargePoints(-ptsNeeded);
+    btn.disabled = false; toast(srvMsg.slice(0, 140)); return;
   }
   if(!saved && usePts) await chargePoints(-ptsNeeded);
   btn.disabled = false;
@@ -5407,13 +5426,15 @@ function zxDetail(o){
     var it = o.items; if(typeof it === 'string'){ try{ it = JSON.parse(it); }catch(e){ it = []; } }
     (Array.isArray(it) ? it : []).forEach(function(x){
       if(!x) return; var q = x.q || x.qty || x.quantity || 1, p = Number(x.price);
-      row(q + ' × ' + (x.name || 'Atik'), (x.price != null && isFinite(p)) ? fmt(p) + ' HTG × ' + q + ' = ' + fmt(p * q) + ' HTG' : '');
+      row(q + ' × ' + (x.name || 'Atik'), ((x.price != null && isFinite(p)) ? fmt(p) + ' HTG × ' + q + ' = ' + fmt(p * q) + ' HTG' : '') + (x.avail === false ? ' · pa disponib' : (x.avail === true ? ' · disponib ✓' : '')));
     });
     if(Number(o.subtotal)) row('Sou-total', fmt(o.subtotal) + ' HTG');
     if(Number(o.service_fee)) row('Frè sèvis', fmt(o.service_fee) + ' HTG');
     if(Number(o.delivery_fee)) row('Frè livrezon', fmt(o.delivery_fee) + ' HTG');
     row('Total', fmt(o.total != null ? o.total : o.total_estimated) + ' HTG');
     row('Adrès', o.address);
+    if(o.scheduled_for) row('Livrezon pwograme', new Date(o.scheduled_for).toLocaleString('fr-FR', { timeZone:'America/Port-au-Prince', weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' }));
+    if(o.placed_state === 'closed' || o.placed_state === 'closing') row('Magazen an lè w te kòmande', o.placed_state === 'closed' ? 'Fèmen' : 'Ap fèmen');
   }
   row('Peman', Number(o.points_used) > 0 ? 'Pwen (' + Number(o.points_used).toFixed(1) + ' pwen)' : (o.paid_with === 'cash' ? 'Kach' : (o.paid_with || '')));
   var PS = { paid:'Peye', pending:'Ap tann peman', accepted:'Peman aksepte', rejected:'Peman refize' };
@@ -6808,9 +6829,10 @@ async function paintSpExtra(){
       }
     }catch(e){}
   }
-  html += '<div id="sp-retrait"></div>';
+  html += '<div id="sp-hours"></div><div id="sp-retrait"></div>';
   html += '<button class="btn btn-o" id="sp-wallb" type="button" style="width:100%;margin-bottom:14px">Mi, pwofil ak chif magazen mwen</button><div id="sp-wall" style="display:none;margin-bottom:16px"></div>';
   ex.innerHTML = html;
+  if(window.ZHours && spPartner && spPartner.id) ZHours.partnerPanel($('#sp-hours'), { sb: sb, partner: spPartner, onChange: function(){ try{ loaded.manje = loaded.pake = false; }catch(e){} } });
   if(window.ZRetrait && spPartner && spPartner.id) ZRetrait.render($('#sp-retrait'), { sb: sb });
   var wb = $('#sp-wallb');
   if(wb) wb.addEventListener('click', function(){
@@ -8386,6 +8408,7 @@ if('serviceWorker' in navigator){
 </script>
 <script src="zcontract.js" defer></script>
 <script src="zretrait.js" defer></script>
+<script src="zhours.js" defer></script>
 <script src="zstore.js" defer></script>
 <script src="promo.js" defer></script>
 <script src="zlink.js" defer></script>
