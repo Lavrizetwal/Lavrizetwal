@@ -4904,7 +4904,7 @@ var ICON_V = '<svg viewBox="0 0 24 24"><path d="M4 9.5 12 5l8 4.5v9L12 23l-8-4.5
 var mState = { manje:{ q:'', cat:'', sort:'smart' }, pake:{ q:'', cat:'', sort:'smart' } };
 
 /* Majoration Zetwal : prix du partenaire + pourcentage, seulement quand l'administrateur l'a allumée */
-var MARKUP = { on:false, pct:10 }, markupP = null;
+var MARKUP = { on:false, pct:10, ppct:0 }, markupP = null;
 function shownPrice(base){
   base = Number(base) || 0;
   return MARKUP.on ? Math.round(base * (1 + MARKUP.pct / 100) * 100) / 100 : base;
@@ -4918,14 +4918,15 @@ function applyMarkup(list){
 function loadMarkup(force){
   if(!sb) return Promise.resolve();
   if(markupP && !force) return markupP;
-  markupP = sb.from('site_settings').select('key,value').in('key',['commission_on','markup_pct']).then(function(r){
-    var on = false, pct = 10;
+  markupP = sb.from('site_settings').select('key,value').in('key',['commission_on','markup_pct','partner_pct']).then(function(r){
+    var on = false, pct = 10, ppct = 0;
     (r.data||[]).forEach(function(row){
       if(row.key === 'commission_on') on = String(row.value) === '1';
       if(row.key === 'markup_pct' && /^\d{1,2}(\.\d{1,2})?$/.test(String(row.value))) pct = Math.min(50, parseFloat(row.value));
+      if(row.key === 'partner_pct' && /^\d{1,2}(\.\d{1,2})?$/.test(String(row.value))) ppct = Math.min(50, parseFloat(row.value));
     });
     var changed = (on !== MARKUP.on || pct !== MARKUP.pct);
-    MARKUP.on = on; MARKUP.pct = pct;
+    MARKUP.on = on; MARKUP.pct = pct; MARKUP.ppct = ppct;
     if(changed){ applyMarkup(items); try{ ['manje','pake'].forEach(function(k){ if(loaded[k]) renderMarket(k); }); paintCart(); }catch(e){} }
   }).catch(function(){});
   return markupP;
@@ -7056,7 +7057,7 @@ async function paintSpExtra(){
   var mh = $('#sp-markhint');
   if(mh) mh.innerHTML = MARKUP.on
     ? '<div class="warn" style="margin-bottom:14px">Kliyan an wè <b>pri w + ' + MARKUP.pct + ' %</b>. Egzanp : ou mete 100 → li wè '
-      + fmt(shownPrice(100)) + '. Ou resevwa <b>tout pri w la</b> an pwen epi ou jwenn ' + MARKUP.pct + ' % an jeton.</div>' : '';
+      + fmt(shownPrice(100)) + '. ' + (MARKUP.ppct > 0 ? 'Zetwal kenbe <b>' + MARKUP.ppct + ' %</b> sou pri w la : ou resevwa <b>' + (100 - MARKUP.ppct) + ' %</b> an pwen' : 'Ou resevwa <b>tout pri w la</b> an pwen') + ' epi ou jwenn ' + MARKUP.pct + ' % an jeton.</div>' : '';
   var html = '';
   try{
     var cr = await sb.rpc('contract_mine');
