@@ -4024,11 +4024,11 @@ function sosRender(){
     if(a.lat!=null){ const x=l('Position '+(a.pos_age_s!=null?'(il y a '+sosAge(a.pos_age_s)+') ':'')+': '); const k=document.createElement('a'); k.href='https://www.openstreetmap.org/?mlat='+a.lat+'&mlon='+a.lng+'#map=17/'+a.lat+'/'+a.lng; k.target='_blank'; k.rel='noopener'; k.textContent=Number(a.lat).toFixed(5)+', '+Number(a.lng).toFixed(5); x.appendChild(k); }
     if(a.note) l('Message : '+a.note);
     if(a.ack_by) l('Pris en charge par '+a.ack_by);
-    (a.responders||[]).forEach(r=>l('Soignant '+r.name+' ('+r.phone+') : '+({notified:'alerté',coming:'EN ROUTE',declined:'indisponible'}[r.status]||r.status)+(r.dist_km!=null?' · '+r.dist_km+' km':'')));
+    (a.responders||[]).forEach(r=>l('Soignant '+r.name+' ('+r.phone+') : '+({notified:'alerté ('+(r.pushes||0)+' push, sans réponse)',coming:'EN ROUTE',declined:'indisponible'}[r.status]||r.status)+(r.dist_km!=null?' · '+r.dist_km+' km':'')));
     if(isLive){
       const row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
       if(a.status==='open') row.appendChild(sosBtn('Je prends en charge','btn-gold',async()=>{ const {error}=await db.rpc('sos_admin_ack',{p_id:a.id}); if(error) throw error; toast('Pris en charge','success'); }));
-      row.appendChild(sosBtn(a.status==='active'?'Alerter plus de soignants':'Activer l\'aide (soignants)','btn-gold',async()=>{ const {data,error}=await db.rpc('sos_admin_activate',{p_id:a.id,p_n:3}); if(error) throw error; toast(data&&data.notified?data.notified+' soignant(s) alerté(s)':'Aucun soignant disponible — appelez les secours','error'); }));
+      row.appendChild(sosBtn(a.status==='active'?'Alerter plus de soignants':'Activer l\'aide (soignants)','btn-gold',async()=>{ const {data,error}=await db.rpc('sos_admin_activate',{p_id:a.id,p_n:3}); if(error) throw error; toast(data&&data.notified?data.notified+' soignant(s) alerté(s), '+(data.reachable||0)+' joignable(s) par push — relance toutes les 10 s':'Aucun soignant disponible — appelez les secours','error'); }));
       row.appendChild(sosBtn('Résolue','btn-ghost',async()=>{ const {error}=await db.rpc('sos_admin_resolve',{p_id:a.id,p_false:false}); if(error) throw error; }));
       row.appendChild(sosBtn('Fausse alerte','btn-ghost',async()=>{ const {error}=await db.rpc('sos_admin_resolve',{p_id:a.id,p_false:true}); if(error) throw error; }));
       c.appendChild(row);
@@ -4040,7 +4040,7 @@ function sosRender(){
   const sb=document.getElementById('sos-staff'); sb.textContent='';
   const st=d.staff||[]; if(!st.length) sb.textContent='Aucun soignant inscrit.';
   st.forEach(h=>{ const r=document.createElement('div'); r.className='card'; r.style.cssText='padding:8px 12px;margin:0 0 6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
-    const t=document.createElement('div'); t.style.flex='1 1 220px'; t.textContent=h.name+' · '+h.phone+(h.specialty?' · '+h.specialty:'')+' · '+(h.active?(h.available?'DISPONIBLE':'validé, indisponible'):'EN ATTENTE DE VALIDATION')+(h.pos_age_s!=null?' · position '+sosAge(h.pos_age_s):''); r.appendChild(t);
+    const t=document.createElement('div'); t.style.flex='1 1 220px'; t.textContent=h.name+' · '+h.phone+(h.specialty?' · '+h.specialty:'')+' · '+(h.active?(h.available?'DISPONIBLE':'validé, indisponible'):'EN ATTENTE DE VALIDATION')+(h.push>0?' · push ✔':' · push ✖ (ne recevra rien)')+(h.pos_age_s!=null?' · position '+sosAge(h.pos_age_s):''); r.appendChild(t);
     r.appendChild(sosBtn(h.active?'Retirer':'Valider','btn-ghost',async()=>{ const {error}=await db.rpc('sos_admin_staff_set',{p_uid:h.uid,p_active:!h.active}); if(error) throw error; toast(h.active?'Soignant retiré':'Soignant validé','success'); }));
     sb.appendChild(r); });
 }

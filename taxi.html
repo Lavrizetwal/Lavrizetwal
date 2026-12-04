@@ -7913,6 +7913,17 @@ async function hsLoad(){
     toast(cb.checked ? 'Ou disponib' : 'Ou pa disponib ankò'); hsLoad();
   };
   if(r.staff.available) hsGeoStart();
+  var pb = hsEl('div', null, 'margin:12px 0;padding:10px 12px;border:1px solid var(--line,#ccc);border-radius:10px');
+  var perm = window.Notification ? Notification.permission : 'unsupported';
+  pb.appendChild(hsEl('div', perm === 'granted' ? '🔔 Notifikasyon aktive sou aparèy sa a. Alèt ijans yo ap rive chak 10 segonn jiskaske ou reponn.' : '🔕 Notifikasyon pa aktive. San yo ou pa ap resevwa alèt ijans yo.', 'font-weight:600'));
+  var pbtn = hsEl('button', perm === 'granted' ? 'Verifye notifikasyon yo' : 'Aktive notifikasyon ijans'); pbtn.className = 'btn btn-o'; pbtn.style.marginTop = '8px';
+  pbtn.onclick = async function(){
+    if(!window.ZPush){ toast('Notifikasyon pa disponib sou aparèy sa a'); return; }
+    var x = await ZPush.enable();
+    toast(x && x.ok ? 'Notifikasyon aktive' : (x && x.error === 'ios' ? 'Sou iPhone : ajoute Zetwal sou ekran akèy la dabò' : x && x.error === 'denied' ? 'Notifikasyon bloke nan navigatè a — otorize yo nan paramèt sit la' : 'Notifikasyon pa aktive'));
+    hsLoad();
+  };
+  pb.appendChild(pbtn); box.appendChild(pb);
   var al = r.alerts || [];
   box.appendChild(hsEl('h3', al.length ? 'Alèt ki ouvè' : 'Pa gen alèt kounye a', 'margin:16px 0 8px'));
   al.forEach(function(a){
