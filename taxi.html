@@ -4824,6 +4824,11 @@ $('#ride-go').addEventListener('click', async function(){
       recipient_phone:(($('#o-rt')||{}).value||'').trim() || null };
   }
 
+  var rideAck = null;
+  if(window.ZWarn && ZWarn.ride){
+    rideAck = await ZWarn.ride({});
+    if(!rideAck) return;
+  }
   var usePts = $('#ride-usepts').checked;
   var ptsNeeded = usePts ? +(window._fare / PTS_RATE).toFixed(2) : 0;
   var btn = this; btn.disabled = true;
@@ -4843,6 +4848,7 @@ $('#ride-go').addEventListener('click', async function(){
     notes:note || null, price_estimated:window._fare || 0,
     drop_code:drop, status:'requested'
   }, extra);
+  if(rideAck) row.terms_ack = rideAck.terms_ack;
 
   var savedRow = null;
   if(sb){
@@ -6961,6 +6967,12 @@ async function partnerOrderAct(id, to){
     toast(to === 'done' ? 'Kòmand fini' : 'Mizajou voye bay kliyan an');
   }catch(e){ toast('Nou pa ka mete l ajou'); }
 }
+function spParseDelay(s){
+  s = String(s || '').trim().toLowerCase().replace(',', '.'); if(!s) return null;
+  var m = /^(\d+(?:\.\d+)?)\s*(min|minit|m|h|è|e|èdtan|heure|heures|j|jou|jours|d)?$/.exec(s); if(!m) return null;
+  var n = parseFloat(m[1]), u = m[2] || 'h', mult = /^(min|minit|m)$/.test(u) ? 1 : /^(j|jou|jours|d)$/.test(u) ? 1440 : 60;
+  return Math.min(Math.round(n * mult), 129600);
+}
 async function loadMyItems(){
   if(!sb || !spPartner) { spItems = []; return; }
   try{
@@ -7006,7 +7018,9 @@ function renderMyItems(){
           + (x.status === 'rejected' && x.admin_note ? ' · ' + esc(x.admin_note) : '') + '</span></div>'
           + '<div class="pr">' + fmt(x.price) + '</div>'
           + '<span class="st2 ' + esc(x.status||'approved') + '">'
-          + ({pending:'Ap tann', approved:'An liy', rejected:'Refize'}[x.status] || 'An liy') + '</span></div>';
+          + ({pending:'Ap tann', approved:'An liy', rejected:'Refize'}[x.status] || 'An liy') + '</span>'
+          + (x.status === 'approved' ? '<button class="btn" data-sp-av="' + esc(x.id) + '" style="margin-left:8px;padding:4px 10px;font-size:12px">'
+            + (x.available === false ? 'Mete disponib' : 'Pa disponib') + '</button>' : '') + '</div>';
       }).join('')
       : '<div class="nulle">' + ICON_V + 'Ou poko pwopoze anyen.</div>');
 
@@ -7016,6 +7030,23 @@ function renderMyItems(){
     paintRole(); loadMyItems().then(renderMyItems);
   });
   $('#sp-add').addEventListener('click', addMyItem);
+  document.querySelectorAll('[data-sp-av]').forEach(function(b){
+    b.addEventListener('click', async function(){
+      var id = b.getAttribute('data-sp-av'), x = spItems.filter(function(i){ return i.id === id; })[0]; if(!x) return;
+      var want = x.available === false, mins = null;
+      if(!want){
+        var ans = prompt('Atik la pa disponib. Disponib nan konbyen tan ? Egzanp : 45 min, 2 è, 3 jou. (Kite vid si w poko konnen.)', '');
+        if(ans === null) return;
+        mins = spParseDelay(ans); if(String(ans).trim() && mins == null){ toast('Mwen pa konprann delè a. Egzanp : 2 è oswa 3 jou'); return; }
+      }
+      b.disabled = true;
+      try{
+        var r = await sb.rpc('partner_item_stock', { p_item:id, p_available:want, p_minutes:mins });
+        if(r.error || !(r.data && r.data.ok)) throw (r.error || new Error('stock'));
+        toast(want ? 'Atik la disponib' : 'Atik la make pa disponib'); await loadMyItems(); renderMyItems();
+      }catch(e){ toast('Pa t mache — eseye ankò'); b.disabled = false; }
+    });
+  });
   paintSpExtra();
 }
 /* Kontra siyen + kòb patnè a dwe (pwen) + pri kliyan an wè */
@@ -7098,7 +7129,7 @@ async function addMyItem(){
     spItems.push((r.data && r.data[0]) || row);
     renderMyItems();
     toast('Voye — yon administratè ap gade l');
-  }catch(e){ toast('Nou pa ka voye l kounye a'); }
+  }catch(e){ toast(/contrat_requis/.test(String((e&&e.message)||'')) ? 'Siyen kontra patnè a anvan w pibliye yon atik' : 'Nou pa ka voye l kounye a'); }
   btn.disabled = false;
 }
 
