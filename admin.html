@@ -2258,6 +2258,7 @@ tbody tr:last-child td{border-bottom:none}
           <button class="btn btn-ghost btn-sm" onclick="loadZHours()">Horaires de Zetwal</button>
           <button class="btn btn-ghost btn-sm" onclick="loadChats()">Messages clients / partenaires</button>
           <button class="btn btn-ghost btn-sm" onclick="loadReviews()">Avis des clients</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadOrderLog()">Commandes, journal et acceptations</button>
         </div>
         <div id="cm-list" style="margin-top:var(--s3)"></div>
       </div>
@@ -5580,6 +5581,40 @@ window.pqDo=async(id,a)=>{
   if(a==='reject'&&!confirm('Refuser définitivement ce mouvement de points ? Aucun point ne sera déplacé.')) return;
   const {data}=await db.rpc('pts_queue_decide',{p_id:id,p_action:a});
   if(data&&data.ok){ toast(a==='approve'?'Autorisé — exécution en cours':a==='hold'?'Bloqué':'Refusé','success'); setTimeout(loadPtsQueue,a==='approve'?2500:0); } else toast('Action impossible (déjà traité ?)','error');
+};
+/* ── Commandes : confirmer / certifier à la place d'un partenaire, journal exact, acceptations ── */
+window.loadOrderLog=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.from('move_orders').select('id,created_at,partner_name,client_name,status,order_mode,total,partner_ok_at,pickup_driver_ok_at,pickup_partner_ok_at').order('created_at',{ascending:false}).limit(40);
+    if(error) throw error;
+    const ac=await db.rpc('acceptance_admin',{p_uid:null});
+    const A=(ac.data&&ac.data.ok&&ac.data.rows)||[];
+    b.innerHTML='<h4 style="margin:0 0 var(--s2)">Dernières commandes</h4>'
+      +((data||[]).length?'<div style="overflow-x:auto"><table class="table"><thead><tr><th>Date</th><th>Partenaire</th><th>Client</th><th>Statut</th><th>Partenaire OK</th><th>Chauffeur a pris</th><th>Partenaire a remis</th><th></th></tr></thead><tbody>'
+      +data.map(o=>{ const open=o.status!=='done'&&o.status!=='cancelled';
+        return '<tr><td>'+escH(wdWhen(o.created_at))+'</td><td>'+escH(o.partner_name||'—')+'</td><td>'+escH(o.client_name||'—')+'</td><td>'+escH(o.status)+'</td><td>'+(o.partner_ok_at?'Oui':'Non')+'</td><td>'+(o.pickup_driver_ok_at?'Oui':'Non')+'</td><td>'+(o.pickup_partner_ok_at?'Oui':'Non')+'</td><td style="white-space:nowrap">'
+        +(open&&!o.partner_ok_at?'<button class="btn btn-gold btn-sm" onclick="orderAct(\''+o.id+'\',\'confirm\')">Confirmer pour le partenaire</button> ':'')
+        +(open&&o.partner_ok_at&&!o.pickup_partner_ok_at&&o.order_mode!=='pickup'?'<button class="btn btn-gold btn-sm" onclick="orderAct(\''+o.id+'\',\'handover\')">Certifier la remise</button> ':'')
+        +'<button class="btn btn-ghost btn-sm" onclick="orderJournal(\''+o.id+'\')">Journal</button></td></tr>'; }).join('')+'</tbody></table></div>':'<p style="color:var(--muted)">Aucune commande.</p>')
+      +'<div id="ol-view" style="margin:var(--s3) 0"></div>'
+      +'<h4 style="margin:var(--s3) 0 var(--s2)">Acceptations (200 dernières)</h4>'
+      +(A.length?'<div style="overflow-x:auto"><table class="table"><thead><tr><th>Date</th><th>Document</th><th>Version</th><th>Utilisateur</th><th>IP</th></tr></thead><tbody>'
+      +A.map(r=>'<tr><td>'+escH(wdWhen(r.at))+'</td><td>'+escH(r.doc)+'</td><td>'+escH(r.version)+'</td><td>'+escH(r.uid)+'</td><td>'+escH(r.ip||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p style="color:var(--muted)">Aucune acceptation enregistrée pour l\'instant.</p>');
+  }catch(e){ b.innerHTML=errorState('Commandes indisponibles','','loadOrderLog()',e.message); }
+};
+window.orderAct=async(id,a)=>{
+  const msg=a==='confirm'?'Confirmer cette commande à la place du partenaire ? Un chauffeur pourra ensuite la prendre.':'Certifier que le partenaire a remis la commande au chauffeur ?';
+  if(!confirm(msg)) return;
+  const {data}=await db.rpc('admin_order_act',{p_order:id,p_action:a,p_note:'admin'});
+  if(data&&data.ok){ toast('Fait — noté dans le journal','success'); loadOrderLog(); } else toast(data&&data.error==='already'?'Déjà fait':'Action impossible','error');
+};
+window.orderJournal=async(id)=>{
+  const v=document.getElementById('ol-view'); if(!v) return; v.innerHTML='<p style="color:var(--muted)">Chargement…</p>';
+  const {data}=await db.rpc('order_log',{p_order:id});
+  if(!data||!data.ok){ v.innerHTML='<p style="color:var(--muted)">Journal indisponible.</p>'; return; }
+  v.innerHTML='<h4 style="margin:0 0 var(--s2)">Journal de la commande</h4>'+(data.rows.length?data.rows.map(r=>{ const s=r.snapshot||{}; const its=(s.items||[]).map(x=>escH((x.q||x.qty||1)+' × '+(x.name||'?')+(x.price!=null?' ('+x.price+' G)':''))).join(', ');
+    return '<div class="card" style="padding:var(--s2);margin-bottom:var(--s2)"><b>'+escH(r.event)+'</b> · '+escH(wdWhen(r.at))+'<br><span class="card-sub">Statut : '+escH(String(s.status||'—'))+(s.total!=null?' · total '+escH(String(s.total))+' G':'')+(its?'<br>Articles : '+its:'')+(s.address?'<br>Adresse : '+escH(String(s.address)):'')+(s.note?'<br>Note : '+escH(String(s.note)):'')+'</span></div>'; }).join(''):'<p style="color:var(--muted)">Aucune entrée (commande antérieure au journal).</p>');
 };
 /* ── Rapports de 22 h (vue admin) ── */
 window.loadReports=async(day)=>{
