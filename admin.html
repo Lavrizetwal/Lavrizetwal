@@ -2249,6 +2249,7 @@ tbody tr:last-child td{border-bottom:none}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:var(--s3)">
           <button class="btn btn-ghost btn-sm" onclick="loadContracts()">Contrats signés</button>
           <button class="btn btn-ghost btn-sm" onclick="loadPayouts()">Paiements aux partenaires</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadWithdrawals()">Retraits en argent</button>
           <button class="btn btn-ghost btn-sm" onclick="loadReviews()">Avis des clients</button>
         </div>
         <div id="cm-list" style="margin-top:var(--s3)"></div>
@@ -5509,6 +5510,56 @@ window.loadPayouts=async()=>{
       +data.map(c=>'<tr><td>'+escH(new Date(c.created_at).toLocaleDateString('fr-FR'))+'</td><td>'+escH(c.partner_name||'—')+'</td><td>'+escH(String(c.base))+'</td><td>'+escH(String(c.points))+'</td><td>'+(c.status==='paid'?'Payé':'En cours')+'</td></tr>').join('')+'</tbody></table>'
       :'<p style="color:var(--muted)">Aucun paiement pour l\'instant.</p>';
   }catch(e){ b.innerHTML=errorState('Paiements indisponibles','','loadPayouts()',e.message); }
+};
+
+/* Retraits en argent des partenaires : le titulaire lit un code à 6 chiffres (change chaque minute) dans son compte ; l'agent le saisit ici. */
+const WD_MODE={especes:'Espèces',moncash:'MonCash',virement:'Virement'};
+const wdWhen=t=>{ try{ return new Date(t).toLocaleString('fr-FR',{timeZone:'America/Port-au-Prince',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return String(t); } };
+window.loadWithdrawals=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('withdrawal_admin_list'); if(error) throw error;
+    window._wd=data||[];
+    b.innerHTML='<p class="card-sub">Paiements du lundi au jeudi (heure d\'Haïti). Le partenaire montre son code de retrait ; saisissez-le pour valider. 5 codes faux = blocage de 15 minutes.</p>'
+      +(window._wd.length?'<table class="table"><thead><tr><th>Demande</th><th>Partenaire</th><th>Montant</th><th>Mode</th><th>État</th><th></th></tr></thead><tbody>'
+      +window._wd.map(w=>'<tr><td>'+escH(wdWhen(w.requested_at))+'</td><td>'+escH(w.partner_name||'—')+'</td><td><b>'+escH(String(w.amount))+' G</b></td><td>'+escH(WD_MODE[w.method]||w.method)+(w.account?'<br><small>'+escH(w.account)+'</small>':'')+'</td>'
+      +'<td>'+(w.status==='paid'?'Payé '+escH(wdWhen(w.paid_at))+(w.pay_ref?'<br><small>'+escH(w.pay_ref)+'</small>':''):w.status==='cancelled'?'Annulé':w.locked?'Bloqué (15 min)':w.ready?'À payer':'Dès '+escH(wdWhen(w.pay_after)))+'</td>'
+      +'<td>'+(w.status==='requested'&&w.ready&&!w.locked?'<button class="btn btn-gold btn-sm" onclick="wdOpen(\''+w.id+'\')">Payer</button>':'')+(w.has_signature?'<button class="btn btn-ghost btn-sm" onclick="wdSig(\''+w.id+'\')">Signature</button>':'')+'</td></tr>').join('')+'</tbody></table>'
+      :'<p style="color:var(--muted)">Aucune demande de retrait.</p>')+'<div id="wd-pay" style="margin-top:var(--s3)"></div>';
+  }catch(e){ b.innerHTML=errorState('Retraits indisponibles','','loadWithdrawals()',e.message); }
+};
+window.wdSig=async(id)=>{
+  try{ const {data,error}=await db.rpc('withdrawal_admin_signature',{p_id:id}); if(error||!data) throw error||new Error('introuvable');
+    const w=window.open('','_blank'); if(w){ w.document.write('<img alt="signature" style="max-width:100%;background:#fff" src="'+data.replace(/"/g,'')+'">'); w.document.close(); } else { toast('Fenêtre bloquée','error'); } }
+  catch(e){ toast('Signature indisponible : '+rlsHint(e),'error'); }
+};
+window.wdOpen=(id)=>{
+  const w=(window._wd||[]).find(x=>x.id===id); if(!w) return;
+  const box=document.getElementById('wd-pay'); const esp=w.method==='especes';
+  box.innerHTML='<div class="card" style="padding:var(--s3)"><b>Payer '+escH(String(w.amount))+' G à '+escH(w.partner_name||'—')+'</b> ('+escH(WD_MODE[w.method]||w.method)+')'
+    +'<div class="field"><label for="wd-code">Code de retrait (6 chiffres, affiché chez le partenaire)</label><input id="wd-code" class="input" inputmode="numeric" maxlength="6" autocomplete="off" style="width:160px"></div>'
+    +(esp?'<div class="field"><label>Signature du titulaire à la réception</label><canvas id="wd-cv" width="600" height="200" style="width:100%;max-width:420px;height:140px;border:1px solid var(--line,#888);border-radius:8px;background:#fff;touch-action:none"></canvas><div><button class="btn btn-ghost btn-sm" type="button" onclick="wdClear()">Effacer</button></div></div>'
+      :'<div class="field"><label for="wd-ref">Référence du paiement (n° de transaction)</label><input id="wd-ref" class="input" maxlength="80"></div>')
+    +'<button class="btn btn-gold btn-sm" id="wd-ok" onclick="wdPay(\''+id+'\')">Valider le paiement</button><p class="card-sub" id="wd-msg" role="status"></p></div>';
+  if(esp){ const cv=document.getElementById('wd-cv'),cx=cv.getContext('2d'); cx.lineWidth=3; cx.lineCap='round'; cx.strokeStyle='#111'; let dn=false; window._wdInk=false;
+    const pt=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]; };
+    cv.addEventListener('pointerdown',e=>{ dn=true; window._wdInk=true; const p=pt(e); cx.beginPath(); cx.moveTo(p[0],p[1]); cx.lineTo(p[0]+.1,p[1]); cx.stroke(); cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove',e=>{ if(!dn) return; const p=pt(e); cx.lineTo(p[0],p[1]); cx.stroke(); });
+    ['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,()=>{ dn=false; })); }
+};
+window.wdClear=()=>{ const cv=document.getElementById('wd-cv'); if(cv){ cv.getContext('2d').clearRect(0,0,cv.width,cv.height); window._wdInk=false; } };
+window.wdPay=async(id)=>{
+  const msg=document.getElementById('wd-msg'), btn=document.getElementById('wd-ok'); const w=(window._wd||[]).find(x=>x.id===id); if(!w) return;
+  const code=(document.getElementById('wd-code').value||'').trim(); if(!/^\d{6}$/.test(code)){ msg.textContent='Saisissez le code à 6 chiffres.'; return; }
+  let ref=null, sig=null;
+  if(w.method==='especes'){ if(!window._wdInk){ msg.textContent='La signature est obligatoire.'; return; } const cv=document.getElementById('wd-cv'); const o=document.createElement('canvas'); o.width=600; o.height=200; const x=o.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,600,200); x.drawImage(cv,0,0); sig=o.toDataURL('image/png'); }
+  else { ref=(document.getElementById('wd-ref').value||'').trim(); if(ref.length<3){ msg.textContent='Saisissez la référence du paiement.'; return; } }
+  btn.disabled=true; msg.textContent='';
+  try{ const {data,error}=await db.rpc('withdrawal_pay',{p_id:id,p_code:code,p_ref:ref,p_signature:sig}); if(error) throw error;
+    const E={bad_code:'Code faux ou expiré. Demandez au titulaire de relire son code.',locked:'Trop d\'essais : bloqué 15 minutes.',closed:'Paiements du lundi au jeudi seulement.',too_early:'Échéance pas encore atteinte.',ref:'Référence invalide.',signature:'Signature invalide.',not_found:'Demande introuvable ou déjà payée.'};
+    if(!data||!data.ok){ msg.textContent=E[data&&data.error]||'Refusé.'; btn.disabled=false; if(data&&data.error==='not_found') loadWithdrawals(); return; }
+    toast('Retrait payé','success'); loadWithdrawals();
+  }catch(e){ msg.textContent='Paiement impossible : '+rlsHint(e); btn.disabled=false; }
 };
 window.loadReviews=async()=>{
   const b=cmBox(); b.innerHTML=skeletonCards(1);
