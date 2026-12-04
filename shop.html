@@ -2738,17 +2738,18 @@ $('#f-sort').addEventListener('change', function(){ F.sort=this.value; paint(); 
    ak non vandè a (klikab), adrès magazen an, livrezon oswa retrè. Manje rete nan Kòmand. */
 var MKV = [], MKI = [], VMAP = {};
 /* Majoration Zetwal : prix du partenaire + pourcentage, seulement quand l'administrateur l'a allumée */
-var MARKUP = { on:false, pct:10 };
+var MARKUP = { on:false, pct:10, ppct:0 };
 function shownPrice(base){ base = Number(base) || 0; return MARKUP.on ? Math.round(base * (1 + MARKUP.pct / 100) * 100) / 100 : base; }
 async function loadMarkup(){
   try{
-    var r = await sb.from('site_settings').select('key,value').in('key', ['commission_on', 'markup_pct']);
-    var on = false, pct = 10;
+    var r = await sb.from('site_settings').select('key,value').in('key', ['commission_on', 'markup_pct', 'partner_pct']);
+    var on = false, pct = 10, ppct = 0;
     (r.data || []).forEach(function(row){
       if(row.key === 'commission_on') on = String(row.value) === '1';
       if(row.key === 'markup_pct' && /^\d{1,2}(\.\d{1,2})?$/.test(String(row.value))) pct = Math.min(50, parseFloat(row.value));
+      if(row.key === 'partner_pct' && /^\d{1,2}(\.\d{1,2})?$/.test(String(row.value))) ppct = Math.min(50, parseFloat(row.value));
     });
-    MARKUP.on = on; MARKUP.pct = pct;
+    MARKUP.on = on; MARKUP.pct = pct; MARKUP.ppct = ppct;
   }catch(e){}
 }
 function closeSides(){
@@ -2979,7 +2980,7 @@ async function smExtra(){
       : '<div class="pd-note" style="margin-bottom:12px;border:1px solid var(--gold-ink);border-radius:10px;padding:10px"><b>Kontra patnè a poko siyen.</b> Li l epi siyen sou ekran an.<br><button type="button" class="btn btn-g" id="sm-sign" style="margin-top:8px;width:100%">Li epi siyen kontra a</button></div>';
   }catch(e){}
   if(MARKUP.on){
-    h += '<div class="pd-note" style="margin-bottom:12px">Kliyan an wè <b>pri w + ' + MARKUP.pct + ' %</b>. Ou resevwa <b>tout pri w la</b> an pwen epi ' + MARKUP.pct + ' % an jeton.</div>';
+    h += '<div class="pd-note" style="margin-bottom:12px">Kliyan an wè <b>pri w + ' + MARKUP.pct + ' %</b>. ' + (MARKUP.ppct > 0 ? 'Zetwal kenbe <b>' + MARKUP.ppct + ' %</b> sou pri w la : ou resevwa <b>' + (100 - MARKUP.ppct) + ' %</b> an pwen' : 'Ou resevwa <b>tout pri w la</b> an pwen') + ' epi  ' + MARKUP.pct + ' % an jeton.</div>';
     try{
       var d = (await sb.rpc('partner_due')).data || {};
       if(Number(d.points) > 0) h += '<div class="pd-note" style="margin-bottom:12px;border:1px solid var(--ok);border-radius:10px;padding:10px"><b>' + fmt(d.points) + ' pwen</b> ap tann ou (' + (d.orders || 0) + ' kòmand fini).<br><button type="button" class="btn btn-g" id="sm-cash" style="margin-top:8px;width:100%">Ranmase pwen yo</button></div>';
