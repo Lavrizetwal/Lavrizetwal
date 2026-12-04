@@ -64,7 +64,8 @@
   }
   function partnerHtml(d) {
     var p = d.partner || {};
-    var h = '<h4>Rezime ' + esc(p.name || 'patnè') + '</h4><div class="zr-sum"><div><b>' + esc(String(d.received_today || 0)) + '</b><span>Kòmand resevwa jodi a</span></div><div><b>' + esc(String(d.open_orders || 0)) + '</b><span>Kòmand ouvè</span></div><div><b>' + n2(d.sold_today) + ' G</b><span>Vann fini jodi a</span></div></div>';
+    var rn = d.rate_notice, h0 = rn ? '<div class="zr-note" style="margin:0 0 12px"><b>Chanjman to Zetwal</b> : patnè ' + n2(rn.partner) + ' %, achtè ' + n2(rn.markup) + ' % a pati de ' + esc(dm(rn.effective_at)) + ' (anvan : ' + n2(rn.old_partner) + ' % / ' + n2(rn.old_markup) + ' %). Zetwal ap kontakte w pou eksplike.</div>' : '';
+    var h = h0 + '<h4>Rezime ' + esc(p.name || 'patnè') + '</h4><div class="zr-sum"><div><b>' + esc(String(d.received_today || 0)) + '</b><span>Kòmand resevwa jodi a</span></div><div><b>' + esc(String(d.open_orders || 0)) + '</b><span>Kòmand ouvè</span></div><div><b>' + n2(d.sold_today) + ' G</b><span>Vann fini jodi a</span></div></div>';
     h += '<h4>Kòmand</h4>' + table([{ h: 'Lè' }, { h: 'Kliyan' }, { h: 'Eta' }, { h: 'Total', r: 1 }],
       (d.orders || []).map(function (o) { return [esc(hm(o.at)), esc(o.client || ''), esc(st(o.status)), n2(o.total) + ' G']; }), 'Okenn kòmand.');
     h += '<h4>Kolis kliyan absan (nan men Zetwal)</h4>' + table([{ h: 'Kòmand' }, { h: 'Jou ki rete', r: 1 }],

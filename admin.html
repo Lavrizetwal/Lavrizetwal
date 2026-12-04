@@ -2252,6 +2252,8 @@ tbody tr:last-child td{border-bottom:none}
           <button class="btn btn-ghost btn-sm" onclick="loadWithdrawals()">Retraits en argent</button>
           <button class="btn btn-gold btn-sm" onclick="loadPtsQueue()">Points à autoriser</button>
           <button class="btn btn-ghost btn-sm" onclick="loadReports()">Rapports de 22 h</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadRates()">Changement de taux</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadCases()">Sanctions partenaires</button>
           <button class="btn btn-ghost btn-sm" onclick="loadParcels()">Colis et attentes</button>
           <button class="btn btn-ghost btn-sm" onclick="loadZHours()">Horaires de Zetwal</button>
           <button class="btn btn-ghost btn-sm" onclick="loadChats()">Messages clients / partenaires</button>
@@ -5601,6 +5603,70 @@ window.rpOpen=async(id)=>{
   v.innerHTML=window.ZRap?ZRap.render(Object.assign({day:data.day},data.data),data.role==='partner'?'partner':'user'):'<pre>'+escH(JSON.stringify(data.data,null,2))+'</pre>';
   v.scrollIntoView({behavior:'smooth',block:'start'});
 };
+/* ── Changement de taux avec préavis de 15 jours ── */
+window.loadRates=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('rate_notice_list'); if(error||!data||!data.ok) throw error||new Error('refusé');
+    const R=data.rows||[], sch=R.find(x=>x.status==='scheduled');
+    b.innerHTML='<p class="card-sub">Taux actuels : acheteur <b>'+data.markup+' %</b> · partenaire <b>'+data.partner+' %</b>. Un changement ne prend effet qu\'après <b>15 jours</b> : chaque partenaire reçoit un message par jour, et vous recevez le rappel de le contacter pour expliquer. Les commandes déjà passées gardent l\'ancien taux. <i>Le taux partenaire est enregistré mais pas encore prélevé sur les paiements (à brancher après validation de l\'avocat).</i></p>'
+      +(sch?'<div class="card" style="padding:var(--s3)"><b>Changement programmé</b> : partenaire '+sch.new_partner+' % · acheteur '+sch.new_markup+' % le '+escH(wdWhen(sch.effective_at))+' <button class="btn btn-ghost btn-sm" onclick="rateCancel(\''+sch.id+'\')">Annuler</button></div>'
+       :'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><div class="field"><label for="rt-p">Nouveau taux partenaire (%)</label><input id="rt-p" type="number" class="input" min="0" max="50" step="0.5" value="'+data.partner+'" style="width:130px"></div>'
+       +'<div class="field"><label for="rt-m">Nouveau taux acheteur (%)</label><input id="rt-m" type="number" class="input" min="0" max="50" step="0.5" value="'+data.markup+'" style="width:130px"></div>'
+       +'<button class="btn btn-gold btn-sm" onclick="rateCreate()">Annoncer (effet dans 15 jours)</button></div>')
+      +'<h4 style="margin:var(--s4) 0 var(--s2)">Historique</h4>'
+      +(R.length?'<table class="table"><thead><tr><th>Créé</th><th>Partenaire</th><th>Acheteur</th><th>Effet</th><th>État</th></tr></thead><tbody>'+R.map(x=>'<tr><td>'+escH(wdWhen(x.created_at))+'</td><td>'+(x.old_partner==null?'':x.old_partner+' → ')+x.new_partner+' %</td><td>'+(x.old_markup==null?'':x.old_markup+' → ')+x.new_markup+' %</td><td>'+escH(wdWhen(x.effective_at))+'</td><td>'+({scheduled:'Programmé',applied:'Appliqué',cancelled:'Annulé'}[x.status]||x.status)+'</td></tr>').join('')+'</tbody></table>':'<p style="color:var(--muted)">Aucun changement.</p>');
+  }catch(e){ b.innerHTML=errorState('Taux indisponibles','','loadRates()',e.message); }
+};
+window.rateCreate=async()=>{
+  const p=parseFloat(document.getElementById('rt-p').value), m=parseFloat(document.getElementById('rt-m').value);
+  if(!(p>=0&&p<=50&&m>=0&&m<=50)){ toast('Chaque taux doit être entre 0 et 50','error'); return; }
+  if(!confirm('Annoncer à tous les partenaires : partenaire '+p+' %, acheteur '+m+' %, effectif dans 15 jours ?')) return;
+  const {data}=await db.rpc('rate_notice_create',{p_markup:m,p_partner:p,p_effective:null});
+  if(data&&data.ok){ toast('Changement annoncé aux partenaires','success'); loadRates(); } else toast(data&&data.error==='already'?'Un changement est déjà programmé':'Refusé','error');
+};
+window.rateCancel=async(id)=>{
+  if(!confirm('Annuler le changement de taux annoncé ? Les partenaires en seront informés.')) return;
+  const {data}=await db.rpc('rate_notice_cancel',{p_id:id}); if(data&&data.ok){ toast('Annulé','success'); loadRates(); } else toast('Refusé','error');
+};
+/* ── Sanctions partenaires : procédure à 3 niveaux ── */
+const CS_LV={1:'1 · Alerte IA (article retiré)',2:'2 · Indice sérieux (compte suspendu)',3:'3 · Confirmé (résilié)'};
+window.loadCases=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('case_list'); if(error||!data||!data.ok) throw error||new Error('refusé');
+    const R=data.rows||[], P=data.partners||[];
+    const row=c=>{
+      let st=c.status==='open'?'Ouvert':c.status==='cleared'?'Clos (réintégré)':'Résilié'+(c.reported_at?' · signalé le '+wdWhen(c.reported_at):'');
+      let act='';
+      if(c.status==='open') act='<button class="btn btn-gold btn-sm" onclick="csDo(\''+c.id+'\',\'clear\')">Explication acceptée</button> <button class="btn btn-ghost btn-sm" onclick="csDo(\''+c.id+'\',\'terminate\')">Confirmer et résilier</button>';
+      if(c.status==='terminated') act='<button class="btn btn-ghost btn-sm" onclick="csDossier(\''+c.id+'\')">Dossier</button> '+(c.reported_at?'':'<button class="btn btn-ghost btn-sm" onclick="csReported(\''+c.id+'\')">Marquer signalé</button>');
+      return '<tr><td>'+escH(wdWhen(c.created_at))+'</td><td><b>'+escH(c.partner)+'</b><br><small>'+escH(CS_LV[c.level]||c.level)+'</small></td><td>'+escH(c.reason)+(c.partner_reply?'<br><small><b>Réponse du partenaire :</b> '+escH(c.partner_reply)+'</small>':(c.status==='open'&&c.level===2?'<br><small>Pas encore de réponse'+(c.hours_left!=null?' · '+(c.hours_left>0?c.hours_left+' h restantes':'délai écoulé'):'')+'</small>':''))+'</td><td>'+st+'</td><td>'+act+'</td></tr>';
+    };
+    b.innerHTML='<p class="card-sub">Niveau 1 : alerte IA, retrait provisoire d\'un article (revue sous 24 h). Niveau 2 : indice sérieux → compte suspendu, 48 h pour s\'expliquer, paiements gelés (non confisqués). Niveau 3 : confirmé → résiliation, dossier à transmettre aux autorités par Zetwal. Une explication acceptée réintègre le partenaire sans exiger de police.</p>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:var(--s3)"><div class="field"><label for="cs-p">Partenaire</label><select id="cs-p" class="input">'+P.map(p=>'<option value="'+p.id+'">'+escH(p.name)+(p.active?'':' (inactif)')+'</option>').join('')+'</select></div>'
+      +'<div class="field"><label for="cs-l">Niveau</label><select id="cs-l" class="input"><option value="1">1 · Alerte IA (retrait provisoire)</option><option value="2">2 · Indice sérieux (suspension)</option></select></div>'
+      +'<div class="field" style="flex:1;min-width:220px"><label for="cs-r">Motif</label><input id="cs-r" class="input" maxlength="600" placeholder="Ex. : photos d\'un produit interdit"></div>'
+      +'<button class="btn btn-gold btn-sm" onclick="csOpen()">Ouvrir le dossier</button></div>'
+      +(R.length?'<table class="table"><thead><tr><th>Ouvert</th><th>Partenaire</th><th>Motif</th><th>État</th><th></th></tr></thead><tbody>'+R.map(row).join('')+'</tbody></table>':'<p style="color:var(--muted)">Aucun dossier.</p>')
+      +'<pre id="cs-dos" style="white-space:pre-wrap;word-break:break-word;margin-top:var(--s3);font-size:12px"></pre>';
+  }catch(e){ b.innerHTML=errorState('Sanctions indisponibles','','loadCases()',e.message); }
+};
+window.csOpen=async()=>{
+  const pid=document.getElementById('cs-p').value, lv=parseInt(document.getElementById('cs-l').value), r=document.getElementById('cs-r').value.trim();
+  if(r.length<5){ toast('Indiquez le motif','error'); return; }
+  if(lv===2&&!confirm('Suspendre le compte de ce partenaire ? Ses articles seront retirés, ses paiements gelés, et il aura 48 h pour s\'expliquer.')) return;
+  const {data}=await db.rpc('case_open',{p_partner:pid,p_level:lv,p_reason:r,p_item:null});
+  if(data&&data.ok){ toast('Dossier ouvert','success'); loadCases(); } else toast(data&&data.error==='already'?'Un dossier de ce niveau est déjà ouvert':'Refusé','error');
+};
+window.csDo=async(id,a)=>{
+  const msg=a==='clear'?'Accepter l\'explication et réintégrer le partenaire ?':'Confirmer le problème et RÉSILIER le partenaire ? Ses articles et son compte restent bloqués ; Zetwal signale ensuite aux autorités avec le dossier.';
+  if(!confirm(msg)) return;
+  const {data}=await db.rpc('case_decide',{p_id:id,p_action:a,p_note:null});
+  if(data&&data.ok){ toast('Décision enregistrée','success'); loadCases(); } else toast('Refusé','error');
+};
+window.csReported=async(id)=>{ const {data}=await db.rpc('case_mark_reported',{p_id:id}); if(data&&data.ok){ toast('Marqué signalé','success'); loadCases(); } else toast('Refusé','error'); };
+window.csDossier=async(id)=>{ const {data}=await db.rpc('case_dossier',{p_id:id}); const pre=document.getElementById('cs-dos'); if(!pre) return; if(!data||!data.ok){ toast('Dossier introuvable','error'); return; } pre.textContent=JSON.stringify(data,null,2); pre.scrollIntoView({behavior:'smooth'}); };
 window.pcCollect=async(id)=>{ const {data}=await db.rpc('parcel_collect',{p_order:id}); if(data&&data.ok){ toast('Colis marqué récupéré','success'); loadParcels(); } else toast('Refusé','error'); };
 window.pcApply=async(id)=>{ const {data}=await db.rpc('parcel_settle_apply',{p_order:id}); if(data&&data.ok){ toast('Règlement marqué appliqué','success'); loadParcels(); } else toast('Refusé','error'); };
 window.wdSig=async(id)=>{

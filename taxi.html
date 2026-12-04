@@ -6748,6 +6748,13 @@ function renderPartnerOrders(){
     html += '<div class="side-s" style="margin:18px 0 10px">Fini dènyèman</div>' + done.map(poCard).join('');
   }
   box.innerHTML = html;
+  partnerCaseBanner(box);
+  $$('#sp-in [data-po-cancel]').forEach(function(b){
+    b.addEventListener('click', function(){
+      if(!confirm('Si ou anile kòmand sa a apre ou fin aksepte l, ou pèdi pri kous la + 2 % pri ou a (' + b.getAttribute('data-pen') + ' G). Kliyan an resevwa yon konpansasyon. Pwen yo retire nan 48 è maksimòm. Ou vle anile ?')) return;
+      partnerOrderAct(b.getAttribute('data-po-cancel'), 'cancelled');
+    });
+  });
   $$('#sp-in [data-po]').forEach(function(b){
     b.addEventListener('click', function(){ partnerOrderAct(b.getAttribute('data-po'), b.getAttribute('data-to')); });
   });
@@ -6757,12 +6764,41 @@ function poCard(o){
   var items = (o.items||[]).map(function(it){ return it.q + '× ' + it.name; }).join(', ');
   var next = PO_FLOW[o.status];
   var btn = next ? '<button class="btn btn-g" style="width:100%;margin-top:10px" data-po="' + esc(o.id) + '" data-to="' + next + '">' + PO_LABEL[next] + '</button>' : '';
+  if(o.status === 'accepted' || o.status === 'picked'){
+    var pen = Math.round(((Number(o.delivery_fee)||0) + 0.02 * Number((o.commission && o.commission.base_total) != null ? o.commission.base_total : (o.subtotal||0))) * 100) / 100;
+    btn += '<button class="btn" style="width:100%;margin-top:8px;border:1px solid var(--bad,#c0392b);color:var(--bad,#c0392b);background:none" data-po-cancel="' + esc(o.id) + '" data-pen="' + pen + '">Anile kòmand lan (ou pèdi ' + pen + ' G)</button>';
+  }
   return '<div class="rc ' + esc(o.status) + '"><div class="rc-h"><div class="rc-n">' + esc(o.client_name||'Kliyan')
     + ' · ' + (o.order_mode==='pickup'?'Vin chèche':'Livrezon') + '</div>'
     + '<span class="rc-b" style="' + S.s + '">' + S.t + '</span></div>'
     + '<div style="font-size:.76rem;color:var(--ink-3);margin:6px 0">' + esc(items) + '</div>'
     + '<div class="rc-g"><div><div class="rc-k">Total</div><div class="rc-v" style="color:var(--gold)">' + fmt(o.total) + ' HTG</div></div>'
     + '<div><div class="rc-k">Telefòn</div><div class="rc-v">' + esc(o.client_phone||'—') + '</div></div></div>' + btn + '</div>';
+}
+
+/* Dossier de sanction ouvert : le partenaire voit le motif et peut s'expliquer (48 h) */
+async function partnerCaseBanner(box){
+  if(!sb) return;
+  try{
+    var r = await sb.rpc('partner_case_mine'); var c = r && r.data; if(!c || !c.id) return;
+    if(!document.body.contains(box)) return;
+    var h = document.createElement('div'); h.className = 'nulle'; h.style.cssText = 'border:1px solid var(--bad,#c0392b);border-radius:12px;padding:12px;margin-bottom:12px;text-align:left';
+    if(c.status === 'terminated'){ h.innerHTML = '<b>Kontra ou fini</b><br><small>Zetwal fini kontra patnè ou a. Kontakte Zetwal pou plis enfòmasyon.</small>'; }
+    else if(c.level === 2){
+      h.innerHTML = '<b>Kont ou sispann pou kounye a</b><br><small>' + esc(c.reason) + '<br>Ou gen ' + (c.hours_left > 0 ? c.hours_left + ' è' : 'ti tan') + ' pou eksplike (prèv : fakti, founisè, foto). Peman yo jele, yo pa konfiske.</small>'
+        + (c.partner_reply ? '<br><small><b>Repons ou voye a :</b> ' + esc(c.partner_reply) + '</small>' : '')
+        + '<textarea id="pc-reply" rows="3" maxlength="2000" style="width:100%;margin-top:8px" placeholder="Ekri eksplikasyon ou…"></textarea>'
+        + '<button class="btn btn-g" id="pc-send" style="width:100%;margin-top:8px">Voye eksplikasyon an</button>';
+    } else return;
+    box.insertBefore(h, box.firstChild);
+    var sendb = h.querySelector('#pc-send');
+    if(sendb) sendb.addEventListener('click', async function(){
+      var v = (h.querySelector('#pc-reply').value || '').trim(); if(v.length < 5){ toast('Ekri eksplikasyon ou'); return; }
+      sendb.disabled = true;
+      var rr = await sb.rpc('partner_case_reply', { p_reply: v });
+      if(rr && rr.data && rr.data.ok){ toast('Eksplikasyon voye bay Zetwal'); h.remove(); } else { toast('Nou pa ka voye l — eseye ankò'); sendb.disabled = false; }
+    });
+  }catch(e){}
 }
 async function partnerOrderAct(id, to){
   if(!sb || !to) return;
