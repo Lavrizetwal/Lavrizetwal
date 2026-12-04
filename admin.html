@@ -2250,6 +2250,8 @@ tbody tr:last-child td{border-bottom:none}
           <button class="btn btn-ghost btn-sm" onclick="loadContracts()">Contrats signés</button>
           <button class="btn btn-ghost btn-sm" onclick="loadPayouts()">Paiements aux partenaires</button>
           <button class="btn btn-ghost btn-sm" onclick="loadWithdrawals()">Retraits en argent</button>
+          <button class="btn btn-gold btn-sm" onclick="loadPtsQueue()">Points à autoriser</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadReports()">Rapports de 22 h</button>
           <button class="btn btn-ghost btn-sm" onclick="loadParcels()">Colis et attentes</button>
           <button class="btn btn-ghost btn-sm" onclick="loadZHours()">Horaires de Zetwal</button>
           <button class="btn btn-ghost btn-sm" onclick="loadChats()">Messages clients / partenaires</button>
@@ -5538,7 +5540,7 @@ window.loadParcels=async()=>{
   try{
     const {data,error}=await db.rpc('parcel_admin_list'); if(error||!data||!data.ok) throw error||new Error('refusé');
     const P=data.parcels||[], W=data.waits||[];
-    b.innerHTML='<p class="card-sub">Colis laissés par un client absent : 7 jours pour les récupérer. Passé ce délai : le client perd 5 % du prix affiché, le partenaire gagne 2 % de son prix, Zetwal garde le reste. Les mouvements de points se font ensuite à la main (statut « à appliquer »).</p>'
+    b.innerHTML='<p class="card-sub">Colis laissés par un client absent : 7 jours pour les récupérer. Passé ce délai : le client perd 5 % du prix affiché, le partenaire gagne 2 % de son prix, Zetwal garde le reste. Les mouvements de points passent ensuite par « Points à autoriser » (exécution automatique sous 24 h si personne ne réagit ; les parties sont informées d\'un délai de 48 h).</p>'
       +(P.length?'<table class="table"><thead><tr><th>Client</th><th>Partenaire</th><th>Depuis</th><th>Limite</th><th>État</th><th></th></tr></thead><tbody>'
       +P.map(x=>'<tr><td>'+escH(x.client_name||'—')+'<br><small>'+escH(x.client_phone||'')+'</small></td><td>'+escH(x.partner_name||'—')+'</td><td>'+escH(wdWhen(x.held_at))+'</td><td>'+escH(wdWhen(x.expires_at))+'</td>'
       +'<td>'+escH(PC_ST[x.status]||x.status)+(x.s_status?'<br><small>Client −'+escH(String(x.client_loss))+' G · partenaire +'+escH(String(x.partner_gain))+' G · Zetwal +'+escH(String(x.zetwal_gain))+' G · remboursement client '+escH(String(x.client_refund))+' G</small>':'')+'</td>'
@@ -5549,6 +5551,55 @@ window.loadParcels=async()=>{
       +W.map(w=>'<tr><td>'+escH(wdWhen(w.created_at))+'</td><td>'+(w.kind==='ride'?'Course':'Commande')+'</td><td>'+Math.floor(w.sec/60)+':'+('0'+(w.sec%60)).slice(-2)+'</td><td><b>'+escH(String(w.fee))+' G</b></td><td>'+escH(String(w.driver_share))+' / '+escH(String(w.zetwal_share))+'</td><td>'+escH(w.end_reason||'')+'</td><td>'+(w.charged?'Oui':'Non')+'</td></tr>').join('')+'</tbody></table>'
       :'<p style="color:var(--muted)">Aucune attente facturée.</p>');
   }catch(e){ b.innerHTML=errorState('Colis indisponibles','','loadParcels()',e.message); }
+};
+/* ── Points à autoriser (file d'approbation) ── */
+const PQ_ST={pending:'À autoriser',approved:'Autorisé',hold:'Bloqué',running:'En cours',done:'Exécuté',insufficient:'Solde insuffisant',error:'Erreur',rejected:'Refusé'};
+window.loadPtsQueue=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('pts_queue_list'); if(error||!data||!data.ok) throw error||new Error('refusé');
+    const R=data.rows||[]; const open=R.filter(x=>['pending','hold','insufficient','error','approved','running'].includes(x.status));
+    const row=x=>{
+      const mv=(x.moves||[]).map(m=>escH((m.cname||String(m.uid).slice(0,8))+' : '+(m.delta>0?'+':'−')+Math.abs(m.delta)+' G ('+(m.reason||m.kind||'')+')')).join('<br>');
+      const act=['pending','hold','insufficient','error'].includes(x.status)?'<button class="btn btn-gold btn-sm" onclick="pqDo(\''+x.id+'\',\'approve\')">Autoriser</button> '
+        +(x.status==='pending'?'<button class="btn btn-ghost btn-sm" onclick="pqDo(\''+x.id+'\',\'hold\')">Bloquer</button> ':'')
+        +'<button class="btn btn-ghost btn-sm" onclick="pqDo(\''+x.id+'\',\'reject\')">Refuser</button>':'';
+      const lft=x.status==='pending'?'<br><small>Auto dans '+x.hours_left+' h</small>':x.status==='hold'?'<br><small>Bloqué : rien ne bouge</small>':'';
+      return '<tr><td>'+escH(wdWhen(x.created_at))+'</td><td><b>'+escH(x.title)+'</b><br><small>'+mv+'</small></td><td>'+escH(PQ_ST[x.status]||x.status)+lft+(x.attempts?'<br><small>'+x.attempts+' essai(s)</small>':'')+'</td><td>'+act+'</td></tr>';
+    };
+    b.innerHTML='<p class="card-sub">Chaque mouvement de points (frais d\'attente, colis, remboursements, compensations) arrive ici. Vous êtes prévenu à plusieurs reprises. Sans décision pendant 24 h, il s\'exécute automatiquement ; les parties sont informées d\'un délai de 48 h. « Bloquer » suspend l\'exécution automatique jusqu\'à votre décision.</p>'
+      +'<h4 style="margin:var(--s3) 0 var(--s2)">À traiter ('+open.length+')</h4>'
+      +(open.length?'<table class="table"><thead><tr><th>Créé</th><th>Action</th><th>État</th><th></th></tr></thead><tbody>'+open.map(row).join('')+'</tbody></table>':'<p style="color:var(--muted)">Rien à autoriser.</p>')
+      +'<h4 style="margin:var(--s4) 0 var(--s2)">Historique</h4>'
+      +(R.length-open.length?'<table class="table"><thead><tr><th>Créé</th><th>Action</th><th>État</th><th></th></tr></thead><tbody>'+R.filter(x=>!open.includes(x)).slice(0,60).map(row).join('')+'</tbody></table>':'<p style="color:var(--muted)">Aucun historique.</p>');
+  }catch(e){ b.innerHTML=errorState('File indisponible','','loadPtsQueue()',e.message); }
+};
+window.pqDo=async(id,a)=>{
+  if(a==='reject'&&!confirm('Refuser définitivement ce mouvement de points ? Aucun point ne sera déplacé.')) return;
+  const {data}=await db.rpc('pts_queue_decide',{p_id:id,p_action:a});
+  if(data&&data.ok){ toast(a==='approve'?'Autorisé — exécution en cours':a==='hold'?'Bloqué':'Refusé','success'); setTimeout(loadPtsQueue,a==='approve'?2500:0); } else toast('Action impossible (déjà traité ?)','error');
+};
+/* ── Rapports de 22 h (vue admin) ── */
+window.loadReports=async(day)=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('report_admin',{p_day:day||null}); if(error||!data||!data.ok) throw error||new Error('refusé');
+    if(!data.day){ b.innerHTML='<p style="color:var(--muted)">Aucun rapport généré pour l\'instant (premier envoi à 22 h, heure d\'Haïti).</p>'; return; }
+    const t=data.totals||{}, R=data.reports||[];
+    b.innerHTML='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:var(--s2)"><label for="rp-day">Jour</label><select id="rp-day" class="input" style="width:auto" onchange="loadReports(this.value)">'
+      +(data.days||[]).map(d=>'<option value="'+d+'"'+(d===data.day?' selected':'')+'>'+d+'</option>').join('')+'</select></div>'
+      +'<p class="card-sub"><b>'+(t.users||0)+'</b> rapports utilisateurs · <b>'+(t.partners||0)+'</b> rapports partenaires · points entrés '+(t.points_in||0)+' G · sortis '+(t.points_out||0)+' G · ventes partenaires '+(t.sold||0)+' G</p>'
+      +(R.length?'<table class="table"><thead><tr><th>Type</th><th>Qui</th><th>Points +/−</th><th>Solde</th><th>Cmd</th><th>Colis</th><th>Lu</th><th></th></tr></thead><tbody>'
+      +R.map(r=>'<tr><td>'+(r.role==='partner'?'Partenaire':'Utilisateur')+'</td><td>'+escH(r.who||'')+'</td><td>'+(r.role==='partner'?'Ventes '+escH(String(r.sold||0))+' G':'+'+escH(String(r['in']||0))+' / −'+escH(String(r.out||0)))+'</td><td>'+escH(String(r.balance==null?'—':r.balance))+'</td><td>'+(r.orders||0)+'</td><td>'+(r.parcels||0)+'</td><td>'+(r.read?'Oui':'Non')+'</td><td><button class="btn btn-ghost btn-sm" onclick="rpOpen(\''+r.id+'\')">Ouvrir</button></td></tr>').join('')+'</tbody></table>':'<p style="color:var(--muted)">Aucun rapport ce jour-là.</p>')
+      +'<div id="rp-view" style="margin-top:var(--s3)"></div>';
+  }catch(e){ b.innerHTML=errorState('Rapports indisponibles','','loadReports()',e.message); }
+};
+window.rpOpen=async(id)=>{
+  const v=document.getElementById('rp-view'); if(!v) return;
+  const {data}=await db.rpc('report_admin_get',{p_id:id});
+  if(!data||!data.ok){ toast('Rapport introuvable','error'); return; }
+  v.innerHTML=window.ZRap?ZRap.render(Object.assign({day:data.day},data.data),data.role==='partner'?'partner':'user'):'<pre>'+escH(JSON.stringify(data.data,null,2))+'</pre>';
+  v.scrollIntoView({behavior:'smooth',block:'start'});
 };
 window.pcCollect=async(id)=>{ const {data}=await db.rpc('parcel_collect',{p_order:id}); if(data&&data.ok){ toast('Colis marqué récupéré','success'); loadParcels(); } else toast('Refusé','error'); };
 window.pcApply=async(id)=>{ const {data}=await db.rpc('parcel_settle_apply',{p_order:id}); if(data&&data.ok){ toast('Règlement marqué appliqué','success'); loadParcels(); } else toast('Refusé','error'); };
@@ -9634,5 +9685,6 @@ initAuth();
 <script src="promo.js" defer></script>
 <script src="zlink.js" defer></script>
 <script src="zpush.js" defer></script>
+<script src="zrapport.js" defer></script>
 </body>
 </html>

@@ -1663,6 +1663,7 @@ header.hero{background:transparent!important}
 <script src="noel.js" defer></script>
 <script src="zenigme.js" defer></script>
 <script src="zsavais.js" defer></script>
+<script src="zrapport.js" defer></script>
 <script src="zpush.js" defer></script>
 <style id="mande-css">
 .mande{padding:6px 0 84px}
@@ -4995,6 +4996,7 @@ function zrBuild(rec){
     if(veil) veil.addEventListener('click', close);
     addEventListener('keydown', function(e){ if(e.key === 'Escape') close(); });
     window.ZetwalProfile = { open:open, close:close, scan:startScan, refreshQR:refreshQR };
+    if(/[?&]zp=rapport\b/.test(location.search)) setTimeout(function(){ try{ tab = 'rap'; open(); }catch(e){} }, 1800);
 
     /* Pwòp swiv itilizatè pa nou — nou pa depann de window._me, kèk
        paj (akèy, lavri) pa menm ekspoze l. Yon lòt «onAuthStateChanged»
@@ -5877,7 +5879,7 @@ function zrBuild(rec){
     }
 
     /* ── Antèt, onglè, kont (render) ── */
-    var TABS = [['hist','Istwa','hist'],['led','Tranzaksyon pwen','gift'],['miss','Misyon','trophy'],['msg','Mesaj','chat'],['notif','Nouvèl','bell'],['info','Enfo','user'],['qr','Kòd QR','qr'],['send','Voye','send'],['ask','Mande','ask']];
+    var TABS = [['hist','Istwa','hist'],['led','Tranzaksyon pwen','gift'],['rap','Rapò','hist'],['miss','Misyon','trophy'],['msg','Mesaj','chat'],['notif','Nouvèl','bell'],['info','Enfo','user'],['qr','Kòd QR','qr'],['send','Voye','send'],['ask','Mande','ask']];
     var LEVELS = [[0,'Nouvo manm'],[3,'Manm aktif'],[10,'Fidèl'],[25,'Eklèr'],[60,'Zetwal Vedèt']];
     function levelOf(n){ var i = 0; LEVELS.forEach(function(l, k){ if(n >= l[0]) i = k; }); return { i:i, name:LEVELS[i][1], next:LEVELS[i + 1] || null, base:LEVELS[i][0] }; }
     function countUp(el, to){
@@ -5928,6 +5930,7 @@ function zrBuild(rec){
       else if(tab === 'msg') renderMsgList();
       else if(tab === 'hist') renderHist();
       else if(tab === 'led') renderLedger();
+      else if(tab === 'rap'){ var rbx = $('#zp-in'); if(rbx && window.ZRap) window.ZRap.mount(rbx, sb); }
       else if(tab === 'miss') renderMiss();
       else if(tab === 'notif') renderNotif();
       else if(tab === 'ask') renderAsk();
