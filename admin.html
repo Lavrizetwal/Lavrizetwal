@@ -2004,6 +2004,25 @@ tbody tr:last-child td{border-bottom:none}
       </div>
     </section>
 
+    <!-- ═════ TAXI EN DIRECT ═════ -->
+    <section class="panel" id="tab-taxilive">
+      <div class="card">
+        <div class="card-head"><h3><span data-icon="truck"></span> Taxi en direct</h3>
+          <button class="btn btn-ghost btn-sm" onclick="loadTaxiLive()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button></div>
+        <p class="card-sub">Courses en cours et chauffeurs en ligne, mis à jour toutes les 5 secondes. « Réel » est le temps calculé pour le chauffeur ; « Client » est ce que voit le client (réel + marge, que le chauffeur ne voit jamais). Les positions ne remontent que si le chauffeur garde la page ouverte.</p>
+        <div id="tl-sum" class="card-sub" style="margin-top:6px"></div>
+        <div id="tl-map" style="height:340px;border-radius:12px;overflow:hidden;margin:12px 0;border:1px solid var(--line,#ddd)"></div>
+        <div id="tl-rides"></div>
+        <h4 style="margin:18px 0 8px">Chauffeurs en ligne</h4>
+        <div id="tl-drv"></div>
+      </div>
+      <div class="card" id="tl-cfg-card">
+        <div class="card-head"><h3><span data-icon="settings"></span> Réglages du calcul</h3></div>
+        <p class="card-sub">Temps = distance à vol d'oiseau × détour ÷ vitesse. Modifiez avec prudence : ces valeurs s'appliquent tout de suite.</p>
+        <div id="tl-cfg" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px"></div>
+      </div>
+    </section>
+
     <!-- ═════ NOTIFICATIONS PUSH ═════ -->
     <section class="panel" id="tab-push">
       <div class="card">
@@ -2984,6 +3003,7 @@ const NAV=[
   ]},
   {g:'Move', items:[
     {id:'move',label:'Courses & commandes',icon:'orders'},
+    {id:'taxilive',label:'Taxi en direct',icon:'truck'},
     {id:'apply',label:'Demandes reçues',icon:'user'},
     {id:'drivers',label:'Chofè yo',icon:'truck'},
     {id:'taxavis',label:'Avis Taxi',icon:'trophy'},
@@ -3045,6 +3065,7 @@ const TAB_META={
   drivers:{t:'Chofè yo',s:'Véhicule, photo et certification'},
   shopreq:{t:'Demandes de produits',s:'Produits à acheter pour les clients : devis, paiement, livraison ou retrait'},
   shopmod:{t:'Revue produits (IA)',s:'Produits des associés signalés par l\'IA : vous seul décidez de les publier'},
+  taxilive:{t:'Taxi en direct',s:'Position des chauffeurs, temps d\'arrivée, demandes envoyées'},
   taxavis:{t:'Avis Taxi',s:'Notes chauffeurs et clients, alertes, bannissements'},
   partners:{t:'Partenaires',s:'Restaurants, magasins et leurs articles'},
   moveprice:{t:'Tarifs Move',s:'Course, livraison, objets, enfants'},
@@ -3128,6 +3149,7 @@ window.switchTab = (name)=>{
   if(name==='promo')         loadPromo();
   if(name==='machines')      { loadMachinesAdmin(); loadLavriPrices(); }
   if(name==='move')          loadMove();
+  if(name==='taxilive')      startTaxiLive(); else stopTaxiLive();
   if(name==='transfers')     loadTransfers();
   if(name==='cashpay')       loadCashPay();
   if(name==='broadcast')     bcAud();
@@ -3861,6 +3883,95 @@ window.filterWash=()=>{
     return (!q||r.customer_name?.toLowerCase().includes(q)||ph.includes(q))&&(!st||rs===st);
   }));
 };
+
+
+/* ═══ TAXI EN DIRECT (admin) ═══ */
+const TLV={map:null,mk:{},timer:null,data:null,cfgLoaded:false,sel:null,busy:false};
+const TL_ST={requested:'En attente',accepted:'Acceptée',on_way:'En route',arrived:'Arrivé',picked:'En course'};
+const TL_CFG=[['speed_kmh','Vitesse moyenne (km/h)'],['road_factor','Détour routes (×)'],['client_margin_min','Marge client (min)'],['wave_size','Chauffeurs par vague'],['wave_secs','Durée d\'une vague (s)'],['loc_fresh_secs','Position récente (s)'],['open_all_secs','Ouverture à tous après (s)']];
+function tlLib(){ return new Promise((res,rej)=>{ if(window.maplibregl) return res();
+  const c=document.createElement('link'); c.rel='stylesheet'; c.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css'; document.head.appendChild(c);
+  const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
+function startTaxiLive(){ if(TLV.map) setTimeout(()=>TLV.map.resize(),50); loadTaxiLive(); if(!TLV.timer) TLV.timer=setInterval(()=>{ if(currentTab==='taxilive' && !document.hidden) loadTaxiLive(); },5000); if(!TLV.cfgLoaded) tlCfgLoad(); }
+function stopTaxiLive(){ if(TLV.timer){ clearInterval(TLV.timer); TLV.timer=null; } }
+window.loadTaxiLive=async function(){
+  if(TLV.busy) return; TLV.busy=true;
+  try{
+    const {data,error}=await db.rpc('taxi_admin_live'); if(error) throw error;
+    TLV.data=data; tlRender();
+  }catch(e){ const b=document.getElementById('tl-rides'); if(b) b.textContent='Suivi indisponible : '+(e.message||e); }
+  TLV.busy=false;
+};
+function tlAge(s){ if(s==null) return 'jamais'; if(s<90) return s+' s'; return Math.round(s/60)+' min'; }
+function tlRender(){
+  const d=TLV.data; if(!d) return;
+  const rides=d.rides||[], drv=d.drivers||[];
+  const act=rides.filter(r=>r.status!=='requested'), wait=rides.filter(r=>r.status==='requested');
+  document.getElementById('tl-sum').textContent=wait.length+' en attente · '+act.length+' en cours · '+drv.length+' chauffeur(s) en ligne · marge client '+d.margin+' min';
+  const rb=document.getElementById('tl-rides'); rb.textContent='';
+  if(!rides.length){ rb.textContent='Aucune course active.'; }
+  rides.forEach(r=>{
+    const row=document.createElement('div'); row.className='card'; row.style.cssText='padding:10px 12px;margin:0 0 8px;cursor:pointer';
+    const t=document.createElement('div'); t.style.fontWeight='600';
+    t.textContent=(TL_ST[r.status]||r.status)+' · '+(r.client_name||'Client')+(r.driver_name?' → '+r.driver_name:'');
+    const s=document.createElement('div'); s.className='card-sub'; s.style.margin='2px 0 0';
+    let line=(r.from_addr||'Départ')+' → '+(r.to_addr||'Arrivée');
+    if(r.eta_real!=null) line+=' · Réel '+r.eta_real+' min · Client '+(r.eta_real+d.margin)+' min';
+    if(r.driver_uid) line+=' · position '+tlAge(r.age_s)+(r.age_s>60?' ⚠':'');
+    if(r.status==='requested') line+=' · '+r.offers_open+'/'+r.offers+' chauffeur(s) alerté(s)';
+    s.textContent=line; row.append(t,s);
+    if(r.status==='requested'){
+      const b=document.createElement('button'); b.type='button'; b.className='btn btn-ghost btn-sm'; b.style.marginTop='6px'; b.textContent='Ouvrir à tous les chauffeurs';
+      b.onclick=async(ev)=>{ ev.stopPropagation(); b.disabled=true; const {error}=await db.rpc('taxi_admin_open_all',{p_ride:r.id}); if(error) toast(error.message,'error'); else toast('Course ouverte à tous','success'); b.disabled=false; loadTaxiLive(); };
+      row.appendChild(b);
+    }
+    row.onclick=()=>{ TLV.sel=r.id; tlMap(true); };
+    rb.appendChild(row);
+  });
+  const db_=document.getElementById('tl-drv'); db_.textContent='';
+  if(!drv.length) db_.textContent='Aucun chauffeur en ligne.';
+  drv.forEach(x=>{ const l=document.createElement('div'); l.className='card-sub'; l.style.margin='0 0 4px';
+    l.textContent=(x.name||'Chauffeur')+(x.vehicle_plate?' ('+x.vehicle_plate+')':'')+' · '+(x.busy?'en course':'libre')+' · position '+tlAge(x.age_s)+(x.phone?' · '+x.phone:''); db_.appendChild(l); });
+  tlMap(false);
+}
+async function tlMap(fit){
+  const d=TLV.data; if(!d) return;
+  try{ await tlLib(); }catch(e){ document.getElementById('tl-map').textContent='Carte indisponible.'; return; }
+  if(!TLV.map){
+    TLV.map=new maplibregl.Map({container:'tl-map',style:'https://tiles.openfreemap.org/styles/positron',center:[-72.69,19.45],zoom:12,cooperativeGestures:true});
+    TLV.mk={}; fit=true;
+  }
+  const want={}, pts=[];
+  const add=(key,lng,lat,emoji,tip)=>{ if(!isFinite(lng)||!isFinite(lat)) return; want[key]=1; pts.push([lng,lat]);
+    if(!TLV.mk[key]){ const el=document.createElement('div'); el.style.cssText='font-size:22px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))'; el.textContent=emoji; el.title=tip;
+      TLV.mk[key]=new maplibregl.Marker({element:el}).setLngLat([lng,lat]).addTo(TLV.map); } else { TLV.mk[key].setLngLat([lng,lat]); TLV.mk[key].getElement().title=tip; } };
+  (d.drivers||[]).forEach(x=>add('d'+x.driver_uid,x.lng,x.lat,x.busy?'🚕':'🟢',(x.name||'Chauffeur')+(x.busy?' (en course)':' (libre)')));
+  (d.rides||[]).forEach(r=>{
+    if(r.from_lat) add('a'+r.id,r.from_lng,r.from_lat,'📍',(r.client_name||'Client')+' — départ');
+    if(r.status==='picked'&&r.to_lat) add('b'+r.id,r.to_lng,r.to_lat,'🏁','Destination');
+    if(r.driver_lat) add('c'+r.id,r.driver_lng,r.driver_lat,'🚕',(r.driver_name||'Chauffeur')+' — course');
+  });
+  Object.keys(TLV.mk).forEach(k=>{ if(!want[k]){ TLV.mk[k].remove(); delete TLV.mk[k]; } });
+  if(fit && pts.length){
+    let sel=(d.rides||[]).find(r=>r.id===TLV.sel), use=pts;
+    if(sel){ use=[]; if(sel.from_lat) use.push([sel.from_lng,sel.from_lat]); if(sel.driver_lat) use.push([sel.driver_lng,sel.driver_lat]); if(sel.status==='picked'&&sel.to_lat) use.push([sel.to_lng,sel.to_lat]); if(!use.length) use=pts; }
+    const b=new maplibregl.LngLatBounds(use[0],use[0]); use.forEach(p=>b.extend(p)); TLV.map.fitBounds(b,{padding:50,maxZoom:15,duration:500});
+  }
+}
+async function tlCfgLoad(){
+  const box=document.getElementById('tl-cfg'); if(!box) return;
+  const {data,error}=await db.rpc('taxi_admin_cfg_get');
+  if(error){ document.getElementById('tl-cfg-card').style.display='none'; return; }   // réservé à l'admin principal
+  TLV.cfgLoaded=true; box.textContent='';
+  TL_CFG.forEach(([k,lab])=>{
+    const w=document.createElement('div'); w.className='fld';
+    const l=document.createElement('label'); l.textContent=lab; l.htmlFor='tlc-'+k;
+    const i=document.createElement('input'); i.type='number'; i.step='any'; i.className='input'; i.id='tlc-'+k; i.value=data[k]!=null?data[k]:'';
+    const b=document.createElement('button'); b.type='button'; b.className='btn btn-ghost btn-sm'; b.style.marginTop='6px'; b.textContent='Enregistrer';
+    b.onclick=async()=>{ const v=parseFloat(i.value); if(!isFinite(v)){ toast('Valeur invalide','error'); return; }
+      const {error:e}=await db.rpc('taxi_admin_cfg_set',{p_k:k,p_v:v}); if(e) toast(/bad_value/.test(e.message)?'Valeur hors limites':e.message,'error'); else { toast('Enregistré','success'); loadTaxiLive(); } };
+    w.append(l,i,b); box.appendChild(w); });
+}
 
 /* ═══ NOTIFICATIONS PUSH (admin) ═══ */
 let PU_UID=null;
@@ -8466,7 +8577,7 @@ const TEMP_TABS=[
   {id:'sales',label:'Ventes'},{id:'orders',label:'Commandes'},{id:'notifications',label:'Notifications'},
   {id:'scan',label:'Scanner'},{id:'wash',label:'Fiche de lavage'},{id:'history',label:'Fiches enregistrées'},
   {id:'analytics',label:'Analytics'},{id:'calculator',label:'Calculatrice'},
-  {id:'machines',label:'Machines'},{id:'move',label:'Courses & commandes'},{id:'apply',label:'Demandes reçues'},{id:'transfers',label:'Transactions de points'},
+  {id:'machines',label:'Machines'},{id:'move',label:'Courses & commandes'},{id:'taxilive',label:'Taxi en direct'},{id:'apply',label:'Demandes reçues'},{id:'transfers',label:'Transactions de points'},
   {id:'cashpay',label:'Paiements en liquide'},{id:'qrlabels',label:'Étiquettes QR'},
   {id:'partners',label:'Partenaires'},{id:'moveprice',label:'Tarifs Move'},{id:'travay',label:'Travay (modération des annonces)'},{id:'points',label:'Points clients'},
   {id:'media',label:'Images du site'},{id:'settings',label:'Paramètres'},

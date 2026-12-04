@@ -2405,6 +2405,17 @@ footer #top{margin-right:76px}
 .rt-avg:empty{display:none}
 .rt-avg svg{width:10px;height:10px;fill:currentColor;stroke:none}
 .trk-big{font-family:var(--serif);font-size:1.35rem;font-weight:700;line-height:1.25;margin:0 0 4px}
+/* ── Taxi en direct ── */
+.tl-map{height:250px;border-radius:12px;overflow:hidden;margin:0 0 12px;border:1px solid var(--line);background:var(--surface-2,var(--surface))}
+.tl-car{font-size:26px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.trk-etal{font-weight:700;font-size:1.02rem;margin:6px 0 10px;color:var(--ink)}
+.trk-etal small{display:block;font-weight:500;font-size:.78rem;color:var(--ink-3);margin-top:2px}
+.tl-on{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:10px;margin:0 0 14px;background:var(--surface);cursor:pointer}
+.tl-on input{width:22px;height:22px;margin-top:2px;accent-color:#B8912A;flex:none}
+.tl-on b{display:block;font-size:.92rem}.tl-on small{display:block;font-size:.76rem;color:var(--ink-3);margin-top:2px}
+.tl-on.on{border-left-color:var(--ok)}
+.jb-near{font-size:.78rem;color:var(--gold-ink);font-weight:600;margin-top:2px}
+
 .trk-eta{font-size:.74rem;color:var(--ink-3);margin-bottom:14px}
 .trk-route{position:relative;display:grid;gap:12px;padding:12px 14px 12px 34px;margin-bottom:14px;border-radius:10px;border:1px solid var(--line);background:var(--fill)}
 .trk-route::before{content:'';position:absolute;left:17px;top:19px;bottom:19px;width:2px;background:var(--line-2)}
@@ -5457,7 +5468,7 @@ function trackOpen(o){
   trackId = o.id + ':' + o._t;
   renderTrack();
 }
-function trackClose(){ trackId = null; renderMine(); }
+function trackClose(){ trackId = null; tlStop(); renderMine(); }
 function trackTpl(o){
   var S = STATUS[o.status] || STATUS.requested;
   var title = o._t === 'ride'
@@ -5513,6 +5524,8 @@ function trackTpl(o){
   var BIG = { requested:'N ap chèche yon chofè pou ou…', accepted:'Chofè a aksepte kous la', on_way:'Chofè a sou wout',
               arrived:'Chofè a rive !', picked:'Ou nan kous la', done:'Kous la fini', cancelled:'Kous la anile' };
   var big = '<div class="trk-big" aria-live="polite">' + esc(BIG[o.status] || S.t) + '</div>';
+  var live = (o._t === 'ride' && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 && o.from_lat)
+    ? '<div class="trk-etal" id="trk-eta-live" aria-live="polite">' + esc(TL.txt || 'N ap chèche pozisyon chofè a…') + '</div><div id="trk-live"></div>' : '';
   var eta = '';
   if(o._t === 'ride' && o.status !== 'done' && o.status !== 'cancelled' && o.duration_min)
     eta = '<div class="trk-eta">Kous la dire ≈ ' + esc(o.duration_min) + ' min · ' + esc(o.distance_km || '—') + ' km · ' + fmt(o.price_estimated) + ' HTG</div>';
@@ -5526,7 +5539,7 @@ function trackTpl(o){
         + '<button type="button" class="btn btn-g" data-rt-open="' + esc(o.id) + '">Note chofè a</button></div>';
   }
   return '<button class="trk-back" id="trk-back" type="button">← Tounen nan lis la</button>'
-    + big + eta + '<div class="trk-h"><div class="trk-t">' + esc(title) + '</div><span class="rc-b" style="' + S.s + '">' + S.t + '</span></div>'
+    + big + live + eta + '<div class="trk-h"><div class="trk-t">' + esc(title) + '</div><span class="rc-b" style="' + S.s + '">' + S.t + '</span></div>'
     + driver + (pos1||'') + route + '<div class="trk-steps">' + rows + '</div>' + wait + pen + code + rate;
 }
 function renderTrack(){
@@ -5535,6 +5548,7 @@ function renderTrack(){
   var box = $('#rides-list'); if(!box) return;
   if(!o){ trackClose(); return; }
   box.innerHTML = trackTpl(o);
+  tlAttach(o);
   var back = $('#trk-back'); if(back) back.addEventListener('click', trackClose);
   rtFillAvgs(box);
   var ro = $('[data-rt-open]', box);
@@ -5800,7 +5814,11 @@ addEventListener('keydown', function(e){
 try{
   if(sb && sb.channel){
     sb.channel('move-live')
-      .on('postgres_changes', { event:'*', schema:'public', table:'rides' }, function(){ if(window._me) loadMine(); })
+      .on('postgres_changes', { event:'*', schema:'public', table:'rides' }, function(p){
+        var n = p && p.new;
+        if(n && TL.rid && n.id === TL.rid && n.status === TL.st) return;   /* seule la position a changé : tlTick s'en occupe */
+        if(window._me) loadMine();
+      })
       .on('postgres_changes', { event:'*', schema:'public', table:'move_orders' }, function(){ if(window._me) loadMine(); })
       .subscribe();
   }
@@ -6313,6 +6331,7 @@ async function loadJobs(){
     jobsAll = (a.data||[]).map(function(x){ return Object.assign({_t:'ride'}, x); })
       .concat((b.data||[]).map(function(x){ return Object.assign({_t:'order'}, x); }));
   }catch(e){ jobsAll = []; }
+  tlDSync();
   if($('#space').classList.contains('open') && spTab === 'jobs') renderJobs();
 }
 function renderJobs(){
@@ -6332,6 +6351,7 @@ function renderJobs(){
     html += '<div class="rt-ban">Kont chofè w la sispann. Ou pa ka pran nouvo kous pou kounye a. Kontakte Zetwal si w panse se yon erè.</div>';
     free = [];
   }
+  if(!RT_ME.driverBanned) html += tlOnlineHtml();
   if(toRate.length){
     html += '<div class="side-s jb-sec" style="margin-top:0">Note kliyan yo (kous ki fini)</div>'
       + toRate.map(function(o){
@@ -6348,6 +6368,7 @@ function renderJobs(){
   html += free.length ? free.map(function(o){ return jobCard(o, false); }).join('')
     : '<div class="nulle">' + ICON_V + 'Pa gen kous ki lib kounye a.<br>N ap avize w depi youn rive.</div>';
   box.innerHTML = html;
+  tlBindOnline();
   $$('#sp-in [data-rate]').forEach(function(b){
     b.addEventListener('click', function(){
       var o = jobsAll.filter(function(x){ return x.id === b.getAttribute('data-rate'); })[0];
@@ -6383,6 +6404,7 @@ function jobCard(o, mine){
     + '<div class="jb-t">' + esc(title) + '</div>'
     + '<div class="jb-s">' + esc(sub) + (o.client_name ? ' · ' + esc(o.client_name) : '') + '</div>'
     + '<div class="jb-p">' + fmt(price) + ' HTG</div>'
+    + tlNear(o, mine)
     + (o.notes ? '<div class="jb-s">« ' + esc(o.notes) + ' »</div>' : '')
     + '<div class="jb-b">' + b + '</div></div>';
 }
@@ -6417,12 +6439,20 @@ async function jobAct(id, kind, to){
     }
   }
   try{
-    var r = await sb.from(t).update(patch).eq('id', id);
+    var upd = sb.from(t).update(patch).eq('id', id);
+    if(to === 'accepted') upd = upd.eq('status', 'requested').is('driver_uid', null);
+    var r = await upd.select('id');
     if(r.error) throw r.error;
+    if(to === 'accepted' && (!r.data || !r.data.length)){
+      toast('Yon lòt chofè pran kous sa a deja'); await loadJobs(); return;
+    }
     if(o) Object.assign(o, patch);
     if(to === 'accepted' && window.ZB) ZB.notice({ event:'move', table:(kind === 'ride' ? 'ride' : 'order'), id:id });
-    if(to === 'on_way') jobWatchStart(t, id);
-    if(to === 'arrived' || to === 'picked' || to === 'done') jobWatchStop();
+    if(t === 'rides'){ tlDSync(); }          /* courses : la position part toutes les 5 s via taxi_ping, de l'acceptation jusqu'à la fin */
+    else {
+      if(to === 'on_way') jobWatchStart(t, id);
+      if(to === 'arrived' || to === 'picked' || to === 'done') jobWatchStop();
+    }
     if(to === 'done' && o && o.paid_with === 'pwen' && o.points_used > 0 && fs && window._me){
       var zpo = window.ZB ? await ZB.pts('payout', { kind: (t === 'rides' ? 'ride' : 'order'), id: id }) : null;
       if(zpo === null){
@@ -7622,6 +7652,142 @@ $('#j-send').addEventListener('click', async function(){
 });
 
 /* ══ 17. DEPA ═════════════════════════════════════════════════ */
+
+/* ══ TAXI EN DIRECT ═══════════════════════════════════════════════
+   Chauffeur : « Mwen sou entènèt » envoie sa position (taxi_presence, 15 s) ; pendant une course elle part
+   toutes les 5 s (taxi_ping) de l'acceptation à la fin. Les demandes vont d'abord aux chauffeurs les plus proches.
+   Client : carte + temps d'arrivée en direct (taxi_live). Le temps du client est calculé par le serveur.        */
+var TL = { map:null, box:null, rid:null, st:null, mk:{}, poll:null, phase:null, txt:'',
+           online:false, ride:null, wid:null, last:null, sentP:0, sentR:0, wl:null, etaT:null };
+try{ TL.online = localStorage.getItem('zt:online') === '1'; }catch(e){}
+function tlRpc(name, args){ if(!sb) return Promise.resolve(null); return sb.rpc(name, args).then(function(r){ return r && r.data; }, function(){ return null; }); }
+
+/* ── Client ── */
+function tlCarEl(){ var d = document.createElement('div'); d.className = 'tl-car'; d.textContent = '🚕'; return d; }
+function tlStop(){
+  clearInterval(TL.poll); TL.poll = null;
+  if(TL.map){ try{ TL.map.remove(); }catch(e){} }
+  TL.map = null; TL.box = null; TL.rid = null; TL.st = null; TL.mk = {}; TL.phase = null; TL.txt = '';
+}
+async function tlAttach(o){
+  var host = $('#trk-live');
+  var active = o && o._t === 'ride' && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 && o.from_lat;
+  if(!host || !active){ if(TL.rid) tlStop(); return; }
+  TL.st = o.status;
+  if(TL.rid === o.id && TL.box){ host.appendChild(TL.box); if(TL.map) TL.map.resize(); tlTick(); return; }
+  tlStop(); TL.rid = o.id; TL.st = o.status;
+  var box = document.createElement('div'); box.className = 'tl-map'; TL.box = box; host.appendChild(box);
+  try{ await loadMapLib(); }catch(e){ box.textContent = 'Kat la pa ka chaje.'; return; }
+  if(TL.rid !== o.id) return;
+  try{
+    TL.map = new maplibregl.Map({ container:box, style: wantDark() ? STYLE_DARK : STYLE_LIGHT, center:[o.from_lng, o.from_lat], zoom:14,
+      attributionControl:{ compact:true }, cooperativeGestures:true, pixelRatio:Math.min(window.devicePixelRatio || 1, 2) });
+    TL.mk.a = new maplibregl.Marker({ element:pinEl('a'), anchor:'bottom' }).setLngLat([o.from_lng, o.from_lat]).addTo(TL.map);
+    if(o.to_lat && o.to_lng) TL.mk.b = new maplibregl.Marker({ element:pinEl('b'), anchor:'bottom' }).setLngLat([o.to_lng, o.to_lat]).addTo(TL.map);
+  }catch(e){ box.textContent = 'Kat la pa ka chaje.'; TL.map = null; return; }
+  TL.poll = setInterval(function(){ if(!document.hidden) tlTick(); }, 4000);
+  tlTick();
+}
+async function tlTick(){
+  var id = TL.rid; if(!id) return;
+  var r = await tlRpc('taxi_live', { p_ride:id });
+  if(!r || !r.ok || TL.rid !== id) return;
+  if(r.status !== TL.st){ if(window._me) loadMine(); return; }       /* le statut a changé : on redessine */
+  var m = TL.map;
+  if(m && r.driver && isFinite(r.driver.lat) && isFinite(r.driver.lng)){
+    var ll = [r.driver.lng, r.driver.lat];
+    if(!TL.mk.d) TL.mk.d = new maplibregl.Marker({ element:tlCarEl() }).setLngLat(ll).addTo(m); else TL.mk.d.setLngLat(ll);
+  }
+  var key = r.phase + (r.driver ? 'd' : 'n');
+  if(m && TL.phase !== key){
+    TL.phase = key;
+    var pts = [];
+    if(r.driver) pts.push([r.driver.lng, r.driver.lat]);
+    if(r.phase === 'trip'){ if(r.to && r.to.lng) pts.push([r.to.lng, r.to.lat]); }
+    else if(r.from && r.from.lng) pts.push([r.from.lng, r.from.lat]);
+    if(pts.length > 1){ var b = new maplibregl.LngLatBounds(pts[0], pts[0]); pts.forEach(function(p){ b.extend(p); }); m.fitBounds(b, { padding:55, maxZoom:16, duration:600 }); }
+    else if(pts.length === 1) m.easeTo({ center:pts[0], zoom:15, duration:600 });
+  }
+  var t, sub = '';
+  if(r.phase === 'wait') t = 'Chofè a rive — li ap tann ou';
+  else if(r.phase === 'trip') t = r.eta_min != null ? 'Rive nan destinasyon an nan ≈ ' + r.eta_min + ' min' : 'Kous la ap fèt…';
+  else t = r.eta_min != null ? 'Chofè a rive nan ≈ ' + r.eta_min + ' min' : 'N ap tann pozisyon chofè a…';
+  if(r.km_left != null && r.phase !== 'wait') sub = r.km_left + ' km rete';
+  if(r.driver && r.driver.age_s > 60) sub += (sub ? ' · ' : '') + 'pozisyon an gen ' + r.driver.age_s + ' s';
+  TL.txt = t;
+  var el = $('#trk-eta-live');
+  if(el){ el.textContent = t; if(sub){ var sm = document.createElement('small'); sm.textContent = sub; el.appendChild(sm); } }
+}
+
+/* ── Chofè ── */
+function tlActiveRide(){
+  var u = window._me && window._me.uid;
+  var a = (jobsAll || []).filter(function(o){ return o._t === 'ride' && o.driver_uid === u && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0; })[0];
+  return a ? a.id : null;
+}
+function tlWake(on){
+  try{
+    if(on && navigator.wakeLock && !TL.wl){ navigator.wakeLock.request('screen').then(function(l){ TL.wl = l; l.addEventListener('release', function(){ TL.wl = null; }); }, function(){}); }
+    if(!on && TL.wl){ TL.wl.release(); TL.wl = null; }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && TL.wid != null) tlWake(true); });
+function tlOnFix(pos){
+  var c = pos.coords; TL.last = { lat:c.latitude, lng:c.longitude, t:Date.now() };
+  var now = Date.now();
+  if(TL.ride){
+    if(now - TL.sentR >= 5000){ TL.sentR = now; tlRpc('taxi_ping', { p_ride:TL.ride, p_lat:c.latitude, p_lng:c.longitude }); }
+  } else if(TL.online && now - TL.sentP >= 15000){
+    TL.sentP = now; tlRpc('taxi_presence', { p_online:true, p_lat:c.latitude, p_lng:c.longitude });
+  }
+}
+function tlDStart(){
+  if(TL.wid != null || !navigator.geolocation) return;
+  TL.wid = navigator.geolocation.watchPosition(tlOnFix, function(){}, { enableHighAccuracy:true, maximumAge:4000, timeout:25000 });
+  tlWake(true);
+}
+function tlDStop(){
+  if(TL.wid != null && navigator.geolocation){ navigator.geolocation.clearWatch(TL.wid); }
+  TL.wid = null; tlWake(false); clearInterval(TL.etaT); TL.etaT = null;
+}
+function tlDSync(){
+  if(!ROLE.driver || !navigator.geolocation || !sb){ tlDStop(); return; }
+  TL.ride = tlActiveRide();
+  if(TL.online || TL.ride){ tlDStart(); if(TL.ride && !TL.etaT) TL.etaT = setInterval(tlDEta, 10000); }
+  else tlDStop();
+  if(!TL.ride && TL.etaT){ clearInterval(TL.etaT); TL.etaT = null; }
+}
+async function tlDEta(){
+  if(!TL.ride || document.hidden) return;
+  var el = document.querySelector('[data-eta-ride="' + TL.ride + '"]'); if(!el) return;
+  var r = await tlRpc('taxi_live', { p_ride:TL.ride });
+  if(!r || !r.ok || r.eta_min == null) return;
+  el.textContent = (r.phase === 'trip' ? 'Rive nan destinasyon an nan ≈ ' : 'Rive kay kliyan an nan ≈ ') + r.eta_min + ' min' + (r.km_left != null ? ' · ' + r.km_left + ' km' : '');
+}
+function tlOnlineHtml(){
+  return '<label class="tl-on' + (TL.online ? ' on' : '') + '"><input type="checkbox" id="tl-online"' + (TL.online ? ' checked' : '') + '>'
+    + '<span><b>Mwen sou entènèt</b><small>Kliyan ki pi pre w yo wè w an premye epi w resevwa kous yo avan lòt chofè yo. Kenbe paj la louvri ak ekran an limen.</small></span></label>';
+}
+function tlBindOnline(){
+  var cb = $('#tl-online'); if(!cb) return;
+  cb.addEventListener('change', async function(){
+    TL.online = cb.checked;
+    try{ localStorage.setItem('zt:online', TL.online ? '1' : '0'); }catch(e){}
+    if(!TL.online) await tlRpc('taxi_offline', {});
+    else if(!navigator.geolocation){ toast('Telefòn sa a pa bay pozisyon'); }
+    var lab = cb.closest('.tl-on'); if(lab) lab.classList.toggle('on', TL.online);
+    tlDSync();
+    toast(TL.online ? 'Ou sou entènèt — kenbe ekran an limen' : 'Ou pa sou entènèt ankò');
+  });
+}
+function tlNear(o, mine){
+  if(o._t !== 'ride') return '';
+  if(mine){ return ['accepted','on_way','picked'].indexOf(o.status) >= 0 ? '<div class="jb-near" data-eta-ride="' + esc(o.id) + '"></div>' : ''; }
+  if(!o.from_lat || !o.from_lng) return '';
+  if(!TL.last || Date.now() - TL.last.t > 120000) return '<div class="jb-s">Limen « Mwen sou entènèt » pou wè distans lan.</div>';
+  return '<div class="jb-near">📍 ≈ ' + haversine(TL.last.lat, TL.last.lng, o.from_lat, o.from_lng).toFixed(1) + ' km de ou</div>';
+}
+
 buildRideCard(); price(); paintCart();
 loadConfig(); loadPtsRate(); openSharedFromURL();
 setInterval(function(){ if(!document.hidden){ loadConfig(); loadMarkup(true); } }, 300000);
