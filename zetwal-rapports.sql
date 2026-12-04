@@ -85,7 +85,7 @@ begin
   select jsonb_build_object('total', count(*), 'unavailable', count(*) filter (where available_at is not null and available_at > now())) into items
     from public.partner_items where partner_id = p_pid;
   return jsonb_build_object('day', p_day, 'partner', jsonb_build_object('id', p_pid, 'name', pn), 'received_today', cnt, 'open_orders', opn, 'sold_today', sold,
-    'orders', ords, 'parcels', pcs, 'withdrawals', wds, 'items', items,
+    'orders', ords, 'parcels', pcs, 'withdrawals', wds, 'items', items, 'rate_notice', public.z_rate_current(),
     'pending', coalesce((select jsonb_agg(jsonb_build_object('title', q.title, 'status', q.status, 'release_at', q.release_at,
         'delta', (select sum((m ->> 'delta')::numeric) from jsonb_array_elements(q.moves) m where m ->> 'uid' = ow)) order by q.created_at)
       from public.z_pts_queue q where q.status in ('pending', 'approved', 'hold', 'running', 'insufficient')
