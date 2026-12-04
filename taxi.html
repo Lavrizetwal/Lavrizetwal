@@ -5370,6 +5370,7 @@ var STATUS = {
   arrived  :{ t:'Chofè rive', s:'color:var(--ok);border-color:rgba(0,224,138,.3);background:rgba(0,224,138,.08)' },
   picked   :{ t:'Kòmanse',    s:'color:var(--ok);border-color:rgba(0,224,138,.3);background:rgba(0,224,138,.08)' },
   done     :{ t:'Fini',       s:'color:var(--gold);border-color:var(--g-24);background:var(--g-08)' },
+  absent   :{ t:'Kliyan absan', s:'color:var(--warn);border-color:rgba(255,184,77,.3);background:rgba(255,184,77,.08)' },
   cancelled:{ t:'Anile',      s:'color:var(--bad);border-color:rgba(255,107,107,.3);background:rgba(255,107,107,.08)' }
 };
 var FLOW = ['requested','accepted','on_way','arrived','picked','done'];
@@ -5394,6 +5395,7 @@ async function loadMine(){
     myOrders = b.data || [];
   }catch(e){ myOrders = []; }
   await consumePenalties();
+  if(window.ZWait) ZWait.consumeDue();
 
   var all = allMine();
   var seen = {};
@@ -5576,7 +5578,7 @@ function trackTpl(o){
   var code = o.drop_code && o.status !== 'done' && o.status !== 'cancelled'
     ? '<div class="rc-code"><b>' + esc(o.drop_code) + '</b><small>Kòd resepsyon — bay li sèlman lè ou resevwa pwodui oswa manje ou a.</small></div>' : '';
   var BIG = { requested:'N ap chèche yon chofè pou ou…', accepted:'Chofè a aksepte kous la', on_way:'Chofè a sou wout',
-              arrived:'Chofè a rive !', picked:'Ou nan kous la', done:'Kous la fini', cancelled:'Kous la anile' };
+              arrived:'Chofè a rive !', picked:'Ou nan kous la', done:'Kous la fini', cancelled:'Kous la anile', absent:'Ou te absan — kolis la nan men Zetwal' };
   var big = '<div class="trk-big" aria-live="polite">' + esc(BIG[o.status] || S.t) + '</div>';
   var live = (o._t === 'ride' && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 && o.from_lat)
     ? '<div class="trk-etal" id="trk-eta-live" aria-live="polite">' + esc(TL.txt || 'N ap chèche pozisyon chofè a…') + '</div><div id="trk-live"></div>' : '';
@@ -5594,7 +5596,10 @@ function trackTpl(o){
   }
   return '<button class="trk-back" id="trk-back" type="button">← Tounen nan lis la</button>'
     + big + live + sosBox(o) + eta + '<div class="trk-h"><div class="trk-t">' + esc(title) + '</div><span class="rc-b" style="' + S.s + '">' + S.t + '</span></div>'
-    + driver + (pos1||'') + route + '<div class="trk-steps">' + rows + '</div>' + wait + pen + code + rate;
+    + driver + (pos1||'') + route + '<div class="trk-steps">' + rows + '</div>'
+    + (window.ZWait && ['arrived','picked','done','absent','cancelled'].indexOf(o.status) >= 0 ? ZWait.html(o._t === 'ride' ? 'ride' : 'order', o.id, 'client') : '')
+    + (window.ZWait && o._t !== 'ride' && o.status === 'absent' ? ZWait.html('parcel', o.id, 'client') : '')
+    + wait + pen + code + rate;
 }
 function renderTrack(){
   if(!trackId) return;
@@ -5602,6 +5607,7 @@ function renderTrack(){
   var box = $('#rides-list'); if(!box) return;
   if(!o){ trackClose(); return; }
   box.innerHTML = trackTpl(o);
+  if(window.ZWait){ ZWait.scan(box); if(o.status !== 'arrived') ZWait.consumeDue(); }
   tlAttach(o);
   var back = $('#trk-back'); if(back) back.addEventListener('click', trackClose);
   rtFillAvgs(box);
@@ -6569,6 +6575,7 @@ function renderJobs(){
     : '<div class="nulle">' + ICON_V + 'Pa gen kous ki lib kounye a.<br>N ap avize w depi youn rive.</div>';
   box.innerHTML = html;
   tlBindOnline();
+  if(window.ZWait) ZWait.scan(box);
   $$('#sp-in [data-rate]').forEach(function(b){
     b.addEventListener('click', function(){
       var o = jobsAll.filter(function(x){ return x.id === b.getAttribute('data-rate'); })[0];
@@ -6606,6 +6613,7 @@ function jobCard(o, mine){
     + '<div class="jb-s">' + esc(sub) + (o.client_name ? ' · ' + esc(o.client_name) : '') + '</div>'
     + '<div class="jb-p">' + fmt(price) + ' HTG</div>'
     + tlNear(o, mine)
+    + (mine && window.ZWait && (o.status === 'arrived' || o.status === 'absent') ? ZWait.html(o._t === 'ride' ? 'ride' : 'order', o.id, 'driver') : '')
     + (o.notes ? '<div class="jb-s">« ' + esc(o.notes) + ' »</div>' : '')
     + '<div class="jb-b">' + b + '</div></div>';
 }
@@ -8411,6 +8419,7 @@ if('serviceWorker' in navigator){
 <script src="zcontract.js" defer></script>
 <script src="zretrait.js" defer></script>
 <script src="zhours.js" defer></script>
+<script src="zattente.js" defer></script>
 <script src="zchat.js" defer></script>
 <script src="zstore.js" defer></script>
 <script src="promo.js" defer></script>

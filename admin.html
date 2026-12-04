@@ -2250,6 +2250,7 @@ tbody tr:last-child td{border-bottom:none}
           <button class="btn btn-ghost btn-sm" onclick="loadContracts()">Contrats signés</button>
           <button class="btn btn-ghost btn-sm" onclick="loadPayouts()">Paiements aux partenaires</button>
           <button class="btn btn-ghost btn-sm" onclick="loadWithdrawals()">Retraits en argent</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadParcels()">Colis et attentes</button>
           <button class="btn btn-ghost btn-sm" onclick="loadZHours()">Horaires de Zetwal</button>
           <button class="btn btn-ghost btn-sm" onclick="loadChats()">Messages clients / partenaires</button>
           <button class="btn btn-ghost btn-sm" onclick="loadReviews()">Avis des clients</button>
@@ -5530,6 +5531,27 @@ window.loadWithdrawals=async()=>{
       :'<p style="color:var(--muted)">Aucune demande de retrait.</p>')+'<div id="wd-pay" style="margin-top:var(--s3)"></div>';
   }catch(e){ b.innerHTML=errorState('Retraits indisponibles','','loadWithdrawals()',e.message); }
 };
+/* Colis non récupérés (7 jours) et frais d'attente : le staff valide la remise, puis marque les règlements appliqués. */
+const PC_ST={held:'Gardé',redelivery:'Livraison demandée',collected:'Récupéré',expired:'Expiré (règlement)'};
+window.loadParcels=async()=>{
+  const b=cmBox(); b.innerHTML=skeletonCards(1);
+  try{
+    const {data,error}=await db.rpc('parcel_admin_list'); if(error||!data||!data.ok) throw error||new Error('refusé');
+    const P=data.parcels||[], W=data.waits||[];
+    b.innerHTML='<p class="card-sub">Colis laissés par un client absent : 7 jours pour les récupérer. Passé ce délai : le client perd 5 % du prix affiché, le partenaire gagne 2 % de son prix, Zetwal garde le reste. Les mouvements de points se font ensuite à la main (statut « à appliquer »).</p>'
+      +(P.length?'<table class="table"><thead><tr><th>Client</th><th>Partenaire</th><th>Depuis</th><th>Limite</th><th>État</th><th></th></tr></thead><tbody>'
+      +P.map(x=>'<tr><td>'+escH(x.client_name||'—')+'<br><small>'+escH(x.client_phone||'')+'</small></td><td>'+escH(x.partner_name||'—')+'</td><td>'+escH(wdWhen(x.held_at))+'</td><td>'+escH(wdWhen(x.expires_at))+'</td>'
+      +'<td>'+escH(PC_ST[x.status]||x.status)+(x.s_status?'<br><small>Client −'+escH(String(x.client_loss))+' G · partenaire +'+escH(String(x.partner_gain))+' G · Zetwal +'+escH(String(x.zetwal_gain))+' G · remboursement client '+escH(String(x.client_refund))+' G</small>':'')+'</td>'
+      +'<td>'+((x.status==='held'||x.status==='redelivery')?'<button class="btn btn-gold btn-sm" onclick="pcCollect(\''+x.order_id+'\')">Client a récupéré</button>':'')+(x.s_status==='pending'?'<button class="btn btn-ghost btn-sm" onclick="pcApply(\''+x.order_id+'\')">Marquer appliqué</button>':x.s_status==='applied'?'Appliqué':'')+'</td></tr>').join('')+'</tbody></table>'
+      :'<p style="color:var(--muted)">Aucun colis gardé.</p>')
+      +'<h4 style="margin:var(--s4) 0 var(--s2)">Frais d\'attente (100 derniers)</h4>'
+      +(W.length?'<table class="table"><thead><tr><th>Quand</th><th>Type</th><th>Durée</th><th>Frais</th><th>Chauffeur / Zetwal</th><th>Fin</th><th>Payé</th></tr></thead><tbody>'
+      +W.map(w=>'<tr><td>'+escH(wdWhen(w.created_at))+'</td><td>'+(w.kind==='ride'?'Course':'Commande')+'</td><td>'+Math.floor(w.sec/60)+':'+('0'+(w.sec%60)).slice(-2)+'</td><td><b>'+escH(String(w.fee))+' G</b></td><td>'+escH(String(w.driver_share))+' / '+escH(String(w.zetwal_share))+'</td><td>'+escH(w.end_reason||'')+'</td><td>'+(w.charged?'Oui':'Non')+'</td></tr>').join('')+'</tbody></table>'
+      :'<p style="color:var(--muted)">Aucune attente facturée.</p>');
+  }catch(e){ b.innerHTML=errorState('Colis indisponibles','','loadParcels()',e.message); }
+};
+window.pcCollect=async(id)=>{ const {data}=await db.rpc('parcel_collect',{p_order:id}); if(data&&data.ok){ toast('Colis marqué récupéré','success'); loadParcels(); } else toast('Refusé','error'); };
+window.pcApply=async(id)=>{ const {data}=await db.rpc('parcel_settle_apply',{p_order:id}); if(data&&data.ok){ toast('Règlement marqué appliqué','success'); loadParcels(); } else toast('Refusé','error'); };
 window.wdSig=async(id)=>{
   try{ const {data,error}=await db.rpc('withdrawal_admin_signature',{p_id:id}); if(error||!data) throw error||new Error('introuvable');
     const w=window.open('','_blank'); if(w){ w.document.write('<img alt="signature" style="max-width:100%;background:#fff" src="'+data.replace(/"/g,'')+'">'); w.document.close(); } else { toast('Fenêtre bloquée','error'); } }
