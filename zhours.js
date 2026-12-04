@@ -153,6 +153,30 @@
     });
   }
 
+  /* Avertissement avant une course taxi : même fenêtre, version TV, renvoie { terms_ack } ou null */
+  function ride(o) {
+    css(); o = o || {};
+    return new Promise(function (resolve) {
+      var mask = document.createElement('div'); mask.className = 'zw-m'; mask.setAttribute('role', 'dialog'); mask.setAttribute('aria-modal', 'true');
+      mask.innerHTML = '<div class="zw-b"><h3>Anvan w kòmande kous la, li sa yo</h3><ul>'
+        + '<li>Pri a se yon <b>estimasyon</b>. Chofè a touche kèlkeswa sa ki rive.</li>'
+        + '<li>Lè chofè a rive, ou wè minitè a. Si w pa prezante, yon penalite ka aplike e ou ka pèdi kous la.</li>'
+        + '<li>Si w anile apre chofè a fin aksepte, yon penalite ka aplike.</li>'
+        + '<li>Bay vre non ou ak vre nimewo w. Yon objè oswa yon timoun ap voye sèlman ak enfòmasyon konplè.</li>'
+        + '<li><b>Pa pataje kontak</b> (telefòn, imèl, lyen, rezo sosyal) nan nòt yo. Sit la bloke yo.</li>'
+        + '</ul><label class="zw-ck"><input type="checkbox" id="zw-ok"> <span>Mwen li epi mwen aksepte règ sa yo. Si m pa dakò, m pa kòmande.</span></label>'
+        + '<div class="zw-act"><button type="button" class="zw-no" id="zw-x">Anile</button><button type="button" class="zw-go" id="zw-go" disabled>Kontinye</button></div></div>';
+      document.body.appendChild(mask);
+      var $ = function (id) { return mask.querySelector('#' + id); };
+      function done(r) { try { document.body.removeChild(mask); } catch (e) {} resolve(r); }
+      $('zw-ok').addEventListener('change', function () { $('zw-go').disabled = !this.checked; });
+      $('zw-x').addEventListener('click', function () { done(null); });
+      mask.addEventListener('click', function (e) { if (e.target === mask) done(null); });
+      $('zw-go').addEventListener('click', function () { done({ terms_ack: { v: TV, at: new Date().toISOString(), via: 'web', doc: 'passager' } }); });
+      try { $('zw-ok').focus(); } catch (e) {}
+    });
+  }
+
   /* ── panneau partenaire : bouton ouvert/fermé + heures automatiques ── */
   function partnerPanel(el, o) {
     css(); var sb = o.sb, p = o.partner || {};
@@ -207,6 +231,6 @@
   }
 
   G.ZHours = { state: state, badge: badge, availTxt: availTxt, slots: slots, zshop: zshop, partnerPanel: partnerPanel, when: whenTxt, VERSION: TV };
-  G.ZWarn = { order: order, VERSION: TV };
+  G.ZWarn = { order: order, ride: ride, VERSION: TV };
   G.ZGuard = { hasContact: hasContact, guard: guard, MSG: CONTACT_MSG };
 })(window);
