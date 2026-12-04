@@ -5185,6 +5185,79 @@ function openVenue(id, kind){
   scrollTo({ top:y, behavior: CALM ? 'auto' : 'smooth' });
 }
 
+
+/* ══ KAT POU CHWAZI KOTE POU LIVRE ═══════════════════════════════
+   Louvri otomatikman lè kliyan an chwazi « Livrezon » (Manje / Shop) : li mete pwen egzak la sou kat la oswa li ekri adrès li.   */
+var DP = { el:null, map:null, mk:null, pos:null, lab:'', t:null };
+function dpClose(){
+  if(DP.el){ try{ if(DP.map) DP.map.remove(); }catch(e){} DP.el.remove(); }
+  DP.el = null; DP.map = null; DP.mk = null;
+  document.documentElement.style.overflow = '';
+}
+function dpSetPos(ll, noFly){
+  DP.pos = { lat:ll.lat, lng:ll.lng };
+  if(DP.mk) DP.mk.setLngLat([ll.lng, ll.lat]);
+  if(DP.map && !noFly) DP.map.easeTo({ center:[ll.lng, ll.lat], duration:350 });
+  var inp = DP.el && DP.el.querySelector('#dp-addr'); if(inp) inp.placeholder = 'N ap chèche adrès la…';
+  clearTimeout(DP.t);
+  DP.t = setTimeout(async function(){
+    var lat = ll.lat, lng = ll.lng, lab = null;
+    try{
+      var r = await fetch(PHOTON + '/reverse?lon=' + lng + '&lat=' + lat + '&lang=fr'); var j = await r.json();
+      if(j.features && j.features[0]){ var l = pLabel(j.features[0].properties||{}); lab = l.s ? l.t + ', ' + l.s.split(',')[0] : l.t; }
+    }catch(e){}
+    if(!DP.pos || DP.pos.lat !== lat || DP.pos.lng !== lng || !DP.el) return;
+    var i2 = DP.el.querySelector('#dp-addr');
+    if(i2){ i2.placeholder = 'Adrès, kay, repè'; if(!i2.dataset.edited || !i2.value) { i2.value = lab || ''; i2.dataset.edited = ''; } }
+    DP.lab = lab || '';
+  }, 450);
+}
+async function dpOpen(onDone){
+  if(DP.el) dpClose();
+  var start = A || uLoc || { lat:MV.city.lat, lng:MV.city.lng };
+  var el = document.createElement('div'); DP.el = el;
+  el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:var(--bg,#fff);display:flex;flex-direction:column';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Chwazi kote pou nou livre');
+  el.innerHTML = '<div style="padding:12px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)"><b style="flex:1">Kote pou nou livre kòmand lan ?</b>'
+    + '<button type="button" id="dp-x" class="btn btn-o" style="min-height:40px">Fèmen</button></div>'
+    + '<div style="padding:10px 14px;font-size:.82rem;color:var(--ink-3)">Tape sou kat la oswa trennen pin nan pou make pozisyon egzak ou. Ou ka ekri adrès ou tou.</div>'
+    + '<div id="dp-map" style="flex:1;min-height:240px;position:relative"></div>'
+    + '<div style="padding:12px 14px;border-top:1px solid var(--line);display:grid;gap:8px">'
+    + '<input type="text" id="dp-addr" placeholder="Adrès, kay, repè" style="width:100%;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line)">'
+    + '<div style="display:flex;gap:8px"><button type="button" id="dp-me" class="btn btn-o" style="flex:1">Pozisyon mwen</button><button type="button" id="dp-ok" class="btn btn-g" style="flex:1">Konfime pozisyon an</button></div></div>';
+  document.body.appendChild(el);
+  document.documentElement.style.overflow = 'hidden';
+  el.querySelector('#dp-x').onclick = dpClose;
+  el.querySelector('#dp-addr').addEventListener('input', function(){ this.dataset.edited = '1'; });
+  try{ await loadMapLib(); }catch(e){ toast('Kat la pa ka chaje'); }
+  if(!DP.el) return;
+  if(window.maplibregl){
+    DP.map = new maplibregl.Map({ container:el.querySelector('#dp-map'), style: wantDark() ? STYLE_DARK : STYLE_LIGHT, center:[start.lng, start.lat], zoom: A || uLoc ? 16 : 14,
+      attributionControl:{ compact:true }, pixelRatio:Math.min(window.devicePixelRatio || 1, 2) });
+    DP.mk = new maplibregl.Marker({ element:pinEl('b'), anchor:'bottom', draggable:true }).setLngLat([start.lng, start.lat]).addTo(DP.map);
+    DP.mk.on('dragend', function(){ var l = DP.mk.getLngLat(); dpSetPos({ lat:l.lat, lng:l.lng }, true); });
+    DP.map.on('click', function(e){ dpSetPos({ lat:e.lngLat.lat, lng:e.lngLat.lng }); });
+  }
+  DP.pos = { lat:start.lat, lng:start.lng };
+  var ai = el.querySelector('#dp-addr');
+  if(A && $('#in-a') && $('#in-a').value){ ai.value = $('#in-a').value; DP.lab = ai.value; } else dpSetPos(start, true);
+  el.querySelector('#dp-me').onclick = function(){
+    if(!navigator.geolocation){ toast('Telefòn ou pa bay pozisyon'); return; }
+    navigator.geolocation.getCurrentPosition(function(p){ dpSetPos({ lat:p.coords.latitude, lng:p.coords.longitude }); if(DP.map) DP.map.easeTo({ center:[p.coords.longitude, p.coords.latitude], zoom:17, duration:400 }); },
+      function(){ toast('Nou pa ka jwenn pozisyon ou — tape sou kat la'); }, { enableHighAccuracy:true, timeout:15000 });
+  };
+  el.querySelector('#dp-ok').onclick = function(){
+    var txt = (ai.value || '').trim();
+    if(!DP.pos){ toast('Make pozisyon an sou kat la'); return; }
+    var lab = txt || DP.lab || (DP.pos.lat.toFixed(5) + ', ' + DP.pos.lng.toFixed(5));
+    var pos = { lat:DP.pos.lat, lng:DP.pos.lng };
+    dpClose();
+    setPoint('a', pos, lab, true);
+    if(typeof refreshAddrChips === 'function') refreshAddrChips();
+    paintCart();
+    if(onDone) onDone(pos, lab);
+  };
+}
 /* ══ 14. PANYE A ══════════════════════════════════════════════ */
 function addToCart(itemId, kind){
   var x = items.filter(function(y){ return y.id === itemId; })[0];
@@ -5224,6 +5297,7 @@ $$('.ue-mode button').forEach(function(b){
   b.addEventListener('click', function(){
     orderMode = b.getAttribute('data-om'); syncMode(); paintCart();
     if((svc === 'manje' || svc === 'pake') && loaded[svc] && !openedVenue) renderMarket(svc);
+    if(orderMode === 'delivery') dpOpen();
   });
 });
 ['m','p'].forEach(function(p){
@@ -5281,13 +5355,15 @@ function paintCart(){
       ? '<p class="hintline" style="margin-top:10px">Ou va vin chèche kòmand ou lakay <b>' + esc(t.v ? t.v.name : 'patnè a') + '</b>'
           + (t.v && t.v.address ? ' (' + esc(t.v.address) + ')' : '') + ' — nou avize w lè li pare.</p>'
       : '<div class="fld" style="margin-top:14px"><label for="k-addr">Kote pou nou livre</label>'
-        + '<input type="text" id="k-addr" placeholder="Adrès ou — kay, repè" value="' + esc($('#in-a').value||'') + '"></div>')
+        + '<input type="text" id="k-addr" placeholder="Adrès ou — kay, repè" value="' + esc($('#in-a').value||'') + '">'
+        + '<button type="button" class="btn btn-o" id="k-map" style="width:100%;margin-top:8px">' + (A ? 'Chanje pozisyon an sou kat la' : 'Chwazi pozisyon mwen sou kat la') + '</button></div>')
   + '<div class="two">'
   + '<div class="fld"><label for="k-name">Non ou</label><input type="text" id="k-name" placeholder="Non ak siyati" value="'
     + esc((window._me && window._me.displayName) || '') + '"></div>'
   + '<div class="fld"><label for="k-tel">Telefòn</label><input type="tel" id="k-tel" placeholder="+509 …"></div></div>'
   + '<div class="fld"><label for="k-note">Nòt</label><textarea id="k-note" placeholder="San pwav, ba l madanm nan…"></textarea></div>';
   if(window.ZGuard && $('#k-note')) ZGuard.guard($('#k-note'));
+  var kmb = $('#k-map'); if(kmb) kmb.addEventListener('click', function(){ dpOpen(); });
   $$('#cart-body [data-m]').forEach(function(b){
     b.addEventListener('click', function(){
       var i = +b.getAttribute('data-m');
@@ -5300,7 +5376,7 @@ function paintCart(){
     b.addEventListener('click', function(){ cart[+b.getAttribute('data-p')].q++; paintCart(); });
   });
   $$('#cart-body [data-om]').forEach(function(b){
-    b.addEventListener('click', function(){ orderMode = b.getAttribute('data-om'); paintCart(); });
+    b.addEventListener('click', function(){ orderMode = b.getAttribute('data-om'); paintCart(); if(orderMode === 'delivery') dpOpen(); });
   });
   $('#cart-sum').innerHTML =
      '<div class="t-l"><span>Atik yo</span><span>' + fmt(t.sub) + ' HTG</span></div>'
@@ -5332,7 +5408,7 @@ $('#cart-go').addEventListener('click', async function(){
   var note = (($('#k-note')||{}).value||'').trim();
   if(!name){ toast('Ekri non ou'); return; }
   if(!tel){  toast('Nou bezwen yon nimewo'); return; }
-  if(orderMode !== 'pickup' && !addr){ toast('Ki kote pou nou livre ?'); return; }
+  if(orderMode !== 'pickup' && (!addr || !A)){ toast('Make pozisyon livrezon an sou kat la'); dpOpen(); return; }
 
   if(window.ZGuard && ZGuard.hasContact(note)){ toast(ZGuard.MSG); return; }
   var ack = null;
@@ -5531,6 +5607,7 @@ function renderMine(){
    Se ISIT, nan navigatè pwòp kliyan an, ke li retire nan Firestore —
    jamè nan navigatè yon lòt moun. */
 async function consumePenalties(){
+  return;   /* penalite dezaktive — gade ZWait */
   if(!window._me || !fs) return;
   var due = allMine().filter(function(o){
     return o.wait_penalty > 0 && !o.wait_penalty_applied && o._t === 'ride';
@@ -5557,22 +5634,48 @@ function trackTpl(o){
   var title = o._t === 'ride'
     ? (MODE_N[o.ride_mode]||'Kous') + ' · ' + (o.from_addr||'—').split(',')[0] + ' → ' + (o.to_addr||'—').split(',')[0]
     : kindLabel(o) + ' · ' + (o.partner_name||'');
-  var steps = o._t === 'ride'
-    ? [['requested','Kous voye'],['accepted','Chofè reponn'],['on_way','Chofè sou wout'],
-       ['arrived','Chofè rive'],['picked','Kous kòmanse'],['done','Kous fini']]
-    : (o.order_mode === 'pickup'
-        ? [['requested','Kòmand voye'],['accepted','Patnè konfime'],['picked','Pare pou ranmase'],['done','Ranmase — fini']]
-        : [['requested','Kòmand voye'],['accepted','Patnè aksepte'],['on_way','Livrezon sou wout'],
-           ['arrived','Livrè rive'],['picked','Nan men l'],['done','Livrezon fini']]);
-  var pos = steps.map(function(st){ return st[0]; }).indexOf(o.status);
-  var tkey = { accepted:'accepted_at', on_way:'accepted_at', arrived:'arrived_at', picked:'started_at', done:'done_at' };
-  var rows = steps.map(function(st,i){
-    var done = i <= pos && o.status !== 'cancelled';
-    var t = tkey[st[0]] && o[tkey[st[0]]] ? new Date(o[tkey[st[0]]]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})
-      : (st[0]==='requested' && o.created_at ? new Date(o.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : '');
-    return '<div class="trk-r' + (done?' done':'') + (i===pos&&o.status!=='cancelled'?' now':'') + '">'
-      + '<b></b><span>' + st[1] + '</span>' + (t ? '<i>' + t + '</i>' : '') + '</div>';
-  }).join('');
+  var tf = function(t){ return t ? new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : ''; };
+  var rows, oBig = null;
+  if(o._t === 'ride'){
+    var steps = [['requested','Kous voye'],['accepted','Chofè reponn'],['on_way','Chofè sou wout'],['arrived','Chofè rive'],['picked','Kous kòmanse'],['done','Kous fini']];
+    var pos = steps.map(function(st){ return st[0]; }).indexOf(o.status);
+    var tkey = { accepted:'accepted_at', on_way:'accepted_at', arrived:'arrived_at', picked:'started_at', done:'done_at' };
+    rows = steps.map(function(st,i){
+      var done = i <= pos && o.status !== 'cancelled';
+      var t = tkey[st[0]] && o[tkey[st[0]]] ? tf(o[tkey[st[0]]]) : (st[0]==='requested' ? tf(o.created_at) : '');
+      return '<div class="trk-r' + (done?' done':'') + (i===pos&&o.status!=='cancelled'?' now':'') + '"><b></b><span>' + st[1] + '</span>' + (t ? '<i>' + t + '</i>' : '') + '</div>';
+    }).join('');
+  } else {
+    /* Kòmand : etap yo swiv vrè avansman an (patnè, chofè, sètifikasyon, wout) */
+    var pk = o.order_mode === 'pickup', auto = o.confirm_mode === 'auto', pn = o.partner_name || 'Magazen an';
+    var st_ = o.status, cancelled = st_ === 'cancelled';
+    var okP = !!o.partner_ok_at, hasD = !!o.driver_uid, cert = !!(o.pickup_driver_ok_at && o.pickup_partner_ok_at) || ['on_way','arrived','picked','done'].indexOf(st_) >= 0;
+    var L = [];
+    L.push(['Kòmand voye', true, tf(o.created_at)]);
+    L.push([okP ? (auto ? pn + ' aksepte kòmand lan (otomatik)' : pn + ' konfime kòmand lan') : 'N ap tann konfimasyon patnè a pou aktive kòmand lan', okP, tf(o.partner_ok_at)]);
+    if(pk){
+      L.push([['picked','done'].indexOf(st_) >= 0 ? 'Kòmand lan pare' : 'N ap prepare kòmand lan', ['picked','done'].indexOf(st_) >= 0, tf(o.updated_at)]);
+      L.push(['Ranmase — fini', st_ === 'done', tf(o.done_at)]);
+    } else {
+      L.push([hasD ? 'Chofè ' + (o.driver_name || '') + ' aksepte pran kòmand lan' : 'N ap tann yon chofè pran kòmand lan', hasD, tf(o.accepted_at)]);
+      L.push([cert ? 'Kòmand lan pran — chofè a ak ' + pn + ' konfime' : (hasD ? 'Chofè a ap al pran kòmand lan' + (o.pickup_driver_ok_at ? ' · chofè a konfime, n ap tann ' + pn : (o.pickup_partner_ok_at ? ' · ' + pn + ' konfime, n ap tann chofè a' : '')) : 'Pran kòmand lan (konfimasyon chofè + magazen)'), cert, tf(o.pickup_driver_ok_at && o.pickup_partner_ok_at ? (o.pickup_driver_ok_at > o.pickup_partner_ok_at ? o.pickup_driver_ok_at : o.pickup_partner_ok_at) : null)]);
+      L.push(['Chofè a sou wout bay ou', ['on_way','arrived','picked','done'].indexOf(st_) >= 0, '']);
+      L.push(['Livrè rive', ['arrived','picked','done'].indexOf(st_) >= 0, tf(o.arrived_at)]);
+      L.push(['Nan men w', ['picked','done'].indexOf(st_) >= 0, tf(o.started_at)]);
+      L.push(['Livrezon fini', st_ === 'done', tf(o.done_at)]);
+    }
+    var lastDone = -1; L.forEach(function(r,i){ if(r[1]) lastDone = i; });
+    rows = L.map(function(r,i){
+      return '<div class="trk-r' + (r[1] && !cancelled ? ' done' : '') + (i === lastDone + 1 && !cancelled && st_ !== 'done' ? ' now' : '') + '"><b></b><span>' + esc(r[0]) + '</span>' + (r[2] ? '<i>' + r[2] + '</i>' : '') + '</div>';
+    }).join('') + (cancelled ? '<div class="trk-r now"><b></b><span>Kòmand lan anile</span></div>' : '');
+    if(!cancelled && st_ !== 'done'){
+      oBig = !okP ? 'N ap tann konfimasyon patnè a pou aktive kòmand lan'
+        : pk ? (['picked'].indexOf(st_) >= 0 ? 'Kòmand ou pare — ou ka vin chèche l' : pn + ' ap prepare kòmand ou')
+        : !hasD ? 'N ap tann yon chofè pran kòmand lan'
+        : !cert ? 'Chofè a ap al pran kòmand lan nan ' + pn
+        : st_ === 'on_way' ? 'Chofè a sou wout bay ou' : st_ === 'arrived' ? 'Chofè a rive !' : 'Kòmand ou nan men w';
+    }
+  }
   var pos1 = null;
   var needsDriver = o._t === 'ride' || o.order_mode !== 'pickup';
   if(o.driver_lat && o.driver_updated_at && (Date.now() - new Date(o.driver_updated_at).getTime()) < 120000 && o.from_lat){
@@ -5600,13 +5703,12 @@ function trackTpl(o){
   }
   var wait = (o.status === 'requested')
     ? '<p class="hintline" id="trk-wait" data-since="' + esc(o.created_at) + '">Ap tann yon chofè reponn…</p>' : '';
-  var pen = o.wait_penalty > 0
-    ? '<p class="hintline" style="color:var(--warn)">Tan tann lan te depase 3 min — ' + Number(o.wait_penalty).toFixed(1) + ' pwen penalite aplike.</p>' : '';
+  var pen = '';
   var code = o.drop_code && o.status !== 'done' && o.status !== 'cancelled'
     ? '<div class="rc-code"><b>' + esc(o.drop_code) + '</b><small>Kòd resepsyon — bay li sèlman lè ou resevwa pwodui oswa manje ou a.</small></div>' : '';
   var BIG = { requested:'N ap chèche yon chofè pou ou…', accepted:'Chofè a aksepte kous la', on_way:'Chofè a sou wout',
               arrived:'Chofè a rive !', picked:'Ou nan kous la', done:'Kous la fini', cancelled:'Kous la anile', absent:'Ou te absan — kolis la nan men Zetwal' };
-  var big = '<div class="trk-big" aria-live="polite">' + esc(BIG[o.status] || S.t) + '</div>';
+  var big = '<div class="trk-big" aria-live="polite">' + esc(oBig || BIG[o.status] || S.t) + '</div>';
   var live = (o._t === 'ride' && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 && o.from_lat)
     ? '<div class="trk-etal" id="trk-eta-live" aria-live="polite">' + esc(TL.txt || 'N ap chèche pozisyon chofè a…') + '</div><div id="trk-live"></div>' : '';
   var eta = '';
@@ -5623,7 +5725,7 @@ function trackTpl(o){
   }
   return '<button class="trk-back" id="trk-back" type="button">← Tounen nan lis la</button>'
     + big + live + sosBox(o) + eta + '<div class="trk-h"><div class="trk-t">' + esc(title) + '</div><span class="rc-b" style="' + S.s + '">' + S.t + '</span></div>'
-    + driver + (pos1||'') + route + '<div class="trk-steps">' + rows + '</div>'
+    + driver + (o._t !== 'ride' && o.order_mode !== 'pickup' && o.driver_uid && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 ? '<div class="trk-etal" id="om-eta" aria-live="polite">N ap chèche pozisyon chofè a…</div><div id="om-live"></div>' : '') + (pos1||'') + route + '<div class="trk-steps">' + rows + '</div>'
     + (window.ZWait && ['arrived','picked','done','absent','cancelled'].indexOf(o.status) >= 0 ? ZWait.html(o._t === 'ride' ? 'ride' : 'order', o.id, 'client') : '')
     + (window.ZWait && o._t !== 'ride' && o.status === 'absent' ? ZWait.html('parcel', o.id, 'client') : '')
     + wait + pen + code + rate;
@@ -6573,7 +6675,7 @@ function renderJobs(){
   var mine = jobsAll.filter(function(o){
     return o.driver_uid === uid && o.status !== 'done' && o.status !== 'cancelled';
   });
-  var free = jobsAll.filter(function(o){ return o.status === 'requested' && !o.driver_uid && o.order_mode !== 'pickup'; });
+  var free = jobsAll.filter(function(o){ return o.status === 'requested' && !o.driver_uid && o.order_mode !== 'pickup' && (o._t === 'ride' || o.partner_ok_at || !o.partner_id); });
   var toRate = jobsAll.filter(function(o){
     return o._t === 'ride' && o.driver_uid === uid && o.status === 'done' && !RT_ME.rated[o.id]
       && o.done_at && Date.now() - new Date(o.done_at).getTime() < 14*86400000;
@@ -6602,6 +6704,7 @@ function renderJobs(){
     : '<div class="nulle">' + ICON_V + 'Pa gen kous ki lib kounye a.<br>N ap avize w depi youn rive.</div>';
   box.innerHTML = html;
   tlBindOnline();
+  omDriverRefresh();
   if(window.ZWait) ZWait.scan(box);
   $$('#sp-in [data-rate]').forEach(function(b){
     b.addEventListener('click', function(){
@@ -6624,15 +6727,19 @@ function jobCard(o, mine){
     ? (o.distance_km ? o.distance_km + ' km · ' + (o.duration_min||'?') + ' min' : '—')
     : ((o.items && o.items.length ? o.items.length + ' atik' : '') + ' · livrezon ' + fmt(o.delivery_fee));
   var next = { requested:'accepted', accepted:'on_way', on_way:'arrived', arrived:'picked', picked:'done' }[o.status];
+  var needPick = o._t !== 'ride' && o.status === 'accepted';
+  if(needPick) next = o.pickup_driver_ok_at ? null : 'pickup';
   var isPerson = o._t === 'ride' && o.ride_mode === 'person';
   var lab = {
-    accepted:'Mwen pran l', on_way:'Mwen sou wout', arrived:'Mwen rive',
+    accepted:'Mwen pran l', pickup:'Mwen pran kòmand lan nan men magazen an', on_way:'Mwen sou wout', arrived:'Mwen rive',
     picked: isPerson ? 'Kous kòmanse' : 'Mwen gen li',
     done:   isPerson ? 'Kous fini'    : 'Fini'
   }[next] || '';
   var b = '';
   if(next) b += '<button class="btn btn-g" data-job="' + esc(o.id) + '" data-kind="' + o._t
     + '" data-to="' + next + '">' + lab + '</button>';
+  if(mine && needPick && o.pickup_driver_ok_at) b += '<div class="jb-s" style="width:100%">Ou konfime ou pran kòmand lan. N ap tann magazen an konfime tou' + (o.pickup_partner_ok_at ? ' — li konfime !' : '…') + '</div>';
+  if(mine && o._t !== 'ride' && o.status === 'accepted' && !o.pickup_driver_ok_at) b += '<div class="jb-s" style="width:100%">Ale nan <b>' + esc(o.partner_name || 'magazen an') + '</b> pou pran kòmand lan, epi peze bouton an.</div>';
   if(mine) b += '<a class="btn btn-o" href="tel:' + esc(o.client_phone||'') + '">Rele kliyan an</a>';
   if(mine) b += sosBox(o);
   return '<div class="jb' + (mine?' mine':'') + '">'
@@ -6640,6 +6747,7 @@ function jobCard(o, mine){
     + '<div class="jb-s">' + esc(sub) + (o.client_name ? ' · ' + esc(o.client_name) : '') + '</div>'
     + '<div class="jb-p">' + fmt(price) + ' HTG</div>'
     + tlNear(o, mine)
+    + (mine && o._t !== 'ride' && o.order_mode !== 'pickup' && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 ? omDriverHtml(o) : '')
     + (mine && window.ZWait && (o.status === 'arrived' || o.status === 'absent') ? ZWait.html(o._t === 'ride' ? 'ride' : 'order', o.id, 'driver') : '')
     + (o.notes ? '<div class="jb-s">« ' + esc(o.notes) + ' »</div>' : '')
     + '<div class="jb-b">' + b + '</div></div>';
@@ -6651,6 +6759,16 @@ async function jobAct(id, kind, to){
   var o = jobsAll.filter(function(x){ return x.id === id; })[0];
   if(to === 'accepted' && RT_ME.driverBanned){ toast('Kont chofè w la sispann'); return; }
   var patch = { status: to, updated_at: new Date().toISOString() };
+  if(to === 'pickup'){
+    if(!confirm('Konfime ou pran kòmand lan nan men ' + ((o && o.partner_name) || 'magazen an') + ' ?')) return;
+    try{
+      var rp = await sb.from('move_orders').update({ pickup_driver_ok_at: patch.updated_at, updated_at: patch.updated_at }).eq('id', id).select('*');
+      if(rp.error) throw rp.error;
+      if(o && rp.data && rp.data[0]) Object.assign(o, rp.data[0]);
+      renderJobs(); toast('Konfimasyon voye — n ap tann magazen an');
+    }catch(e){ toast('Nou pa ka mete l ajou'); }
+    return;
+  }
   if(TS_COL[to]) patch[TS_COL[to]] = patch.updated_at;
   if(to === 'accepted'){
     patch.driver_uid  = window._me.uid;
@@ -6663,16 +6781,7 @@ async function jobAct(id, kind, to){
     patch.vehicle_color     = ROLE.driver.vehicle_color || null;
     patch.vehicle_plate     = ROLE.driver.vehicle_plate || null;
     patch.vehicle_photo_url = ROLE.driver.vehicle_photo_url || null;
-    /* Tan tann lan depase 3 min? Nou kalkile penalite a yon sèl fwa la a,
-       pito pase yon minitè k ap ekri chak 5 segonn (sa ta egzije telefòn
-       kliyan an rete louvri san rete, e li ta chaje baz done a pou gremesi). */
-    if(o && o.created_at){
-      var waitSec = Math.floor((Date.now() - new Date(o.created_at).getTime())/1000);
-      if(waitSec > 180){
-        var cap = kind === 'ride' ? (o.price_estimated||0)/PTS_RATE : (o.total||0)/PTS_RATE;
-        patch.wait_penalty = Math.min(Math.floor((waitSec-180)/5)*2, Math.round(cap*10)/10);
-      }
-    }
+    /* Ansyen penalite « tan tann > 3 min » retire : li konte depi kòmand lan voye, pa depi chofè a rive. Datant lan kounye a kalkile pa sèvè a (5 min gratis apre rive). */
   }
   try{
     var upd = sb.from(t).update(patch).eq('id', id);
@@ -6749,6 +6858,22 @@ function renderPartnerOrders(){
   }
   box.innerHTML = html;
   partnerCaseBanner(box);
+  $$('#sp-in [data-po-ok]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var oid = b.getAttribute('data-po-ok'), att = b.getAttribute('data-att'), now = new Date().toISOString(), patch = { updated_at: now };
+      var o = partnerOrders.filter(function(x){ return x.id === oid; })[0];
+      if(att === 'confirm'){ patch.partner_ok_at = now; if(o && o.order_mode === 'pickup'){ patch.status = 'accepted'; patch.accepted_at = now; } }
+      else patch.pickup_partner_ok_at = now;
+      if(att === 'pickup' && !confirm('Konfime ke chofè a ' + ((o && o.driver_name) || '') + ' pran kòmand lan nan men ou ?')) return;
+      b.disabled = true; partnerPatch(oid, patch);
+    });
+  });
+  $$('#sp-in [data-po-refuse]').forEach(function(b){
+    b.addEventListener('click', function(){
+      if(!confirm('Refize kòmand sa a ? Kliyan an ap resevwa yon mesaj.')) return;
+      b.disabled = true; partnerPatch(b.getAttribute('data-po-refuse'), { status: 'cancelled', updated_at: new Date().toISOString() });
+    });
+  });
   $$('#sp-in [data-po-cancel]').forEach(function(b){
     b.addEventListener('click', function(){
       if(!confirm('Si ou anile kòmand sa a apre ou fin aksepte l, ou pèdi pri kous la + 2 % pri ou a (' + b.getAttribute('data-pen') + ' G). Kliyan an resevwa yon konpansasyon. Pwen yo retire nan 48 è maksimòm. Ou vle anile ?')) return;
@@ -6762,8 +6887,20 @@ function renderPartnerOrders(){
 function poCard(o){
   var S = STATUS[o.status] || STATUS.requested;
   var items = (o.items||[]).map(function(it){ return it.q + '× ' + it.name; }).join(', ');
-  var next = PO_FLOW[o.status];
+  var pickup = o.order_mode === 'pickup';
+  var next = pickup ? (o.partner_ok_at ? PO_FLOW[o.status] : null) : null;
   var btn = next ? '<button class="btn btn-g" style="width:100%;margin-top:10px" data-po="' + esc(o.id) + '" data-to="' + next + '">' + PO_LABEL[next] + '</button>' : '';
+  var okb = function(att, label){ return '<button class="btn btn-g" style="width:100%;margin-top:10px" data-po-ok="' + esc(o.id) + '" data-att="' + att + '">' + label + '</button>'; };
+  var live = o.status !== 'done' && o.status !== 'cancelled';
+  if(live && !o.partner_ok_at){
+    btn += '<div style="font-size:.78rem;color:var(--warn);margin-top:8px">Kliyan an ap tann konfimasyon ou.</div>' + okb('confirm', 'Konfime kòmand lan')
+      + '<button class="btn" style="width:100%;margin-top:8px;border:1px solid var(--bad,#c0392b);color:var(--bad,#c0392b);background:none" data-po-refuse="' + esc(o.id) + '">Refize kòmand lan</button>';
+  } else if(live && !pickup && !o.driver_uid){
+    btn += '<div style="font-size:.78rem;color:var(--ink-3);margin-top:8px">Kòmand konfime — n ap tann yon chofè pran l.</div>';
+  } else if(live && !pickup && o.driver_uid && o.status === 'accepted'){
+    btn += '<div style="font-size:.78rem;color:var(--ink-3);margin-top:8px">Chofè : <b>' + esc(o.driver_name || '') + '</b>' + (o.driver_phone ? ' · ' + esc(o.driver_phone) : '') + '</div>'
+      + (o.pickup_partner_ok_at ? '<div style="font-size:.78rem;margin-top:6px">Ou konfime ke chofè a pran kòmand lan. N ap tann chofè a konfime tou.</div>' : okb('pickup', 'Chofè a pran kòmand lan ✓'));
+  }
   if(o.status === 'accepted' || o.status === 'picked'){
     var pen = Math.round(((Number(o.delivery_fee)||0) + 0.02 * Number((o.commission && o.commission.base_total) != null ? o.commission.base_total : (o.subtotal||0))) * 100) / 100;
     btn += '<button class="btn" style="width:100%;margin-top:8px;border:1px solid var(--bad,#c0392b);color:var(--bad,#c0392b);background:none" data-po-cancel="' + esc(o.id) + '" data-pen="' + pen + '">Anile kòmand lan (ou pèdi ' + pen + ' G)</button>';
@@ -6799,6 +6936,17 @@ async function partnerCaseBanner(box){
       if(rr && rr.data && rr.data.ok){ toast('Eksplikasyon voye bay Zetwal'); h.remove(); } else { toast('Nou pa ka voye l — eseye ankò'); sendb.disabled = false; }
     });
   }catch(e){}
+}
+async function partnerPatch(id, patch){
+  if(!sb) return;
+  try{
+    var r = await sb.from('move_orders').update(patch).eq('id', id).select('*');
+    if(r.error) throw r.error;
+    var o = partnerOrders.filter(function(x){ return x.id === id; })[0];
+    if(o && r.data && r.data[0]) Object.assign(o, r.data[0]); else if(o) Object.assign(o, patch);
+    renderPartnerOrders();
+    toast('Mizajou voye bay kliyan an');
+  }catch(e){ toast('Nou pa ka mete l ajou'); renderPartnerOrders(); }
 }
 async function partnerOrderAct(id, to){
   if(!sb || !to) return;
@@ -6848,6 +6996,7 @@ function renderMyItems(){
           .map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>'
     + '</div>'
     + '<div class="fld"><label for="sp-d">Ti deskripsyon</label><input type="text" id="sp-d" placeholder="Ak vyann bèf"></div>'
+    + '<div class="fld"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="sp-auto" style="margin-top:4px"><span>Aksepte vant atik sa a otomatikman<br><small style="font-weight:400">Si ou pa koche l, ou dwe konfime chak kòmand anvan yon chofè ka pran l.</small></span></label></div>'
     + '<button class="btn btn-g" id="sp-add" style="width:100%">Pwopoze atik sa</button>'
     + '<div class="side-s" style="margin:20px 0 10px">' + spItems.length + ' atik</div>'
     + (spItems.length ? spItems.map(function(x){
@@ -6938,7 +7087,7 @@ async function addMyItem(){
     price: parseFloat($('#sp-p').value) || 0,
     category: ($('#sp-c').value||'').trim() || null,
     description: ($('#sp-d').value||'').trim() || null,
-    available: true, status: 'pending',
+    available: true, status: 'pending', auto_accept: !!($('#sp-auto') && $('#sp-auto').checked),
     submitted_by: (window._me && window._me.uid) || null,
     position: spItems.length + 1
   };
@@ -7962,6 +8111,152 @@ $('#j-send').addEventListener('click', async function(){
    Chauffeur : « Mwen sou entènèt » envoie sa position (taxi_presence, 15 s) ; pendant une course elle part
    toutes les 5 s (taxi_ping) de l'acceptation à la fin. Les demandes vont d'abord aux chauffeurs les plus proches.
    Client : carte + temps d'arrivée en direct (taxi_live). Le temps du client est calculé par le serveur.        */
+
+/* ══ KAT POU KÒMAND YO (kliyan ak chofè) ══════════════════════════
+   Kliyan : kat la louvri sou pozisyon chofè a, ak magazen an ak adrès livrezon an. Chofè : adrès ekri + kat ak wout pou li ale.
+   Yon kat pa kòmand, kenbe nan OM pou li pa disparèt chak fwa lis la refrechi.                                                       */
+var OM = {}, OMP = {};
+function omShopPos(pid){
+  if(!pid) return Promise.resolve(null);
+  if(OMP[pid]) return Promise.resolve(OMP[pid]);
+  var v = (venues||[]).filter(function(x){ return x.id === pid; })[0];
+  if(v && isFinite(v.lat) && isFinite(v.lng) && v.lat != null){ OMP[pid] = { lat:+v.lat, lng:+v.lng, name:v.name, address:v.address }; return Promise.resolve(OMP[pid]); }
+  if(!sb) return Promise.resolve(null);
+  return sb.from('partners').select('lat,lng,name,address').eq('id', pid).maybeSingle().then(function(r){
+    var d = r && r.data; if(d && d.lat != null && d.lng != null){ OMP[pid] = { lat:+d.lat, lng:+d.lng, name:d.name, address:d.address }; return OMP[pid]; } return null;
+  }, function(){ return null; });
+}
+function omBox(key, host){
+  var m = OM[key];
+  if(!m){
+    var box = document.createElement('div'); box.className = 'tl-map';
+    m = OM[key] = { box:box, map:null, ready:false, mk:{}, fit:'', rt:null, rtKey:'', rtAt:0, pend:null };
+    host.appendChild(box);
+    loadMapLib().then(function(){
+      try{
+        m.map = new maplibregl.Map({ container:box, style: wantDark() ? STYLE_DARK : STYLE_LIGHT, center:[MV.city.lng, MV.city.lat], zoom:13,
+          attributionControl:{ compact:true }, cooperativeGestures:true, pixelRatio:Math.min(window.devicePixelRatio || 1, 2) });
+        m.map.on('load', function(){
+          m.map.addSource('rt', { type:'geojson', data:{ type:'FeatureCollection', features:[] } });
+          m.map.addLayer({ id:'rt-case', type:'line', source:'rt', layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':'#14234F', 'line-width':8, 'line-opacity':.85 } });
+          m.map.addLayer({ id:'rt-line', type:'line', source:'rt', layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':'#D4AF37', 'line-width':4 } });
+          m.ready = true; if(m.pend) omDraw(m, m.pend);
+        });
+      }catch(e){ box.textContent = 'Kat la pa ka chaje.'; }
+    }, function(){ box.textContent = 'Kat la pa ka chaje.'; });
+  } else { host.appendChild(m.box); if(m.map) try{ m.map.resize(); }catch(e){} }
+  return m;
+}
+function omPin(m, k, pos, el){
+  if(!m.map) return;
+  if(!pos){ if(m.mk[k]){ m.mk[k].remove(); delete m.mk[k]; } return; }
+  if(!m.mk[k]) m.mk[k] = new maplibregl.Marker({ element: el(), anchor: k === 'd' ? 'center' : 'bottom' }).setLngLat([pos.lng, pos.lat]).addTo(m.map);
+  else m.mk[k].setLngLat([pos.lng, pos.lat]);
+}
+/* pts = { shop, dest, drv, target:'shop'|'dest' } */
+async function omDraw(m, pts){
+  m.pend = pts; if(!m.ready || !m.map) return;
+  omPin(m, 'a', pts.shop, function(){ return pinEl('a'); });
+  omPin(m, 'b', pts.dest, function(){ return pinEl('b'); });
+  omPin(m, 'd', pts.drv, tlCarEl);
+  var tgt = pts.target === 'shop' ? pts.shop : pts.dest, from = pts.drv || (pts.target === 'dest' ? pts.shop : null);
+  var all = [pts.drv, pts.shop, pts.dest].filter(Boolean);
+  var fk = pts.target + (pts.drv ? 'd' : 'n');
+  if(m.fit !== fk && all.length){
+    m.fit = fk;
+    if(all.length > 1){ var b = new maplibregl.LngLatBounds([all[0].lng, all[0].lat], [all[0].lng, all[0].lat]); all.forEach(function(p){ b.extend([p.lng, p.lat]); }); m.map.fitBounds(b, { padding:55, maxZoom:16, duration:500 }); }
+    else m.map.easeTo({ center:[all[0].lng, all[0].lat], zoom:15, duration:500 });
+  }
+  if(from && tgt){
+    var rk = pts.target + ':' + from.lat.toFixed(3) + ',' + from.lng.toFixed(3) + ':' + tgt.lat.toFixed(4) + ',' + tgt.lng.toFixed(4);
+    if(rk !== m.rtKey && Date.now() - m.rtAt > 15000){
+      m.rtKey = rk; m.rtAt = Date.now();
+      var got = null;
+      for(var i = 0; i < ROUTERS.length && !got; i++){
+        try{
+          var r = await fetch(ROUTERS[i] + from.lng + ',' + from.lat + ';' + tgt.lng + ',' + tgt.lat + '?overview=full&geometries=geojson'); var j = await r.json();
+          if(j.code === 'Ok' && j.routes && j.routes[0]) got = { km:j.routes[0].distance/1000, min:j.routes[0].duration/60, geo:j.routes[0].geometry };
+        }catch(e){}
+      }
+      if(!got) got = { km:km(from, tgt) * 1.35, min:km(from, tgt) * 1.35 / 22 * 60, geo:{ type:'LineString', coordinates:[[from.lng, from.lat],[tgt.lng, tgt.lat]] } };
+      m.rt = got;
+      try{ m.map.getSource('rt').setData({ type:'Feature', geometry:got.geo }); }catch(e){}
+      if(m.onRoute) m.onRoute(got);
+    }
+  }
+}
+function omDrop(key){ var m = OM[key]; if(!m) return; try{ if(m.map) m.map.remove(); }catch(e){} delete OM[key]; }
+
+/* Kliyan : swiv kòmand la sou kat */
+var OMC = { id:null, t:null };
+function omClient(o){
+  var host = $('#om-live');
+  var live = o && o._t !== 'ride' && o.order_mode !== 'pickup' && o.driver_uid && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0;
+  if(!host || !live){ if(OMC.t){ clearInterval(OMC.t); OMC.t = null; } if(OMC.id){ omDrop('c:' + OMC.id); OMC.id = null; } return; }
+  if(OMC.id && OMC.id !== o.id) omDrop('c:' + OMC.id);
+  OMC.id = o.id;
+  var m = omBox('c:' + o.id, host);
+  var cert = !!(o.pickup_driver_ok_at && o.pickup_partner_ok_at) || o.status !== 'accepted';
+  var upd = function(row){
+    var drv = row.driver_lat && row.driver_lng ? { lat:+row.driver_lat, lng:+row.driver_lng } : null;
+    omShopPos(o.partner_id).then(function(shop){
+      var dest = (o.lat != null && o.lng != null) ? { lat:+o.lat, lng:+o.lng } : null;
+      omDraw(m, { shop:shop, dest:dest, drv:drv, target: (row.status === 'accepted') ? 'shop' : 'dest' });
+      var el = $('#om-eta'); if(el && m.rt) el.textContent = (row.status === 'accepted' ? 'Chofè a pre pou rive nan magazen an ≈ ' : 'Chofè a rive bò ou nan ≈ ') + Math.max(1, Math.round(m.rt.min)) + ' min · ' + m.rt.km.toFixed(1) + ' km';
+    });
+  };
+  m.onRoute = function(){ upd(o); };
+  upd(o);
+  if(OMC.t) clearInterval(OMC.t);
+  OMC.t = setInterval(async function(){
+    if(document.hidden || !sb) return;
+    try{
+      var r = await sb.from('move_orders').select('driver_lat,driver_lng,driver_updated_at,status,pickup_driver_ok_at,pickup_partner_ok_at,arrived_at').eq('id', o.id).maybeSingle();
+      var d = r && r.data; if(!d) return;
+      if(d.status !== o.status || d.pickup_driver_ok_at !== o.pickup_driver_ok_at || d.pickup_partner_ok_at !== o.pickup_partner_ok_at){ if(window._me) loadMine(); return; }
+      upd(d);
+    }catch(e){}
+  }, 5000);
+}
+
+/* Chofè : adrès ekri + kat ak wout */
+var OMD = { pos:null, wid:null };
+function omDrvWatch(on){
+  if(!navigator.geolocation) return;
+  if(!on){ if(OMD.wid != null) navigator.geolocation.clearWatch(OMD.wid); OMD.wid = null; return; }
+  if(OMD.wid != null) return;
+  OMD.wid = navigator.geolocation.watchPosition(function(p){ OMD.pos = { lat:p.coords.latitude, lng:p.coords.longitude }; omDriverRefresh(); }, function(){}, { enableHighAccuracy:true, maximumAge:5000, timeout:25000 });
+}
+function omDriverHtml(o){
+  var toShop = o.status === 'accepted';
+  var gm = function(la, ln){ return 'https://www.google.com/maps/dir/?api=1&destination=' + la + ',' + ln + '&travelmode=driving'; };
+  return '<div class="om-d" data-om-d="' + esc(o.id) + '" style="margin-top:10px">'
+    + '<div class="jb-s"><b>' + (toShop ? 'Ale pran kòmand lan : ' : 'Ale livre : ') + '</b>' + esc(toShop ? (o.partner_name || '') : (o.client_name || '')) + '</div>'
+    + '<div class="jb-s" id="om-addr-' + esc(o.id) + '">' + esc(toShop ? 'N ap chèche adrès magazen an…' : (o.address || 'Adrès pa make — gade kat la')) + '</div>'
+    + '<div class="om-host"></div><div class="jb-s" id="om-eta-' + esc(o.id) + '"></div>'
+    + (!toShop && o.lat != null ? '<a class="btn btn-o" style="margin-top:6px" target="_blank" rel="noopener" href="' + gm(o.lat, o.lng) + '">Louvri nan Google Maps</a>' : '') + '</div>';
+}
+function omDriverRefresh(){
+  var uid = window._me && window._me.uid;
+  var mine = (jobsAll||[]).filter(function(o){ return o._t !== 'ride' && o.driver_uid === uid && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 && o.order_mode !== 'pickup'; });
+  var seen = {};
+  $$('#sp-in .om-d').forEach(function(el){
+    var id = el.getAttribute('data-om-d'), o = mine.filter(function(x){ return x.id === id; })[0]; if(!o) return;
+    seen['d:' + id] = 1;
+    var m = omBox('d:' + id, el.querySelector('.om-host'));
+    var toShop = o.status === 'accepted';
+    omShopPos(o.partner_id).then(function(shop){
+      if(shop && toShop){ var ad = $('#om-addr-' + id); if(ad) ad.textContent = shop.address || shop.name || ''; }
+      var dest = (o.lat != null && o.lng != null) ? { lat:+o.lat, lng:+o.lng } : null;
+      m.onRoute = function(rt){ var e = $('#om-eta-' + id); if(e) e.textContent = '≈ ' + Math.max(1, Math.round(rt.min)) + ' min · ' + rt.km.toFixed(1) + ' km'; };
+      omDraw(m, { shop:shop, dest:dest, drv:OMD.pos, target: toShop ? 'shop' : 'dest' });
+    });
+    if(OMD.pos && jobWatchId === null && ['accepted','on_way'].indexOf(o.status) >= 0) jobWatchStart('move_orders', id);
+  });
+  Object.keys(OM).forEach(function(k){ if(k.indexOf('d:') === 0 && !seen[k]) omDrop(k); });
+  omDrvWatch(mine.length > 0);
+}
+
 var TL = { map:null, box:null, rid:null, st:null, mk:{}, poll:null, phase:null, txt:'',
            online:false, ride:null, wid:null, last:null, sentP:0, sentR:0, wl:null, etaT:null };
 try{ TL.online = localStorage.getItem('zt:online') === '1'; }catch(e){}
@@ -7977,6 +8272,7 @@ function tlStop(){
 }
 async function tlAttach(o){
   tbClient(o);
+  omClient(o);
   var host = $('#trk-live');
   var active = o && o._t === 'ride' && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 && o.from_lat;
   if(!host || !active){ if(TL.rid) tlStop(); return; }

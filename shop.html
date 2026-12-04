@@ -2005,6 +2005,7 @@ header.hero{background:transparent!important}
         <div class="fld"><label for="sm-cat">Kategori</label><input type="text" id="sm-cat" maxlength="60" list="sm-cats" placeholder="Egzanp : Rad"><datalist id="sm-cats"></datalist></div>
       </div>
       <div class="fld"><label for="sm-desc">Deskripsyon <span class="rq-opt">(si w vle)</span></label><textarea id="sm-desc" maxlength="1500" rows="3" placeholder="Koulè, gwosè, eta, sa ki enkli…"></textarea></div>
+      <div class="fld"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="sm-auto" style="margin-top:4px"><span>Aksepte vant pwodwi sa a otomatikman<br><small style="font-weight:400">Si ou pa koche l, ou dwe konfime chak kòmand : kliyan an ap tann konfimasyon w anvan yon chofè ka pran l.</small></span></label></div>
       <button class="btn btn-g" id="sm-go" type="button">Pibliye</button>
       <div class="sm-res" id="sm-res" role="status" aria-live="polite"></div>
     </div>
@@ -3085,7 +3086,7 @@ async function smSubmit(){
     }
     btn.textContent = 'K ap anrejistre…';
     var ins = await sb.from('partner_items').insert({ partner_id:pid, name:name, price:price, category:cat || null, description:desc || null,
-      image_url:urls[0], gallery:urls.slice(1), available:true, position:SM.items.length + 1 }).select('id').single();
+      image_url:urls[0], gallery:urls.slice(1), available:true, auto_accept:!!($('#sm-auto') && $('#sm-auto').checked), position:SM.items.length + 1 }).select('id').single();
     if(ins.error) throw ins.error;
     btn.textContent = 'IA ap verifye…';
     var m = await smModerate(ins.data.id);
