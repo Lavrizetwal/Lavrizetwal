@@ -46,14 +46,14 @@
           + '<small>Apre sa : 10 G chak minit (1 G chak 6 segonn), jiska 10 minit apre rive a (maksimòm 50 G).</small>';
       } else if (st.running && sc < 600) {
         cls = 'bad'; h = '<b>' + (cl ? 'Frè datant ap kouri' : 'Kliyan an ap peye datant') + '</b><div class="zw-t">' + f + ' G</div>'
-          + '<small>Plafon an rive nan ' + mmss(600 - sc) + '. ' + (cl ? 'Rive vit : chak 6 segonn koute 1 G.' : 'Pati pa w : ' + (Math.round(f * 0.3 * 100) / 100) + ' G.') + '</small>';
+          + '<small>Plafon an rive nan ' + mmss(600 - sc) + '. ' + (cl ? 'Rive vit : chak 6 segonn koute 1 G.' : 'Pati pa w : ' + (Math.round(f * 0.3 * 100) / 100) + ' G (peye nan 48 è maksimòm).') + '</small>';
       } else if (st.running) {
         cls = 'bad'; h = '<b>' + (cl ? 'Plafon datant rive : 50 G' : 'Plafon rive — 10 minit pase') + '</b>'
           + '<small>' + (cl ? 'Chofè a ka deklare w absan kounye a. Kolis la ap rete nan men Zetwal 7 jou.' : 'Ou ka deklare kliyan an absan.') + '</small>'
           + (!cl && st.can_declare_absent ? '<button type="button" data-zw-abs>Kliyan an absan</button>' : '');
       } else if (f > 0) {
         cls = st.charged ? 'ok' : 'bad';
-        h = '<b>Frè datant : ' + f + ' G</b><small>' + (st.charged ? 'Peye.' : (cl ? 'Pwen yo ap retire nan kont ou.' : 'Kliyan an poko peye.')) + '</small>';
+        h = '<b>Frè datant : ' + f + ' G</b><small>' + (st.charged ? 'Peye.' : (cl ? 'Pwen yo ap retire nan kont ou otomatikman (nan 48 è maksimòm).' : 'Kliyan an poko peye.')) + '</small>';
       } else { el.hidden = true; return; }
       el.className = 'zw ' + cls; el.hidden = false; el.innerHTML = h;
       var bt = el.querySelector('[data-zw-abs]');
@@ -70,7 +70,11 @@
         : pt ? 'Kliyan an te absan. Kolis la nan men Zetwal pou ' + left + ' jou. Si kliyan an pa vini, ou reprann pwodui a epi ou touche 2 % pri ou a.'
         : 'Kolis la nan men Zetwal pou ' + left + ' jou (jiska ' + dstr(st.expires_at) + ').';
       el.className = 'zw'; el.hidden = false;
-      el.innerHTML = '<b>📦 Kolis ap tann' + (st.status === 'redelivery' ? ' — livrezon an kou' : '') + '</b><div class="zw-t">' + left + ' jou</div><small>' + esc(msg) + '</small>';
+      el.innerHTML = '<b>📦 Kolis ap tann' + (st.status === 'redelivery' ? ' — livrezon an kou' : '') + '</b><div class="zw-t">' + left + ' jou</div><small>' + esc(msg) + '</small>'
+        + '<small>Remèsman ak konpansasyon yo fèt nan 48 è maksimòm.</small>'
+        + (cl && st.status === 'held' && G.taxiRedeliver ? '<button type="button" data-zw-red>Kòmande yon taksi pou livre kolis la</button>' : '');
+      var rb = el.querySelector('[data-zw-red]');
+      if (rb) rb.onclick = function () { G.taxiRedeliver(id); };
     }
     await pull(); draw();
     if (!stop && st && st.ok && (kind === 'parcel' || st.running)) {
@@ -79,21 +83,8 @@
   }
   function scan(root) { var l = (root || document).querySelectorAll('.zw[data-zw]'); for (var i = 0; i < l.length; i++) bind(l[i]); }
 
-  /* Frais d'attente dus : le client les paie (opération « charge ») puis le serveur vérifie le débit. */
-  var busy = false, last = 0;
-  async function consumeDue() {
-    if (busy || Date.now() - last < 300000 || !S() || !G.ZB || !G.ZB.pts) return; busy = true; last = Date.now();
-    try {
-      var r = await S().rpc('wait_mine_due'); var due = (r && r.data) || [];
-      for (var i = 0; i < due.length; i++) {
-        var w = due[i];
-        var d = await G.ZB.pts('charge', { amount: Number(w.fee), reason: 'attente', note: 'Frè datant ' + Number(w.fee) + ' G' });
-        if (d && d.error === 'annule') break;
-        if (d && d.ok && d.txn) await S().rpc('wait_charged', { p_wait: w.id, p_txn: d.txn });
-        else break;   /* solde insuffisant : on réessaiera plus tard */
-      }
-    } catch (e) { /* silencieux */ } finally { busy = false; }
-  }
+  /* Les frais d'attente ne sont plus demandés au client : ils passent par la file « points à autoriser » (règlement par Zetwal sous 48 h). */
+  function consumeDue() {}
 
   G.ZWait = { html: html, scan: scan, consumeDue: consumeDue };
 })(window);

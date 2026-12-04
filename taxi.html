@@ -4782,6 +4782,27 @@ async function chargePoints(amount){
   }catch(e){ return false; }
 }
 
+/* Kolis ki rete nan men Zetwal : kliyan an kòmande yon taksi pou yo pote l ba li (pri a parèt anvan li valide) */
+window.taxiRedeliver = async function(orderId){
+  if(!orderId) return;
+  if(typeof trackClose === 'function') try{ trackClose(); }catch(e){}
+  var bs = document.querySelector('#svc .sv[data-s="taksi"]'); if(bs) bs.click();
+  var bm = document.querySelector('#ride-mode button[data-m="object"]'); if(bm) bm.click();
+  var dep = { lat: MV.city.lat, lng: MV.city.lng, label: 'Biwo Zetwal — kolis ou a' };
+  try{
+    var q = await sb.from('site_settings').select('value').eq('key','parcel_depot').maybeSingle();
+    if(q && q.data && q.data.value){ var d = JSON.parse(q.data.value); if(isFinite(d.lat) && isFinite(d.lng)) dep = { lat:+d.lat, lng:+d.lng, label: d.label || dep.label }; }
+  }catch(e){}
+  window._redeliverOrder = orderId;
+  setPoint('a', { lat:dep.lat, lng:dep.lng }, dep.label, true);
+  if(uLoc) setPoint('b', { lat:uLoc.lat, lng:uLoc.lng }, null, true);
+  else { toast('Chwazi kote w ye sou kat la pou nou livre kolis la'); pickMode = 'b'; if(typeof mapHint === 'function') mapHint(); }
+  var w = $('#o-what'); if(w && !w.value) w.value = 'Kolis kòmand mwen an (nan men Zetwal)';
+  var rn = $('#o-rn'); if(rn && !rn.value && window._me) rn.value = (($('#r-name')||{}).value || '');
+  var pane = $('#pane-taksi'); if(pane) scrollTo({ top: pane.getBoundingClientRect().top + scrollY - 70, behavior: CALM ? 'auto' : 'smooth' });
+  toast('Tcheke pri a anvan ou valide kous la');
+};
+
 $('#ride-go').addEventListener('click', async function(){
   if(RT_ME.riderBanned){ toast('Kont ou a sispann pou kòmand yo'); return; }
   if(!A || !B || !route){ toast('Mete pwen depa ak destinasyon anvan'); return; }
@@ -4851,6 +4872,12 @@ $('#ride-go').addEventListener('click', async function(){
     + (usePts ? '\nPEYE AK PWEN : ' + ptsNeeded.toFixed(1) + ' pwen ✓\n' : '')
     + '\nESTIMASYON : ' + fmt(window._fare) + ' HTG\n\nMèsi !';
 
+  if(window._redeliverOrder && savedRow && rideMode === 'object'){
+    var rdo = window._redeliverOrder; window._redeliverOrder = null;
+    try{ var rr = await sb.rpc('parcel_redeliver', { p_order: rdo, p_ride: savedRow.id });
+      if(!(rr && rr.data && rr.data.ok)) toast('Kous la anrejistre, men nou pa t ka lye l ak kolis la — kontakte Zetwal');
+    }catch(e){ toast('Kous la anrejistre, men nou pa t ka lye l ak kolis la — kontakte Zetwal'); }
+  } else window._redeliverOrder = null;
   if(B && $('#in-b')) zkSave(B, $('#in-b').value);
   toast(usePts ? 'Kous peye ak pwen — n ap chèche yon chofè' : 'Kous ou a anrejistre — n ap chèche yon chofè');
   $('#ride-usepts').checked = false;
