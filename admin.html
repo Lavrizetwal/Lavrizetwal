@@ -517,6 +517,7 @@
   window.ZMFA = { state:function(){ return st; }, open:openEnroll, mountProfile:mountProfile, refresh:evaluate, supported:isSupported };
 })();
 </script>
+<script src="zadmin-guide.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script>
 /* Générateur de QR intégré (qrcode-generator, MIT) — aucune dépendance externe */
@@ -2679,6 +2680,7 @@ tbody tr:last-child td{border-bottom:none}
     </section>
 
     <!-- ═════ ACCÈS TEMPORAIRES ═════ -->
+    <section class="panel" id="tab-guide"><div id="guide-root"></div></section>
     <section class="panel" id="tab-access">
       <div id="access-main">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;align-items:start">
@@ -3066,9 +3068,13 @@ const NAV=[
     {id:'media',label:'Images du site',icon:'image'},
     {id:'settings',label:'Paramètres',icon:'settings'},
     {id:'access',label:'Accès temporaires',icon:'key'}
+  ]},
+  {g:'Aide', items:[
+    {id:'guide',label:'Guide de l\'admin',icon:'star'}
   ]}
 ];
 const TAB_META={
+  guide:{t:'Guide de l\'admin',s:'Tout comprendre : ce qui est possible, pas possible, étape par étape'},
   home:{t:'Accueil',s:"Vue d'ensemble de la journée"},
   products:{t:'Produits',s:'Catalogue disponible et vendu'},
   coming:{t:'Réapprovisionnement',s:'Ruptures et arrivages'},
@@ -3146,7 +3152,7 @@ window.toggleTheme=()=>{
   try{ if(currentTab==='home') renderHome(); if(currentTab==='analytics') initAnalytics(); }catch(e){}
 };
 window.switchTab = (name)=>{
-  if(_tempPermsActive && _tempPermsActive.indexOf(name)<0){
+  if(_tempPermsActive && name!=='guide' && _tempPermsActive.indexOf(name)<0){
     toast("Cette section n'est pas incluse dans votre accès",'error'); return;
   }
   const panel=document.getElementById('tab-'+name);
@@ -3203,6 +3209,7 @@ window.switchTab = (name)=>{
   if(name==='points')        initPoints();
   if(name==='wash')          initWashTarifs();
   if(name==='add')           initColorPicker();
+  if(name==='guide')         { const gr=document.getElementById('guide-root'); if(gr && window.ZGuide) window.ZGuide.render(gr,{isAdmin:!_tempPermsActive,perms:_tempPermsActive||[]}); else if(gr) gr.innerHTML='<p style="color:var(--muted)">Le guide se charge… réessayez dans un instant.</p>'; }
   if(name==='access')        setTimeout(()=>{ if(typeof window.initAccessTab==='function') window.initAccessTab(); },80);
   if(name!=='scan' && qrScanner) stopScanner();
 };
@@ -9014,7 +9021,7 @@ const TEMP_TABS=[
 function applyTempAccessRestrictions(perms){
   _tempPermsActive=perms||[];
   document.querySelectorAll('.nav-item[data-tab],.mnav-b[data-tab]').forEach(b=>{
-    const ok=_tempPermsActive.indexOf(b.dataset.tab)>=0;
+    const ok=_tempPermsActive.indexOf(b.dataset.tab)>=0||b.dataset.tab==='guide';
     b.classList.toggle('locked',!ok);
     if(!ok) b.title="Section non incluse dans votre accès";
   });
