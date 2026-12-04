@@ -23,7 +23,6 @@ const ZETWAL_NAV_ITEMS = [
     { key: 'index', href: 'index.html', label: 'Akèy' },
     { key: 'lavri',  href: 'lavri.html', label: 'Lavri' },
     { key: 'shop',   href: 'shop.html',  label: 'Shop' },
-    { key: 'mall',   href: 'mall.html',  label: 'Mall' },
     { key: 'games',  href: 'games.html', label: 'Jwèt' }
 ];
 
