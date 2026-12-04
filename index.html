@@ -805,6 +805,15 @@ button{touch-action:manipulation}
 }
 
 .stat{display:flex;align-items:center;justify-content:center;gap:13px;flex-wrap:wrap;margin-top:40px}
+/* ── Mesaj pèsonalize (itilizatè konekte) ── */
+.hello{text-shadow:none;max-width:560px;margin:22px auto 0;text-align:left;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.hello[hidden]{display:none}
+.hello p{margin:0;font-size:.98rem;line-height:1.5}
+.hello .hl-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.hello .hl-chips a{display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:99px;border:1px solid var(--gold);background:var(--g-08);color:var(--ink);font-weight:600;font-size:.86rem;text-decoration:none}
+.hello .hl-chips a:hover{background:var(--gold);color:var(--on-gold)}
+.hello .hl-chips a:focus-visible{outline:2px solid var(--gold-ic);outline-offset:2px}
+
 .hi{font-size:.86rem;color:var(--ink-3)}
 .badge{display:inline-flex;align-items:center;gap:8px;padding:6px 15px;border-radius:99px;
   font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
@@ -1385,6 +1394,7 @@ header.hero{background:transparent!important}
     <span class="badge" id="badge"><i></i><span id="badge-t" style="font-variant-numeric:tabular-nums">Chajman…</span></span>
   </div>
 
+  <div class="hello" id="hello" role="region" aria-label="Mesaj pou ou" hidden></div>
   <div class="zw up d4" id="zt-wx" role="group" aria-label="Move tan, dat ak lè">
     <div class="zw-l">
       <div class="zw-ic" id="zw-ic" aria-hidden="true"></div>
@@ -1986,6 +1996,42 @@ function greet(name){
 }
 greet(null);
 
+/* ── Mesaj pèsonalize selon lè Ayiti (itilizatè konekte) ──
+   Chak pwopozisyon se yon lyen ki mennen sou paj la. Lè a = lè Pòtoprens. */
+var HL_LINKS = { jwe:['Jwe yon jwèt','games.html'], duel:['Duel Mental','duel.html'], kom:['Fè yon kòmand','shop.html'], lavri:['Lave rad mwen','lavri.html'],
+  taksi:['Pran yon taksi','taxi.html'], mall:['Mall','mall.html'], edu:['Aprann (Edu)','edu.html'], travay:['Travay','travay.html'] };
+var HL_SLOTS = [
+  { from:0, to:4, msgs:[ '{n}, pouki ou toujou eveye konsa ? 🌙 Pran yon ti poz.', '{n}, ou pa dòmi ankò ? 🌙 Kisa nou fè ansanm ?' ], links:['jwe','edu','kom'] },
+  { from:5, to:10, msgs:[ 'Hey {n}, pouki ou leve bonè konsa ? ☀️ Ou vle jwe ? Fè yon kòmand ?', 'Bonjou {n} ! ☀️ Jounen an kòmanse byen : yon jwèt, yon kòmand, oswa yon ti leson ?', '{n}, bonè bonè ! ☀️ Kisa ou ta renmen fè jodi a ?' ], links:['jwe','kom','lavri','edu'] },
+  { from:11, to:13, msgs:[ '{n}, se lè midi ! 🍽️ Kisa nou fè kounye a : yon kòmand, yon ti jwèt ?', 'Bonjou {n} ! 🍽️ Yon ti poz midi : jwe oswa fè yon kòmand ?' ], links:['kom','mall','jwe','taksi'] },
+  { from:14, to:17, msgs:[ '{n}, ki jan aprèmidi a ye ? 🌤️ Ou vle jwe yon ti pati ?', 'Bon aprèmidi {n} ! 🌤️ Gen rad pare ? Yon kòmand pou fè ?' ], links:['jwe','lavri','edu','kom'] },
+  { from:18, to:23, msgs:[ 'Bonswa {n} ! 🌙 Jounen an te kouman ? Yon ti jwèt anvan dòmi ?', '{n}, bonswa ! 🌙 Ou vle jwe, fè yon kòmand, oswa pran yon taksi ?' ], links:['duel','kom','taksi','lavri'] }
+];
+function hlMinor(){ try{ return localStorage.getItem('zmin:b') === '1' || !!JSON.parse(localStorage.getItem('zmin') || 'null'); }catch(e){ return false; } }
+function helloHide(){ var b = document.getElementById('hello'); if(b){ b.hidden = true; b.textContent = ''; } }
+window.zHello = function(first){ helloShow(first); };
+function helloShow(first){
+  var b = document.getElementById('hello'); if(!b) return;
+  var h = haitiHour(), slot = HL_SLOTS[HL_SLOTS.length - 1];
+  for(var i = 0; i < HL_SLOTS.length; i++){ if(h >= HL_SLOTS[i].from && h <= HL_SLOTS[i].to){ slot = HL_SLOTS[i]; break; } }
+  var d = new Date(Date.now() - 5*3600e3), day = Math.floor(d.getTime() / 86400000);
+  var msg = slot.msgs[day % slot.msgs.length];
+  var nm = String(first || '').trim();
+  nm = /@|^\+?\d/.test(nm) ? '' : nm;           /* pa montre imèl oswa nimewo */
+  msg = nm ? msg.replace('{n}', nm) : msg.replace('Hey {n}', 'Hey').replace('Bonjou {n}', 'Bonjou').replace('Bonswa {n}', 'Bonswa').replace('Bon aprèmidi {n}', 'Bon aprèmidi').replace('{n}, ', '').replace(' {n}', '');
+  msg = msg.charAt(0).toUpperCase() + msg.slice(1);
+  b.textContent = '';
+  var p = document.createElement('p'); p.textContent = msg; b.appendChild(p);
+  var row = document.createElement('div'); row.className = 'hl-chips';
+  slot.links.forEach(function(k){
+    if(hlMinor() && (k === 'jwe' || k === 'duel' || k === 'kom' || k === 'taksi' || k === 'mall')) return;   /* mòd timoun : pa gen jwèt ni depans */
+    var L = HL_LINKS[k]; if(!L) return;
+    var a = document.createElement('a'); a.href = L[1]; a.textContent = L[0]; row.appendChild(a);
+  });
+  if(!row.children.length){ b.hidden = true; return; }
+  b.appendChild(row); b.hidden = false;
+}
+
 /* ── Imaj yo : yon sèl demann, tout paj la ranpli ──
    Si yon anplasman vid, eleman an kenbe aparans orijinal li. */
 async function applyMedia(){
@@ -2463,7 +2509,7 @@ if(auth) auth.onAuthStateChanged(async function(user){
     $('#dr-admin').style.display  = 'none';
     $('#a-admin').style.display   = 'none';
     acct.classList.remove('open');
-    greet(null);
+    greet(null); helloHide();
     return;
   }
 
@@ -2486,6 +2532,7 @@ if(auth) auth.onAuthStateChanged(async function(user){
   $('#dr-nm').textContent  = first;
   $('#a-ml').textContent   = user.email || user.phoneNumber || '';
   greet(name);
+  helloShow(user.displayName ? String(user.displayName).split(' ')[0] : '');
 
   await seedUser(user, name);
 
