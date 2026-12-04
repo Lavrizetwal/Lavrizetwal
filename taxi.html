@@ -2046,6 +2046,32 @@ footer .zt-lg a{color:var(--on-band-2);font-size:.78rem;padding:6px 0}
 @media(max-width:560px){ .wrap,.nav-in,footer .in{padding-left:18px;padding-right:18px} .brand em{display:none} .btn{padding:14px 22px;flex:1 1 auto} .sec{padding:64px 0} }
 @media(prefers-reduced-motion:reduce){ .ch>i,.wd>i{transform:none;opacity:1} .up{opacity:1;transform:none} .draw{width:var(--w,260px)} }
 @media print{ body{background:#fff;color:#000} .nav,.dock,.panel,.veil,.mask,#sky,footer{display:none!important} }
+.trk-bd{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 14px}
+.trk-bd span{display:inline-block;padding:4px 10px;border-radius:99px;border:1px solid var(--g-24);background:var(--g-08);font-size:.64rem;font-weight:600;color:var(--ink-2)}
+#bdg-print{position:fixed;inset:0;z-index:2147483000;overflow:auto;background:#eceae4;color:#111;padding:max(16px,env(safe-area-inset-top)) 16px 28px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.bdg-bar{display:flex;gap:8px;max-width:420px;margin:0 auto 16px}.bdg-bar .btn{flex:1}
+.bdg-sheet{display:grid;gap:16px;justify-content:center;margin:0 auto}
+.bdg-card{width:85.6mm;height:54mm;box-sizing:border-box;background:#fff;border:.3mm dashed #888;border-radius:3mm;padding:3mm;display:flex;flex-direction:column;justify-content:space-between;font-size:2.9mm;line-height:1.3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bdg-h{display:flex;justify-content:space-between;align-items:center;background:#0b3d2e;color:#fff;margin:-3mm -3mm 0;padding:2mm 3mm;border-radius:3mm 3mm 0 0}
+.bdg-h b{letter-spacing:.3mm;font-size:3.6mm}.bdg-h span{font-size:2.6mm;opacity:.9}.bdg-red{background:#b3261e}
+.bdg-m{display:flex;gap:3mm;align-items:center;flex:1;padding-top:2mm}
+.bdg-ph{width:20mm;height:24mm;flex:none;border-radius:1.5mm;background:#ddd;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:8mm;font-weight:700}
+.bdg-ph img{width:100%;height:100%;object-fit:cover}
+.bdg-i{min-width:0;display:grid;gap:.8mm}.bdg-n{font-size:4mm;font-weight:700}
+.bdg-pl{display:inline-block;justify-self:start;margin-top:.5mm;padding:.4mm 2.2mm;border-radius:1mm;background:#111;color:#fff;font-weight:700;letter-spacing:.4mm}
+.bdg-bl{flex:none;width:20mm;height:24mm;border:.5mm solid #b3261e;border-radius:1.5mm;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#b3261e}
+.bdg-bl small{font-size:2.3mm}.bdg-bl b{font-size:8.5mm;line-height:1}
+.bdg-ft{font-size:2.5mm;border-top:.2mm solid #ccc;padding-top:1mm;color:#333}
+.bdg-note{max-width:420px;margin:14px auto 0;font-size:.78rem;color:#444;text-align:center}
+@media print{
+  body.bdg-open > *:not(#bdg-print){display:none!important}
+  body.bdg-open{background:#fff!important}
+  #bdg-print{position:static;overflow:visible;background:#fff;padding:8mm}
+  .bdg-bar,.bdg-note{display:none!important}
+  .bdg-sheet{grid-template-columns:repeat(2,auto);gap:6mm;justify-content:start}
+  .bdg-card{border:.2mm dashed #999}
+  @page{size:A4 landscape;margin:8mm}
+}
 .panel{box-shadow:none}.panel.open{box-shadow:-30px 0 70px var(--shd-c)}
 .side{box-shadow:none}.side.open{box-shadow:-30px 0 70px var(--shd-c)}
 
@@ -5512,7 +5538,7 @@ function trackTpl(o){
       + '</div><div><b>' + esc(o.driver_name)
       + (o.driver_uid ? '<span class="rt-avg" data-rt-uid="' + esc(o.driver_uid) + '" data-rt-role="driver"></span>' : '') + '</b>'
       + (o.driver_phone ? '<span>' + esc(o.driver_phone) + '</span>' : '') + '</div>'
-      + (o.driver_phone ? '<a class="btn btn-o" href="tel:' + esc(o.driver_phone) + '">Rele</a>' : '') + '</div>';
+      + (o.driver_phone ? '<a class="btn btn-o" href="tel:' + esc(o.driver_phone) + '">Rele</a>' : '') + '</div><div id="trk-card"></div>';
     var vparts = [o.vehicle_color, o.vehicle_make].filter(Boolean).join(' ');
     if(vparts || o.vehicle_plate || o.vehicle_photo_url){
       driver += '<div class="trk-veh">'
@@ -6309,6 +6335,7 @@ function renderSpace(){
   var box = $('#sp-body'); if(!box) return;
   var opts = [];
   if(ROLE.driver) opts.push(['jobs','Kous yo']);
+  if(ROLE.driver) opts.push(['badge','Badj mwen']);
   if(ROLE.partners.length){ opts.push(['orders','Kòmand yo']); opts.push(['items','Atik mwen yo']); }
   var tabs = opts.length > 1
     ? '<div class="sp-tabs">' + opts.map(function(o){
@@ -6322,10 +6349,155 @@ function renderSpace(){
     b.addEventListener('click', function(){ spTab = b.getAttribute('data-t'); renderSpace(); });
   });
   if(spTab === 'jobs' && ROLE.driver) renderJobs();
+  else if(spTab === 'badge' && ROLE.driver) renderBadge();
   else if(spTab === 'orders' && ROLE.partners.length) renderPartnerOrders();
   else renderMyItems();
 }
 var ICON_CERT = '<svg viewBox="0 0 24 24" width="13" height="13" style="stroke:currentColor;stroke-width:2;fill:none;flex-shrink:0"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>';
+
+/* ══ BADJ CHOFÈ ═══════════════════════════════════════════════════
+   Chofè a ranpli fich prive li a (gwoup san, alèji, kontak ijans…) — SÈLMAN li menm ak admin Zetwal ka li l.
+   Kliyan an wè sèlman foto, non, plak, ane eksperyans ak nimewo badj la (RPC taxi_driver_card), jamè medikal.
+   Badj la enprimab (recto/verso) — verso a gen enfo ijans yo pou ka aksidan.                                 */
+var BD = { row:null, loaded:false, cards:{}, pend:{}, photo:null };
+var BD_GROUPS = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
+function bdNo(){ return ROLE.driver ? 'ZT-' + String(ROLE.driver.id || '').replace(/-/g,'').slice(0,6).toUpperCase() : ''; }
+function bdAge(d){
+  if(!d) return ''; var b = new Date(d + 'T00:00:00'); if(isNaN(b)) return '';
+  var n = new Date(), a = n.getFullYear() - b.getFullYear();
+  if(n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;
+  return a > 0 && a < 110 ? String(a) : '';
+}
+async function bdLoad(){
+  if(!sb || !ROLE.driver) return;
+  try{
+    var r = await sb.from('driver_badge').select('*').eq('driver_id', ROLE.driver.id).maybeSingle();
+    BD.row = r && r.data || null; BD.loaded = true; BD.photo = BD.row && BD.row.photo_url || ROLE.driver.driver_photo_url || null;
+  }catch(e){ BD.loaded = true; }
+}
+async function renderBadge(){
+  var box = $('#sp-in'); if(!box || !ROLE.driver) return;
+  if(!BD.loaded){ box.innerHTML = '<p class="hintline"><span class="spin"></span> N ap chaje badj ou…</p>'; await bdLoad(); box = $('#sp-in'); if(!box || spTab !== 'badge') return; }
+  var d = ROLE.driver, b = BD.row || {};
+  var opt = '<option value="">—</option>' + BD_GROUPS.map(function(g){ return '<option' + (b.blood_group === g ? ' selected' : '') + '>' + g + '</option>'; }).join('');
+  box.innerHTML =
+      '<div class="warn" style="margin-bottom:14px"><b>Enfo medikal yo prive.</b> Sèlman ou menm ak admin Zetwal ka wè yo. '
+    + 'Kliyan pa janm wè yo. Men yo parèt sou <b>badj enprime a</b> — pa kite l nan men moun ou pa konnen.</div>'
+    + '<div class="pf-av-row"><div class="pf-av-big" id="bd-ph">' + (BD.photo ? '<img src="' + esc(BD.photo) + '" alt="">' : esc(initial(d.name))) + '</div>'
+    + '<label class="btn btn-o" style="cursor:pointer">Foto badj<input type="file" id="bd-file" accept="image/*" style="display:none"></label></div>'
+    + '<div class="two"><div class="fld"><label for="bd-exp">Ane eksperyans</label><input type="number" id="bd-exp" min="0" max="60" inputmode="numeric" value="' + esc(b.experience_years == null ? '' : b.experience_years) + '"></div>'
+    + '<div class="fld"><label for="bd-bg">Gwoup san</label><select id="bd-bg">' + opt + '</select></div></div>'
+    + '<div class="fld"><label for="bd-bd">Dat nesans</label><input type="date" id="bd-bd" value="' + esc(b.birth_date || '') + '"></div>'
+    + '<div class="fld"><label for="bd-al">Alèji</label><input type="text" id="bd-al" maxlength="300" placeholder="Egz. penisilin — oswa ‘pa gen’" value="' + esc(b.allergies || '') + '"></div>'
+    + '<div class="fld"><label for="bd-co">Maladi oswa medikaman chak jou</label><input type="text" id="bd-co" maxlength="300" placeholder="Egz. dyabèt, opresyon — oswa ‘pa gen’" value="' + esc(b.conditions || '') + '"></div>'
+    + '<div class="two"><div class="fld"><label for="bd-en">Moun pou rele nan ijans</label><input type="text" id="bd-en" maxlength="80" value="' + esc(b.emergency_name || '') + '"></div>'
+    + '<div class="fld"><label for="bd-ep">Telefòn li</label><input type="tel" id="bd-ep" maxlength="30" value="' + esc(b.emergency_phone || '') + '"></div></div>'
+    + '<div class="fld"><label for="bd-er">Ki relasyon (madanm, frè, zanmi…)</label><input type="text" id="bd-er" maxlength="40" value="' + esc(b.emergency_rel || '') + '"></div>'
+    + '<button class="btn btn-g" id="bd-save" style="width:100%">Anrejistre badj mwen</button>'
+    + '<button class="btn btn-o" id="bd-print" style="width:100%;margin-top:8px"' + (BD.row ? '' : ' disabled') + '>Enprime badj mwen</button>'
+    + '<p class="hintline">Anrejistre anvan w enprime. Badj la gen yon bò kliyan (foto, plak) ak yon bò ijans (gwoup san, kontak).</p>';
+  $('#bd-file').addEventListener('change', bdPhoto);
+  $('#bd-save').addEventListener('click', bdSave);
+  $('#bd-print').addEventListener('click', bdPrint);
+}
+function bdResize(file, max){
+  return new Promise(function(ok, ko){
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function(){
+      var s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(function(b){ b ? ok(b) : ko(new Error('blob')); }, 'image/jpeg', .85);
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); ko(new Error('img')); };
+    img.src = url;
+  });
+}
+async function bdPhoto(e){
+  var f = e.target.files && e.target.files[0]; if(!f || !sb || !window._me) return;
+  var ph = $('#bd-ph'); if(ph) ph.innerHTML = '<span class="spin"></span>';
+  try{
+    var blob = await bdResize(f, 700);
+    var path = window._me.uid + '/badge-' + Date.now() + '.jpg';
+    var up = await sb.storage.from('avatars').upload(path, blob, { contentType:'image/jpeg', upsert:true });
+    if(up.error) throw up.error;
+    BD.photo = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+    if(ph) ph.innerHTML = '<img src="' + esc(BD.photo) + '" alt="">';
+    toast('Foto pare — peze « Anrejistre » pou kenbe l');
+  }catch(err){ if(ph) ph.innerHTML = BD.photo ? '<img src="' + esc(BD.photo) + '" alt="">' : esc(initial(ROLE.driver.name)); toast('Nou pa ka voye foto a kounye a'); }
+}
+async function bdSave(){
+  if(!sb || !ROLE.driver) return;
+  var v = function(id){ var e = $('#'+id); return e ? e.value.trim() : ''; };
+  var exp = v('bd-exp') === '' ? null : parseInt(v('bd-exp'), 10);
+  if(exp != null && (isNaN(exp) || exp < 0 || exp > 60)){ toast('Ane eksperyans lan pa bon'); return; }
+  var btn = $('#bd-save'); btn.disabled = true; btn.textContent = 'N ap anrejistre…';
+  var r = await sb.rpc('driver_badge_save', {
+    p_photo_url: BD.photo || null, p_experience: exp, p_blood: v('bd-bg') || null, p_birth: v('bd-bd') || null,
+    p_allergies: v('bd-al') || null, p_conditions: v('bd-co') || null,
+    p_em_name: v('bd-en') || null, p_em_phone: v('bd-ep') || null, p_em_rel: v('bd-er') || null
+  });
+  btn.disabled = false; btn.textContent = 'Anrejistre badj mwen';
+  if(r.error){ toast(/Dat nesans/.test(r.error.message || '') ? 'Dat nesans lan pa bon' : 'Nou pa ka anrejistre kounye a — eseye ankò'); return; }
+  BD.row = r.data; BD.cards = {}; toast('Badj ou anrejistre');
+  var p = $('#bd-print'); if(p) p.disabled = false;
+}
+function bdPrint(){
+  if(!BD.row || !ROLE.driver) return;
+  var d = ROLE.driver, b = BD.row, ph = BD.photo || b.photo_url || d.driver_photo_url;
+  var veh = [d.vehicle_color, d.vehicle_make].filter(Boolean).join(' ') || d.vehicle_type || '';
+  var age = bdAge(b.birth_date);
+  var old = $('#bdg-print'); if(old) old.remove();
+  var el = document.createElement('div'); el.id = 'bdg-print';
+  el.innerHTML =
+      '<div class="bdg-bar"><button type="button" class="btn btn-g" id="bdg-go">Enprime</button><button type="button" class="btn btn-o" id="bdg-x">Fèmen</button></div>'
+    + '<div class="bdg-sheet">'
+    +   '<div class="bdg-card bdg-f"><div class="bdg-h"><b>ZETWAL</b><span>Chofè sètifye</span></div>'
+    +     '<div class="bdg-m"><div class="bdg-ph">' + (ph ? '<img src="' + esc(ph) + '" alt="">' : esc(initial(d.name))) + '</div>'
+    +     '<div class="bdg-i"><div class="bdg-n">' + esc(d.name || '') + '</div>'
+    +       (veh ? '<div>' + esc(veh) + '</div>' : '')
+    +       (b.experience_years != null ? '<div>' + esc(b.experience_years) + ' an eksperyans</div>' : '')
+    +       (d.vehicle_plate ? '<div class="bdg-pl">' + esc(d.vehicle_plate) + '</div>' : '') + '</div></div>'
+    +     '<div class="bdg-ft">Badj ' + esc(bdNo()) + ' · zetwal.org</div></div>'
+    +   '<div class="bdg-card bdg-b"><div class="bdg-h bdg-red"><b>ENFO IJANS</b><span>' + esc(d.name || '') + '</span></div>'
+    +     '<div class="bdg-m"><div class="bdg-bl"><small>Gwoup san</small><b>' + esc(b.blood_group || '?') + '</b></div>'
+    +     '<div class="bdg-i">'
+    +       (age ? '<div>Laj : <b>' + esc(age) + ' an</b></div>' : '')
+    +       '<div>Alèji : <b>' + esc(b.allergies || 'pa endike') + '</b></div>'
+    +       '<div>Sante : <b>' + esc(b.conditions || 'pa endike') + '</b></div></div></div>'
+    +     '<div class="bdg-ft">Rele : <b>' + esc(b.emergency_name || '—') + (b.emergency_rel ? ' (' + esc(b.emergency_rel) + ')' : '') + ' · ' + esc(b.emergency_phone || '—') + '</b></div></div>'
+    + '</div>'
+    + '<p class="bdg-note">Koupe nan liy yo, epi plastifye. Bò gòch = kliyan, bò dwat = ijans. Pa kite badj la nan men moun ou pa konnen : li gen enfo medikal ou.</p>';
+  document.body.appendChild(el); document.body.classList.add('bdg-open');
+  var close = function(){ el.remove(); document.body.classList.remove('bdg-open'); };
+  $('#bdg-x').addEventListener('click', close);
+  $('#bdg-go').addEventListener('click', function(){ window.print(); });
+}
+
+/* ── Kliyan : kat chofè a (foto, plak, eksperyans) — pa gen anyen medikal ── */
+async function tbClient(o){
+  var host = $('#trk-card');
+  if(!host || !o || o._t !== 'ride' || !o.driver_uid || !sb) return;
+  var c = BD.cards[o.id];
+  if(c === undefined){
+    if(BD.pend[o.id]) return;
+    BD.pend[o.id] = true;
+    var failed = false;
+    try{ var r = await sb.rpc('taxi_driver_card', { p_ride: o.id }); if(r && r.error) failed = true; BD.cards[o.id] = (r && r.data) || null; }
+    catch(e){ failed = true; BD.cards[o.id] = null; }
+    if(failed){ delete BD.cards[o.id]; delete BD.pend[o.id]; return; }
+    delete BD.pend[o.id]; host = $('#trk-card'); c = BD.cards[o.id];
+    if(!host) return;
+  }
+  if(!c){ return; }
+  var bits = [];
+  if(c.certified) bits.push('✔ Chofè sètifye');
+  if(c.experience_years != null) bits.push(c.experience_years + ' an eksperyans');
+  if(c.badge_no) bits.push('Badj ' + c.badge_no);
+  host.innerHTML = bits.length ? '<div class="trk-bd">' + bits.map(function(t){ return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : '';
+  var av = document.querySelector('.trk-drv .av');
+  if(av && c.photo_url && !av.querySelector('img[src="' + c.photo_url.replace(/"/g,'') + '"]')) av.innerHTML = '<img src="' + esc(c.photo_url) + '" alt="">';
+}
 
 /* ── Chofè : kous ki disponib, epi kous pa m ── */
 var jobsAll = [];
@@ -7678,6 +7850,7 @@ function tlStop(){
   TL.map = null; TL.box = null; TL.rid = null; TL.st = null; TL.mk = {}; TL.phase = null; TL.txt = '';
 }
 async function tlAttach(o){
+  tbClient(o);
   var host = $('#trk-live');
   var active = o && o._t === 'ride' && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0 && o.from_lat;
   if(!host || !active){ if(TL.rid) tlStop(); return; }
