@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="ht">
 <head>
+<script>
+/* Mall : réservé aux administrateurs. Tout autre visiteur est renvoyé à l'accueil. */
+(function(){
+  var h=document.documentElement; h.style.visibility='hidden';
+  function out(){ location.replace('index.html'); }
+  try{
+    var t=null, raw=localStorage.getItem('sb-mzwibzvdcwapqrtbhxox-auth-token');
+    if(raw){ var j=JSON.parse(raw); t=(j&&j.access_token)||(j&&j.currentSession&&j.currentSession.access_token); }
+    if(!t) return out();
+    fetch('https://mzwibzvdcwapqrtbhxox.supabase.co/rest/v1/rpc/is_admin',{method:'POST',headers:{'Content-Type':'application/json','apikey':'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im16d2lienZkY3dhcHFydGJoeG94Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNzcxNTIsImV4cCI6MjA5MTc1MzE1Mn0.utazGnMswFOiArB66kfok7n2ds1Zr2wyVBRYVOFRT6c','Authorization':'Bearer '+t},body:'{}'})
+      .then(function(r){ return r.json(); }).then(function(v){ if(v===true) h.style.visibility=''; else out(); }).catch(out);
+  }catch(e){ out(); }
+})();
+</script>
 <script src="minor.js"></script>
   <link rel="icon" type="image/png" href="logo-s.png">
   <meta charset="UTF-8">
