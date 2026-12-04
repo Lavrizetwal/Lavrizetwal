@@ -181,8 +181,9 @@
   ];
 
   /* ── affichage ── */
-  var CSS = '.zg{display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:start}@media(max-width:820px){.zg{grid-template-columns:1fr}}'
-    + '.zg-nav{position:sticky;top:76px;max-height:calc(100vh - 100px);overflow:auto;border:1px solid var(--line);border-radius:var(--r-lg,14px);padding:10px;background:var(--surface)}'
+  var CSS = '.zg{display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:start}@media(max-width:820px){.zg{grid-template-columns:1fr}.zg-navd{position:static}.zg-nav{max-height:60vh}}'
+    + '.zg-navd summary{display:none;cursor:pointer;font-weight:700;padding:6px 4px;color:var(--text)}@media(max-width:820px){.zg-navd summary{display:block}.zg-navd:not([open])>.zg-nav{display:none}}'
+    + '.zg-navd{position:sticky;top:76px;align-self:start}.zg-nav{max-height:calc(100vh - 100px);overflow:auto;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--r-lg,14px);padding:10px;background:var(--surface)}'
     + '.zg-nav h6{margin:12px 6px 4px;font-size:.68rem;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}.zg-nav h6:first-child{margin-top:2px}'
     + '.zg-nav a{display:block;padding:6px 8px;border-radius:8px;color:var(--text);font-size:.85rem;cursor:pointer;text-decoration:none}.zg-nav a:hover{background:var(--surface-hover)}.zg-nav a.on{background:var(--gold-a14);color:var(--text)}'
     + '.zg-card{border:1px solid var(--line);border-radius:var(--r-lg,14px);background:var(--surface);padding:22px;margin-bottom:18px}'
@@ -227,10 +228,11 @@
     var nav = '<h6>Comprendre</h6>' + chs.map(function (c) { return '<a data-go="zg-' + c.id + '">' + esc(c.t) + '</a>'; }).join('')
       + groups.map(function (g) { return '<h6>' + esc(g) + '</h6>' + by[g].map(function (s) { return '<a data-go="zg-' + s.id + '">' + esc(s.t) + '</a>'; }).join(''); }).join('');
     var me = isA ? '' : '<div class="zg-me"><b>Votre accès.</b> Ce guide ne montre que les sections qui vous sont ouvertes (' + ss.length + '). Si une section manque, demandez à l\'administrateur de l\'ajouter à votre accès.</div>';
-    el.innerHTML = '<div class="zg"><nav class="zg-nav" aria-label="Sommaire du guide">' + nav + '</nav><div>' + me
+    el.innerHTML = '<div class="zg"><details class="zg-navd" open><summary>Sommaire du guide</summary><nav class="zg-nav" aria-label="Sommaire du guide">' + nav + '</nav></details><div>' + me
       + '<input type="search" class="input zg-search" id="zg-q" placeholder="Chercher dans le guide (ex. points, taux, commande)…" aria-label="Chercher dans le guide">'
       + '<div id="zg-list">' + chs.map(chap).join('') + ss.map(sec).join('') + '</div><div class="zg-empty" id="zg-none" hidden>Rien ne correspond à cette recherche.</div></div></div>';
     var q = el.querySelector('#zg-q');
+    var nd0 = el.querySelector('.zg-navd'); if (nd0 && window.matchMedia('(max-width:820px)').matches) nd0.open = false;
     q.addEventListener('input', function () {
       var v = q.value.trim().toLowerCase(), n = 0;
       el.querySelectorAll('.zg-card').forEach(function (c) { var ok = !v || c.getAttribute('data-k').indexOf(v) >= 0 || c.textContent.toLowerCase().indexOf(v) >= 0; c.hidden = !ok; if (ok) n++; });
@@ -239,7 +241,10 @@
     el.querySelectorAll('[data-go]').forEach(function (a) {
       a.addEventListener('click', function () {
         el.querySelectorAll('[data-go]').forEach(function (x) { x.classList.toggle('on', x === a); });
-        var t = document.getElementById(a.getAttribute('data-go')); if (t) { t.hidden = false; t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        var t = document.getElementById(a.getAttribute('data-go'));
+        if (q.value) { q.value = ''; q.dispatchEvent(new Event('input')); }
+        var nd = el.querySelector('.zg-navd'); if (nd && window.matchMedia('(max-width:820px)').matches) nd.open = false;
+        if (t) { t.hidden = false; setTimeout(function () { var tb = document.querySelector('.topbar'), off = (tb && tb.offsetHeight ? tb.offsetHeight : 64) + 14; window.scrollTo(0, Math.max(0, t.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0) - off)); }, 30); }
       });
     });
   }
