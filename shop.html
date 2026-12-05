@@ -2551,6 +2551,7 @@ function viewedAdd(key){
   var a = viewedGet().filter(function(k){ return k !== key; }); a.unshift(key);
   try{ localStorage.setItem(LS_VIEWED, JSON.stringify(a.slice(0, 12))); }catch(e){}
 }
+function isSpot(x){ return !!(x && x.spot_until && new Date(x.spot_until).getTime() > Date.now()); }
 function pourItem(p){
   var img = p.image_url ? '<img src="'+esc(p.image_url)+'" alt="" loading="lazy">' : '';
   return '<button type="button" class="pour-i" data-pk="'+esc(p._pi ? 'm:'+p.id_s : 'p:'+p.id)+'">'+img
@@ -2580,6 +2581,8 @@ function paintPour(){
   var box = $('#pour'); if(!box) return;
   if(F.q || F.cat || F.status !== 'all'){ box.innerHTML = ''; return; }
   var html = '', n = 0;
+  var spots = MKI.filter(function(x){ return isSpot(x) && pOpen(x._v); }).slice(0, 8);
+  if(spots.length) html += '<p class="pour-h">Ofri jou a</p><div class="pour-r" style="margin-bottom:14px">'+spots.map(function(x){ return pourItem(Object.assign({}, x, { _pi:true })); }).join('')+'</div>';
   CART.forEach(function(it){ n += it.qty; });
   html += habitHtml();
   if(n) html += '<div class="pour-b"><b>Ou gen '+n+' atik k ap tann nan panye a</b><button type="button" class="btn" id="pour-cart">Fini kòmand lan</button></div>';
@@ -2886,7 +2889,7 @@ async function loadMarketItems(){
     MKV.forEach(function(x){ VMAP[x.id] = x; });
     var ids = MKV.map(function(x){ return x.id; });
     if(!ids.length){ MKI = []; return; }
-    var it = await sb.from('partner_items').select('id,partner_id,category,name,description,price,image_url,gallery,available,available_at,is_service,position,created_at,age_min')
+    var it = await sb.from('partner_items').select('id,partner_id,category,name,description,price,image_url,gallery,available,available_at,is_service,position,created_at,age_min,spot_until')
       .in('partner_id', ids).or('available.eq.true,available_at.not.is.null').eq('status', 'approved').order('position').limit(300);
     if(it.error) throw it.error;
     await loadMarkup();
@@ -2915,6 +2918,7 @@ function pcard(x){
   if(x.category) metas.push('<span class="tagx">' + esc(x.category) + '</span>');
   if(x.age_min) metas.unshift('<span class="tagx gold">' + x.age_min + '+</span>');
   var socp = socialTag(x.id); if(socp) metas.unshift(socp);
+  if(isSpot(x)) metas.unshift('<span class="tagx hot">Ofri jou a</span>');
   metas.push('<span class="tagx">Livrezon</span>', '<span class="tagx">Retrè nan magazen</span>');
   return '<article class="pc" data-id="' + esc(x.id_s) + '" data-pi="1">'
     + '<div class="pc-img">' + (cover ? '<img src="' + esc(cover) + '" alt="' + esc(x.name || '') + '" loading="lazy">' : ICON_BOX)
@@ -3223,7 +3227,7 @@ async function smLoad(){
   var box = $('#sm-list'), pid = $('#sm-pk').value || SM.cur;
   box.innerHTML = '<p class="pd-note">K ap chaje…</p>';
   try{
-    var r = await sb.from('partner_items').select('id,name,price,category,image_url,gallery,status,available,available_at,ai_status,admin_note,created_at,review_kind,age_min,blurred')
+    var r = await sb.from('partner_items').select('id,name,price,category,image_url,gallery,status,available,available_at,ai_status,admin_note,created_at,review_kind,age_min,blurred,spot_until')
       .eq('partner_id', pid).order('created_at', { ascending:false }).limit(100);
     if(r.error) throw r.error; SM.items = r.data || [];
   }catch(e){ box.innerHTML = '<p class="pd-note">Pa t ka chaje pwodwi yo.</p>'; return; }
@@ -3239,7 +3243,7 @@ async function smLoad(){
       + (x.status === 'rejected' && x.admin_note ? '<br><span>' + esc(x.admin_note) + '</span>' : '')
       + '<div class="ac">'
         + (x.status === 'approved' ? '<button type="button" data-a="toggle">' + (x.available ? 'Pa disponib…' : 'Disponib kounye a') + '</button>' + (!x.available ? '<button type="button" data-a="eta">Chanje delè a</button>' : '') : '')
-        + '<button type="button" data-a="price">Chanje pri</button><button type="button" data-a="del">Efase</button></div></div></div>';
+        + (x.status === 'approved' && x.available ? '<button type="button" data-a="spot">' + (isSpot(x) ? 'Retire ofri jou a' : 'Mete l ofri jou a (24 è)') + '</button>' : '') + '<button type="button" data-a="price">Chanje pri</button><button type="button" data-a="del">Efase</button></div></div></div>';
   }).join('');
 }
 $('#sm-list').addEventListener('click', async function(ev){
@@ -3262,6 +3266,10 @@ $('#sm-list').addEventListener('click', async function(ev){
       var m2 = parseDelay(ans2); if(m2 == null){ toast('Mwen pa konprann delè a. Egzanp : 2 è oswa 3 jou'); return; }
       var r4 = await sb.rpc('partner_item_stock', { p_item:id, p_available:(m2 === 0), p_minutes:m2 }); if(r4.error || !(r4.data && r4.data.ok)) throw (r4.error || new Error('stock'));
       toast(m2 === 0 ? 'Atik la disponib kounye a' : 'Delè a chanje'); loadMarketItems();
+    } else if(a === 'spot'){
+      var on = !isSpot(x), rs = await sb.rpc('partner_item_spot', { p_item:id, p_on:on });
+      if(rs.error || !(rs.data && rs.data.ok)){ toast(rs.data && rs.data.error === 'not_public' ? 'Atik la dwe pibliye epi disponib' : 'Pa t mache — eseye ankò'); return; }
+      toast(on ? 'Atik la se ofri jou a pou 24 è' : 'Ofri jou a retire'); loadMarketItems();
     } else if(a === 'price'){
       var v = parseFloat(prompt('Nouvo pri (HTG) :', x.price)); if(!(v > 0)) return;
       var r2 = await sb.from('partner_items').update({ price:v }).eq('id', id); if(r2.error) throw r2.error;
