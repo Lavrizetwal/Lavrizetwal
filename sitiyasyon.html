@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sitiyasyon jounen an — Zetwal</title>
+<meta name="description" content="Yon nouvo sitiyasyon chak jou a 10 è : jwenn vòlè a nan kamera a. 5 nivo, estatistik reyèl.">
+<link rel="icon" type="image/png" href="logo-s.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#14234F;--bg-2:#101D43;--gold:#D4AF37;--gold-lt:#F0D98A;--g-45:rgba(212,175,55,.45);--ink:#fff;--ink-2:rgba(255,255,255,.78);--ink-3:rgba(255,255,255,.58);--line:rgba(255,255,255,.16);--ok:#34d399;--bad:#ff8a80;
+--serif:'Cormorant Garamond',Georgia,serif;--sans:'Montserrat',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.6;font-size:.95rem;-webkit-font-smoothing:antialiased}
+a{color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.wrap{max-width:820px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.top{position:sticky;top:0;z-index:5;background:rgba(20,35,79,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:56px;padding-bottom:0}
+.back{font-size:.72rem;font-weight:600;text-decoration:none;color:var(--ink-2);border:1px solid var(--line);padding:8px 14px;border-radius:99px}
+.back:hover{color:var(--gold);border-color:var(--g-45)}
+h1{font-family:var(--serif);font-size:clamp(1.8rem,6vw,2.6rem);line-height:1.1;margin:22px 0 6px}
+.sub{color:var(--ink-2);max-width:60ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chip{font-size:.74rem;font-weight:700;border:1px solid var(--g-45);color:var(--gold-lt);border-radius:99px;padding:4px 12px}
+.card{border:1px solid var(--line);background:var(--bg-2);border-radius:16px;padding:14px;margin-top:16px}
+.card h2{font-family:var(--serif);font-size:1.25rem;margin-bottom:8px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pick button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 1rem var(--sans);cursor:pointer}
+.pick button.on{background:var(--gold);color:#1b1503;border-color:var(--gold)}
+.pick button:disabled{opacity:.55;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.btn{font:700 .85rem var(--sans);padding:11px 20px;border-radius:12px;border:1px solid var(--gold);background:var(--gold);color:#1b1503;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.s{background:transparent;color:var(--gold-lt)}
+.msg{margin-top:16px;font-size:1.02rem}
+.msg strong{color:var(--gold-lt)}
+.ok{color:var(--ok)}.no{color:var(--bad)}
+.why{margin-top:10px;color:var(--ink-2);font-size:.88rem}
+.why li{margin:3px 0 3px 18px}
+.stat{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--g-45);font-weight:600}
+.small{font-size:.78rem;color:var(--ink-3);margin-top:10px}
+.pop{display:inline-block;animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="back" href="index.html" id="t-back">← Akèy</a><a class="back" href="edu.html" id="t-edu">Edu</a></div></header>
+<main class="wrap">
+  <h1 id="t-h">Sitiyasyon jounen an</h1>
+  <p class="sub" id="t-sub"></p>
+  <div class="chips" id="chips"></div>
+  <div id="app"><p class="small" id="loading">…</p></div>
+</main>
+<script src="zsit-draw.js"></script>
+<script>
+(function(){
+'use strict';
+var SB = 'https://mzwibzvdcwapqrtbhxox.supabase.co';
+var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im16d2lienZkY3dhcHFydGJoeG94Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNzcxNTIsImV4cCI6MjA5MTc1MzE1Mn0.utazGnMswFOiArB66kfok7n2ds1Zr2wyVBRYVOFRT6c';
+var FNKEY = 'sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85';
+var FBCFG = { apiKey:'AIzaSyAjCnmtvu0tqlsNDEtKraKBG79y12qYeCQ', authDomain:'lavrizetwal.firebaseapp.com', projectId:'lavrizetwal',
+  storageBucket:'lavrizetwal.firebasestorage.app', messagingSenderId:'291921316186', appId:'1:291921316186:web:f55e8b34526960df394b63' };
+var T = {
+ ht:{ back:'← Akèy', h:'Sitiyasyon jounen an', sub:'Yon nouvo sitiyasyon chak jou, a 10 è nan maten (lè Ayiti). Gade kamera a, konpare ak suspè yo, epi jwenn vòlè a.',
+   lv:'Nivo', of:'sou 5', cam:'Sa kamera a anrejistre', look:'Gade byen :', who:'Ki moun ki vòlè a ?', pick:'Chwazi yon suspè', go:'Konfime repons mwen',
+   ruler:'Montre wotè vòlè a', ruler2:'Kache liy lan', one:'Ou gen yon sèl chans chak jou. Rad yo ka chanje : se sa ki rete sou kò a ki konte.',
+   good:'Bravo ! Ou jwenn vòlè a.', bad:'Se pa sa fwa sa a.', right:'Bon repons lan :', why:'Eksplikasyon',
+   n:' moun te esye', pct:'% jwenn vrè repons lan', first:'Ou se youn nan premye moun ki reponn jodi a.', seen:' moun te deja reponn jodi a',
+   streak:' jou youn apre lòt', next:'Pwochen sitiyasyon nan', tomorrow:'Demen : nivo', share:'Pataje', copied:'Mesaj la kopye', err:'Pa ka verifye kounye a. Eseye ankò pita.',
+   expire:'Sitiyasyon sa a fini. Chaje paj la pou w wè nouvo a.', done:'Ou deja reponn sitiyasyon sa a.', off:'Pa gen sitiyasyon pou kounye a. Tounen pita.', login:'Konekte nan kont ou (Akèy) pou kenbe seri jou ou yo sou tout aparèy.' ,
+   sh1:'Sitiyasyon jounen an (nivo ', sh2:') — mwen jwenn vòlè a ✓', sh3:') — mwen pa jwenn li fwa sa a. Eseye w :' },
+ fr:{ back:'← Accueil', h:'La situation du jour', sub:'Une nouvelle situation chaque jour, à 10 h du matin (heure d\'Haïti). Regarde la caméra, compare avec les suspects et trouve le voleur.',
+   lv:'Niveau', of:'sur 5', cam:'Ce que la caméra a enregistré', look:'Observe :', who:'Qui est le voleur ?', pick:'Choisis un suspect', go:'Valider ma réponse',
+   ruler:'Montrer la taille du voleur', ruler2:'Cacher la ligne', one:'Une seule chance par jour. Les vêtements peuvent changer : seul ce qui reste sur le corps compte.',
+   good:'Bravo ! Tu as trouvé le voleur.', bad:'Raté cette fois.', right:'La bonne réponse :', why:'Explication',
+   n:' personnes ont essayé', pct:' % ont trouvé la bonne réponse', first:'Tu es l\'une des premières personnes à répondre aujourd\'hui.', seen:' personnes ont déjà répondu aujourd\'hui',
+   streak:' jours d\'affilée', next:'Prochaine situation dans', tomorrow:'Demain : niveau', share:'Partager', copied:'Message copié', err:'Vérification impossible pour le moment. Réessaie plus tard.',
+   expire:'Cette situation est terminée. Recharge la page pour voir la nouvelle.', done:'Tu as déjà répondu à cette situation.', off:'Pas de situation pour le moment. Reviens plus tard.', login:'Connecte-toi (Accueil) pour garder ta série sur tous tes appareils.',
+   sh1:'La situation du jour (niveau ', sh2:') — j\'ai trouvé le voleur ✓', sh3:') — raté cette fois. Essaie :' },
+ en:{ back:'← Home', h:'Today\'s situation', sub:'A new situation every day at 10 am (Haiti time). Watch the camera, compare with the suspects and find the thief.',
+   lv:'Level', of:'of 5', cam:'What the camera recorded', look:'Look at:', who:'Who is the thief?', pick:'Pick a suspect', go:'Confirm my answer',
+   ruler:'Show the thief\'s height', ruler2:'Hide the line', one:'One chance per day. Clothes can change: only what stays on the body counts.',
+   good:'Well done! You found the thief.', bad:'Not this time.', right:'The right answer:', why:'Explanation',
+   n:' people tried', pct:'% found the right answer', first:'You are one of the first to answer today.', seen:' people already answered today',
+   streak:' days in a row', next:'Next situation in', tomorrow:'Tomorrow: level', share:'Share', copied:'Message copied', err:'Cannot verify right now. Try again later.',
+   expire:'This situation is over. Reload the page to see the new one.', done:'You already answered this situation.', off:'No situation right now. Come back later.', login:'Sign in (Home) to keep your streak on all devices.',
+   sh1:'Today\'s situation (level ', sh2:') — I found the thief ✓', sh3:') — missed it this time. Try:' }
+};
+var LG = (document.documentElement.lang || 'ht').slice(0,2).toLowerCase(); if(!T[LG]) LG = 'en';
+function tt(k){ return T[LG][k]; }
+function $(i){ return document.getElementById(i); }
+function el(t, c, x){ var e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; }
+function sget(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function sset(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function seed(){ var s = sget('zs:seed'); if(!s){ s = Math.random().toString(36).slice(2,14) + Date.now().toString(36); sset('zs:seed', s); } return s; }
+$('t-back').textContent = tt('back'); $('t-h').textContent = tt('h'); $('t-sub').textContent = tt('sub'); document.title = tt('h') + ' — Zetwal';
+
+/* identité : Firebase → jeton « pont » Supabase (comme l'énigme). Sans compte : l'appareil compte quand même. */
+function loadScript(src){ return new Promise(function(res,rej){ var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+async function ensureFirebase(){
+  if(window.firebase && firebase.auth) return true;
+  try{ var B = 'https://www.gstatic.com/firebasejs/9.22.1/'; if(!window.firebase){ await loadScript(B + 'firebase-app-compat.js'); } if(!firebase.auth){ await loadScript(B + 'firebase-auth-compat.js'); } return !!(window.firebase && firebase.auth); }catch(e){ return false; }
+}
+function authUser(){
+  return new Promise(function(res){
+    var done = false, tm = setTimeout(function(){ if(!done){ done = true; res(null); } }, 5000);
+    ensureFirebase().then(function(ok){
+      if(!ok){ if(!done){ done = true; clearTimeout(tm); res(null); } return; }
+      try{ if(!firebase.apps.length) firebase.initializeApp(FBCFG);
+        var un = firebase.auth().onAuthStateChanged(function(u){ try{ un(); }catch(e){} if(!done){ done = true; clearTimeout(tm); res(u || null); } });
+      }catch(e){ if(!done){ done = true; clearTimeout(tm); res(null); } }
+    });
+  });
+}
+async function bridgeToken(u){
+  try{
+    var idt = await u.getIdToken();
+    var r = await fetch(SB + '/functions/v1/fb-exchange', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idt, 'apikey':FNKEY }, body:'{}' });
+    if(!r.ok) return null; var j = await r.json(); return (j && j.token) || null;
+  }catch(e){ return null; }
+}
+async function rpc(name, args, tok){
+  var r = await fetch(SB + '/rest/v1/rpc/' + name, { method:'POST', headers:{ 'Content-Type':'application/json', 'apikey':ANON, 'Authorization':'Bearer ' + (tok || ANON) }, body:JSON.stringify(args || {}) });
+  var j = null; try{ j = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error((j && (j.message || j.error)) || ('http ' + r.status));
+  return j;
+}
+
+var TOKEN = null, G = null, D = null, SEL = -1, RULER = false;
+function pad(n){ return (n < 10 ? '0' : '') + n; }
+function countdown(node, endMs){
+  function tick(){ var ms = Math.max(0, endMs - Date.now()), s = Math.floor(ms / 1000);
+    node.textContent = tt('next') + ' ' + pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); if(ms <= 0) clearInterval(iv); }
+  var iv = setInterval(tick, 1000); tick();
+}
+function statsLine(st, answered){
+  if(!st) return '';
+  if(answered && st.n >= 5) return st.n + tt('n') + ' · ' + Math.round(100 * st.ok / st.n) + tt('pct');
+  if(answered) return tt('first');
+  return st.n >= 5 ? (st.n + tt('seen')) : '';
+}
+
+function render(){
+  var app = $('app'); app.textContent = '';
+  var ch = $('chips'); ch.textContent = '';
+  ch.appendChild(el('span', 'chip', tt('lv') + ' ' + G.lv + ' ' + tt('of') + ' · ' + '★'.repeat(G.lv) + '☆'.repeat(5 - G.lv)));
+  if(G.streak > 0) ch.appendChild(el('span', 'chip', '🔥 ' + G.streak + tt('streak')));
+  if(G.next_lv) ch.appendChild(el('span', 'chip', tt('tomorrow') + ' ' + G.next_lv));
+  var ans = G.answered;
+  var c1 = el('div', 'card'); c1.appendChild(el('h2', '', tt('cam')));
+  var sc = el('div'); sc.innerHTML = ZSitDraw.scene(D, (new Date(G.day).getDate() * 7) % 13); c1.appendChild(sc);
+  if(!ans && G.lv <= 2){ c1.appendChild(el('p', 'small', tt('look') + ' ' + ZSitDraw.hintKeys(D, LG) + '.')); }
+  app.appendChild(c1);
+  var c2 = el('div', 'card'); c2.appendChild(el('h2', '', tt('who')));
+  var box = el('div', 'scroll'); c2.appendChild(box);
+  var pick = el('div', 'pick'); pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', tt('pick'));
+  var btns = [];
+  D.suspects.forEach(function(p, i){ var b = el('button', '', String.fromCharCode(65 + i)); b.type = 'button'; b.setAttribute('aria-label', tt('pick') + ' ' + String.fromCharCode(65 + i));
+    b.onclick = function(){ choose(i); }; pick.appendChild(b); btns.push(b); });
+  var row = el('div', 'row'), go = el('button', 'btn', tt('go')); go.type = 'button'; go.disabled = true;
+  var rl = el('button', 'btn s', tt('ruler')); rl.type = 'button';
+  row.appendChild(go); row.appendChild(rl);
+  var out = el('div', 'msg'); out.setAttribute('aria-live', 'polite');
+  c2.appendChild(pick); c2.appendChild(row); c2.appendChild(el('p', 'small', tt('one'))); c2.appendChild(out);
+  app.appendChild(c2);
+  var seen = statsLine(G.stats, !!ans); if(seen && !ans) c2.appendChild(el('p', 'small', seen));
+
+  function paint(){
+    var o = {};
+    if(ans){ o.ok = ans.answer; if(!ans.ok) o.bad = ans.pick; } else if(SEL >= 0){ o.sel = SEL; }
+    if(RULER) o.line = D.culprit.h;
+    box.innerHTML = ZSitDraw.lineup(D, o);
+    Array.prototype.forEach.call(box.querySelectorAll('g[data-i]'), function(g){ g.onclick = function(){ if(!ans) choose(parseInt(g.getAttribute('data-i'), 10)); }; });
+    btns.forEach(function(b, i){ b.classList.toggle('on', SEL === i && !ans); b.disabled = !!ans; });
+    go.disabled = !!ans || SEL < 0; go.hidden = !!ans;
+    rl.textContent = RULER ? tt('ruler2') : tt('ruler');
+  }
+  function choose(i){ if(ans) return; SEL = i; paint(); }
+  rl.onclick = function(){ RULER = !RULER; paint(); };
+  function result(a, st, streak, logged){
+    out.textContent = '';
+    var l = el('div'); var s = el('strong', a.ok ? 'ok pop' : 'no', a.ok ? tt('good') : tt('bad')); l.appendChild(s); out.appendChild(l);
+    var ex = ZSitDraw.explain(D, a.answer, LG);
+    if(!a.ok){ out.appendChild(el('div', 'why', tt('right') + ' ' + String.fromCharCode(65 + a.answer))); }
+    var w = el('div', 'why'); w.appendChild(el('strong', '', tt('why') + ' : ')); w.appendChild(document.createTextNode(ex.head));
+    var ul = el('ul'); ex.lines.forEach(function(t){ ul.appendChild(el('li', '', t)); }); w.appendChild(ul); w.appendChild(el('div', 'small', ex.hint)); out.appendChild(w);
+    var sl = statsLine(st, true); if(sl) out.appendChild(el('div', 'stat', sl));
+    if(streak > 0) out.appendChild(el('div', 'stat', '🔥 ' + streak + tt('streak')));
+    var cd = el('p', 'small'); out.appendChild(cd); countdown(cd, new Date(G.ends_at).getTime());
+    var sh = el('button', 'btn s', tt('share')); sh.type = 'button'; sh.style.marginTop = '10px';
+    sh.onclick = function(){
+      var msg = tt('sh1') + G.lv + (a.ok ? tt('sh2') : tt('sh3')) + ' https://zetwal.org/sitiyasyon.html';
+      if(navigator.share){ navigator.share({ title:'Zetwal', text:msg }).catch(function(){}); }
+      else if(navigator.clipboard){ navigator.clipboard.writeText(msg).then(function(){ sh.textContent = tt('copied'); }, function(){}); }
+    };
+    out.appendChild(sh);
+    if(!logged) out.appendChild(el('p', 'small', tt('login')));
+    sset('zs:done', G.day);
+  }
+  go.onclick = async function(){
+    if(SEL < 0 || ans) return; go.disabled = true; out.textContent = '…';
+    var r;
+    try{ r = await rpc('zs_answer', { p_day:G.day, p_pick:SEL, p_seed:seed() }, TOKEN); }catch(e){ out.textContent = tt('err'); go.disabled = false; return; }
+    if(!r || !r.ok){ out.textContent = r && r.error === 'expire' ? tt('expire') : r && r.error === 'deja' ? tt('done') : tt('err'); if(r && r.error === 'deja'){ sset('zs:done', G.day); } return; }
+    ans = { pick:SEL, ok:r.correct, answer:r.answer }; G.stats = r.stats; paint(); result(ans, r.stats, r.streak, r.logged);
+  };
+  paint();
+  if(ans){ result(ans, G.stats, G.streak, G.logged); }
+}
+
+(async function start(){
+  var u = await authUser(); if(u) TOKEN = await bridgeToken(u);
+  try{ G = await rpc('zs_get', { p_seed:seed() }, TOKEN); }catch(e){ $('app').textContent = tt('err'); return; }
+  if(!G || !G.on){ $('app').textContent = tt('off'); return; }
+  D = ZSitDraw.decode(G.spec); render();
+})();
+})();
+</script>
+</body>
+</html>
