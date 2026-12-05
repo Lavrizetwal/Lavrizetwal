@@ -2622,8 +2622,17 @@ function socialTag(id){
   var n = SOCIAL[id]; if(!n) return '';
   return (n >= 5 && n === SOCIAL_MAX ? '<span class="tagx hot">Pi komande</span>' : '') + '<span class="tagx hot">' + n + ' moun te komande l</span>';
 }
+var RATINGS = {};
+function ratingTag(pid){
+  var r = RATINGS[pid]; if(!r || !(r.n >= 3)) return '';
+  return '<span class="tagx hot">★ ' + String(r.a).replace('.', ',') + ' · ' + r.n + ' avi</span>';
+}
 function loadSocial(){
   if(!sb) return;
+  sb.rpc('shop_partner_ratings').then(function(r){
+    if(r.error || !r.data || typeof r.data !== 'object') return;
+    RATINGS = r.data; try{ paint(); }catch(e){}
+  }).catch(function(){});
   sb.rpc('shop_social').then(function(r){
     if(r.error || !r.data || typeof r.data !== 'object') return;
     SOCIAL = r.data; SOCIAL_MAX = 0;
@@ -2918,6 +2927,7 @@ function pcard(x){
   if(x.category) metas.push('<span class="tagx">' + esc(x.category) + '</span>');
   if(x.age_min) metas.unshift('<span class="tagx gold">' + x.age_min + '+</span>');
   var socp = socialTag(x.id); if(socp) metas.unshift(socp);
+  var rtg = ratingTag(x.partner_id); if(rtg) metas.unshift(rtg);
   if(isSpot(x)) metas.unshift('<span class="tagx hot">Ofri jou a</span>');
   metas.push('<span class="tagx">Livrezon</span>', '<span class="tagx">Retrè nan magazen</span>');
   return '<article class="pc" data-id="' + esc(x.id_s) + '" data-pi="1">'
