@@ -2063,6 +2063,9 @@ tbody tr:last-child td{border-bottom:none}
           <input type="text" id="pu-q" class="input" placeholder="Nom, e-mail ou téléphone du compte" style="min-width:250px;display:none" oninput="puFind()" autocomplete="off">
         </div>
         <div id="pu-found" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
+        <div class="fld" style="margin-top:12px"><label for="pu-tpl">Modèle de saison (facultatif, modifiable)</label>
+          <select id="pu-tpl" class="input" onchange="puTpl()"><option value="">— Écrire mon propre message —</option>
+            <option value="noel">Noël : cadeaux et courses</option><option value="nan">Nouvel An</option><option value="rentree">Rentrée des classes</option><option value="fete">Fête (Jour des Mères, Saint-Valentin…)</option><option value="panier">Rappel : articles dans le panier</option></select></div>
         <div class="fld" style="margin-top:12px"><label for="pu-t">Titre <span id="pu-tc" style="color:var(--muted)">0 / 80</span></label>
           <input type="text" id="pu-t" class="input" maxlength="80" oninput="puCount()" placeholder="Ex. : Votre linge est prêt"></div>
         <div class="fld" style="margin-top:10px"><label for="pu-b">Message <span id="pu-bc" style="color:var(--muted)">0 / 180</span></label>
@@ -4133,6 +4136,15 @@ let PU_UID=null;
 const PU_AUD={all:'Tout le monde',users:'Comptes connectés',drivers:'Chauffeurs',partners:'Partenaires',admins:'Admins',user:'Un compte'};
 const PU_SET=[['zp_on','Notifications push (interrupteur général)'],['zp_events','Notifications de service (linge prêt, course, commande, candidature)'],['zp_enigme','Énigmes (4 par jour)'],['zp_savais','« Le savais-tu ? » (toutes les 4 h)'],['zp_streak','Rappel de série du défi du jour (18 h)'],['zp_citation','Citation du jour (08 h)']];
 window.puAud=()=>{ const one=document.getElementById('pu-aud').value==='user'; document.getElementById('pu-q').style.display=one?'':'none'; if(!one){ PU_UID=null; document.getElementById('pu-found').textContent=''; } };
+const PU_TPL={
+  noel:['Noël approche sur Zetwal','Des idées de cadeaux et de quoi préparer la fête : passez voir le Shop.','/shop'],
+  nan:['Bonne année de la part de Zetwal','Merci d\'être avec nous. Passez voir ce qui est nouveau au Shop.','/shop'],
+  rentree:['C\'est la rentrée','Fournitures et essentiels pour bien démarrer : retrouvez-les au Shop.','/shop'],
+  fete:['Une attention pour la fête','Offrez un petit quelque chose : le Shop est ouvert, livraison à Gonaïves.','/shop'],
+  panier:['Votre panier vous attend','Vous avez laissé des articles au Shop. Terminez votre commande quand vous voulez.','/shop']
+};
+window.puTpl=()=>{ const k=document.getElementById('pu-tpl').value, t=PU_TPL[k]; if(!t) return;
+  document.getElementById('pu-t').value=t[0]; document.getElementById('pu-b').value=t[1]; document.getElementById('pu-u').value=t[2]; puCount(); };
 window.puCount=()=>{ document.getElementById('pu-tc').textContent=document.getElementById('pu-t').value.length+' / 80'; document.getElementById('pu-bc').textContent=document.getElementById('pu-b').value.length+' / 180'; };
 let puTm=null;
 window.puFind=()=>{ clearTimeout(puTm); puTm=setTimeout(async()=>{
