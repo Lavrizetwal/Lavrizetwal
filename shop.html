@@ -957,6 +957,8 @@ footer small{font-size:.54rem;letter-spacing:1.8px;text-transform:uppercase;colo
 .tagx{font-size:.53rem;letter-spacing:1.2px;text-transform:uppercase;padding:4px 9px;border-radius:99px;
   border:1px solid var(--line);color:var(--ink-3)}
 .tagx.gold{border-color:var(--g-14);color:var(--gold-ink)}
+.tagx.hot{border-color:var(--gold-ink);color:var(--gold-ink);font-weight:700}
+.tagx.warn{border-color:var(--bad);color:var(--bad);font-weight:700}
 .pc-acts{display:flex;gap:7px;margin-top:auto;padding-top:12px}
 .mini{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 10px;
   border-radius:5px;font-family:var(--sans);font-size:.6rem;font-weight:700;letter-spacing:1.2px;
@@ -2527,6 +2529,22 @@ function skeleton(n){
 }
 var ICON_BOX = '<svg class="none" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 41 15v18L24 42 7 33V15L24 6Z"/><path d="M7 15l17 9 17-9M24 24v18"/></svg>';
 
+/* Preuve sociale réelle : nombre de personnes différentes ayant commandé un article en 30 jours (affiché dès 3 personnes, jamais inventé) */
+var SOCIAL = {}, SOCIAL_MAX = 0;
+function socialTag(id){
+  var n = SOCIAL[id]; if(!n) return '';
+  return (n >= 5 && n === SOCIAL_MAX ? '<span class="tagx hot">Pi komande</span>' : '') + '<span class="tagx hot">' + n + ' moun te komande l</span>';
+}
+function loadSocial(){
+  if(!sb) return;
+  sb.rpc('shop_social').then(function(r){
+    if(r.error || !r.data || typeof r.data !== 'object') return;
+    SOCIAL = r.data; SOCIAL_MAX = 0;
+    Object.keys(SOCIAL).forEach(function(k){ SOCIAL_MAX = Math.max(SOCIAL_MAX, Number(SOCIAL[k]) || 0); });
+    try{ paint(); }catch(e){}
+  }).catch(function(){});
+}
+
 async function loadProducts(){
   $('#grid').innerHTML = skeleton(8);
   await loadSettings();
@@ -2540,6 +2558,7 @@ async function loadProducts(){
       return p;
     });
     buildCats(); paintLive(); paint();
+    loadSocial();
     openFromLink();
   }catch(e){
     $('#grid').innerHTML = '<div class="empty"><svg viewBox="0 0 24 24"><path d="M12 8v5m0 3.5v.1"/>'
@@ -2657,7 +2676,8 @@ function card(p){
   var d = s==='coming' ? daysLeft(p) : null;
   var metas = [];
   if(p.category) metas.push('<span class="tagx">'+esc(p.category)+'</span>');
-  if(s==='ok' && p.stock_quantity) metas.push('<span class="tagx gold">'+p.stock_quantity+' an stòk</span>');
+  var soc = socialTag(p.id); if(soc) metas.push(soc);
+  if(s==='ok' && p.stock_quantity) metas.push(p.stock_quantity <= 5 ? '<span class="tagx warn">Rès sèlman '+p.stock_quantity+'</span>' : '<span class="tagx gold">'+p.stock_quantity+' an stòk</span>');
   if(s==='coming' && d!==null) metas.push('<span class="tagx gold">'+(d>0?'Nan '+d+' jou':'Byen vit')+'</span>');
   if(p.delivery_available) metas.push('<span class="tagx">Livrab</span>');
   if(window.ZHours && ZSHOPV && ZHours.state(ZSHOPV).state !== 'open') metas.push('<span class="tagx" style="color:var(--bad)">Zetwal : ' + esc(ZHours.badge(ZSHOPV).text.toLowerCase()) + '</span>');
@@ -2809,6 +2829,7 @@ function pcard(x){
   var metas = [];
   if(x.category) metas.push('<span class="tagx">' + esc(x.category) + '</span>');
   if(x.age_min) metas.unshift('<span class="tagx gold">' + x.age_min + '+</span>');
+  var socp = socialTag(x.id); if(socp) metas.unshift(socp);
   metas.push('<span class="tagx">Livrezon</span>', '<span class="tagx">Retrè nan magazen</span>');
   return '<article class="pc" data-id="' + esc(x.id_s) + '" data-pi="1">'
     + '<div class="pc-img">' + (cover ? '<img src="' + esc(cover) + '" alt="' + esc(x.name || '') + '" loading="lazy">' : ICON_BOX)
