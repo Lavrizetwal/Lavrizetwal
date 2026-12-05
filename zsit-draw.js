@@ -247,5 +247,203 @@ function explain(d, ans, lang){
 }
 function hintKeys(d, lang){ var T = tx(lang); return d.clues.map(function(k){ return T[k]; }).join(', '); }
 
-window.ZSitDraw = { decode:decode, scene:scene, lineup:lineup, explain:explain, hintKeys:hintKeys, KEYS:KEYS };
+
+/* ══════════════ Autres types de situations ══════════════ */
+var NAMES = ['Jan','Mari','Pòl','Rozmina','Lukas','Fedlin','Wilner','Ketlin'];
+var AVC = ['#3b6fb6','#c0392b','#2e8b57','#e0b100','#7d3c98','#e67e22','#16a085','#d35476'];
+var OCOL = ['#d62828','#2f6fd1','#2a9d4a','#f2c318','#7d3c98','#f08a1c'];
+var DCOL = ['#d62828','#f08a1c','#2f6fd1','#1fa3a3','#2a9d4a','#9acd32','#7d3c98','#e75480'];
+var TT = {
+  ht:{ oddQ:'Ki sa ki pa menm ak lòt yo ?', oddT:'Gade byen fòm yo', liarT:'Istwa a', rankT:'Endis yo', diffT:'Avan ak apre', diffQ:'Ki objè ki chanje ?',
+       liarRule:function(T,n){ return 'Egzakteman ' + T + ' sou ' + n + ' deklarasyon yo vre. Lòt yo se manti.'; },
+       th:['Yon vaz kraze nan salon an.','Gato a disparèt sou tab la.','Limyè a rete limen nan lanwit.','Pòt galeri a rete louvri.','Boutèy dlo a vide nan frijidè a.','Kaye a gen yon dechire.'],
+       thq:['Ki moun ki kraze l ?','Ki moun ki manje l ?','Ki moun ki bliye etenn li ?','Ki moun ki bliye fèmen l ?','Ki moun ki bwè l ?','Ki moun ki dechire l ?'],
+       isIt:function(N){ return 'Se ' + N + ' ki fè l.'; }, notIt:function(N){ return 'Se pa ' + N + ' ki fè l.'; }, notMe:'Se pa mwen ki fè l.',
+       rth:['Se yon liy devan labank la.','Se yon kous nan lari a.','Se yon liy nan mache a.','Se yon ranje sou ban an.'],
+       rq:function(k){ return 'Ki moun ki nan pozisyon ' + k + ' (1 = premye) ?'; },
+       cl:[function(a,b){ return a + ' pi devan ' + b + '.'; }, function(a,b){ return a + ' dirèkteman devan ' + b + '.'; }, function(a,k){ return a + ' nan pozisyon ' + k + '.'; },
+           function(a){ return a + ' pa premye.'; }, function(a){ return a + ' pa dènye.'; }, function(a,b){ return a + ' ak ' + b + ' pa kole.'; },
+           function(a,b){ return 'Gen egzakteman yon moun ant ' + a + ' ak ' + b + ', ' + a + ' devan.'; }],
+       at:['fòm','koulè','ranpli','oryantasyon','kantite pwen'], cn:['wouj','ble','vèt','jòn','mòv','zoranj'], fl:['plen','vid'], rt:['0°','90°','180°','270°'],
+       mk:function(n){ return n + ' pwen'; }, sh:['triyang','flèch','demi-wonn','ègzat L','etwal','kare koupe'],
+       odd:function(L,at,v,w){ return 'Tout lòt yo gen ' + at + ' : ' + v + '. ' + L + ' gen ' + at + ' : ' + w + '.'; },
+       liarH:function(X,T){ return 'Si ' + X + ' se koupab la, egzakteman ' + T + ' deklarasyon vre.'; }, vre:' vre',
+       rankH:function(X,k){ return X + ' nan pozisyon ' + k + ' nan tout lòd posib yo.'; }, rankEx:'Yon lòd posib :',
+       dm:'dispari', dc:'chanje koulè', ds:'chanje fòm', dz:'pi piti', dh:function(i,w){ return 'Objè ' + i + ' ' + w + '.'; }, av:'Avan', ap:'Apre' },
+  fr:{ oddQ:'Lequel n\'est pas comme les autres ?', oddT:'Observe bien les formes', liarT:'L\'histoire', rankT:'Les indices', diffT:'Avant et après', diffQ:'Quel objet a changé ?',
+       liarRule:function(T,n){ return 'Exactement ' + T + ' déclaration(s) sur ' + n + ' sont vraies. Les autres sont des mensonges.'; },
+       th:['Un vase est cassé dans le salon.','Le gâteau a disparu de la table.','La lumière est restée allumée toute la nuit.','La porte de la véranda est restée ouverte.','La bouteille d\'eau est vide dans le frigo.','Le cahier est déchiré.'],
+       thq:['Qui l\'a cassé ?','Qui l\'a mangé ?','Qui a oublié de l\'éteindre ?','Qui a oublié de la fermer ?','Qui l\'a bue ?','Qui l\'a déchiré ?'],
+       isIt:function(N){ return 'C\'est ' + N + '.'; }, notIt:function(N){ return 'Ce n\'est pas ' + N + '.'; }, notMe:'Ce n\'est pas moi.',
+       rth:['C\'est une file devant la banque.','C\'est une course dans la rue.','C\'est une file au marché.','C\'est une rangée sur le banc.'],
+       rq:function(k){ return 'Qui est à la position ' + k + ' (1 = premier) ?'; },
+       cl:[function(a,b){ return a + ' est devant ' + b + '.'; }, function(a,b){ return a + ' est juste devant ' + b + '.'; }, function(a,k){ return a + ' est à la position ' + k + '.'; },
+           function(a){ return a + ' n\'est pas premier.'; }, function(a){ return a + ' n\'est pas dernier.'; }, function(a,b){ return a + ' et ' + b + ' ne sont pas côte à côte.'; },
+           function(a,b){ return 'Il y a exactement une personne entre ' + a + ' et ' + b + ', ' + a + ' devant.'; }],
+       at:['forme','couleur','remplissage','orientation','nombre de points'], cn:['rouge','bleu','vert','jaune','violet','orange'], fl:['plein','vide'], rt:['0°','90°','180°','270°'],
+       mk:function(n){ return n + ' point(s)'; }, sh:['triangle','flèche','demi-disque','équerre L','étoile','carré à encoche'],
+       odd:function(L,at,v,w){ return 'Tous les autres ont ' + at + ' : ' + v + '. ' + L + ' a ' + at + ' : ' + w + '.'; },
+       liarH:function(X,T){ return 'Si ' + X + ' est le coupable, exactement ' + T + ' déclaration(s) sont vraies.'; }, vre:' vraie(s)',
+       rankH:function(X,k){ return X + ' est à la position ' + k + ' dans tous les ordres possibles.'; }, rankEx:'Un ordre possible :',
+       dm:'a disparu', dc:'a changé de couleur', ds:'a changé de forme', dz:'est plus petit', dh:function(i,w){ return 'L\'objet ' + i + ' ' + w + '.'; }, av:'Avant', ap:'Après' },
+  en:{ oddQ:'Which one is not like the others?', oddT:'Look closely at the shapes', liarT:'The story', rankT:'The clues', diffT:'Before and after', diffQ:'Which object changed?',
+       liarRule:function(T,n){ return 'Exactly ' + T + ' of the ' + n + ' statements are true. The others are lies.'; },
+       th:['A vase is broken in the living room.','The cake vanished from the table.','The light stayed on all night.','The porch door was left open.','The water bottle in the fridge is empty.','The notebook is torn.'],
+       thq:['Who broke it?','Who ate it?','Who forgot to turn it off?','Who forgot to close it?','Who drank it?','Who tore it?'],
+       isIt:function(N){ return 'It was ' + N + '.'; }, notIt:function(N){ return 'It was not ' + N + '.'; }, notMe:'It was not me.',
+       rth:['A line in front of the bank.','A race down the street.','A line at the market.','A row on the bench.'],
+       rq:function(k){ return 'Who is in position ' + k + ' (1 = first)?'; },
+       cl:[function(a,b){ return a + ' is ahead of ' + b + '.'; }, function(a,b){ return a + ' is right in front of ' + b + '.'; }, function(a,k){ return a + ' is in position ' + k + '.'; },
+           function(a){ return a + ' is not first.'; }, function(a){ return a + ' is not last.'; }, function(a,b){ return a + ' and ' + b + ' are not next to each other.'; },
+           function(a,b){ return 'Exactly one person stands between ' + a + ' and ' + b + ', with ' + a + ' in front.'; }],
+       at:['shape','color','fill','orientation','number of dots'], cn:['red','blue','green','yellow','purple','orange'], fl:['solid','hollow'], rt:['0°','90°','180°','270°'],
+       mk:function(n){ return n + ' dot(s)'; }, sh:['triangle','arrow','half disc','L bracket','star','notched square'],
+       odd:function(L,at,v,w){ return 'All the others have ' + at + ': ' + v + '. ' + L + ' has ' + at + ': ' + w + '.'; },
+       liarH:function(X,T){ return 'If ' + X + ' is guilty, exactly ' + T + ' statement(s) are true.'; }, vre:' true',
+       rankH:function(X,k){ return X + ' is in position ' + k + ' in every possible order.'; }, rankEx:'One possible order:',
+       dm:'is missing', dc:'changed color', ds:'changed shape', dz:'is smaller', dh:function(i,w){ return 'Object ' + i + ' ' + w + '.'; }, av:'Before', ap:'After' }
+};
+function T2(l){ return TT[l] || TT.en; }
+function rotp(deg){ return 'rotate(' + deg + ')'; }
+
+/* Intrus : formes. a = [shape,color,fill,rot,marks] */
+function glyph(a, cx, cy, k){
+  var P = ['M0 -20L18 16L-18 16Z','M-18 -6H2V-16L20 0L2 16V6H-18Z','M-18 10A18 18 0 0 1 18 10Z','M-16 -18H-4V6H16V18H-16Z','','M-16 -16H4V-4H16V16H-16Z'][a[0]], col = OCOL[a[1]];
+  if(a[0] === 4){ var i, d = ''; for(i = 0; i < 10; i++){ var rr = i % 2 ? 9 : 20, an = -Math.PI / 2 + i * Math.PI / 5; d += (i ? 'L' : 'M') + r1(rr * Math.cos(an)) + ' ' + r1(rr * Math.sin(an)); } P = d + 'Z'; }
+  var s = '<g transform="translate(' + cx + ' ' + cy + ') scale(' + k + ') ' + rotp(a[3] * 90) + '">'
+        + '<path d="' + P + '" fill="' + (a[2] ? 'none' : col) + '" stroke="' + col + '" stroke-width="' + (a[2] ? 4 : 1.5) + '" stroke-linejoin="round"/>';
+  var m = a[4] + 1, j;
+  for(j = 0; j < m; j++){ s += '<circle cx="' + r1((j - (m - 1) / 2) * 8) + '" cy="2" r="2.6" fill="' + (a[2] ? col : '#fff') + '" stroke="#111" stroke-opacity=".5" stroke-width=".7"/>'; }
+  return s + '</g>';
+}
+function optsSvgGrid(d, o, cell, cols, cellFn, aria){
+  var n = d.n, rows = Math.ceil(n / cols), W = cols * cell + 16, H = rows * (cell + 26) + 10;
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="' + aria + '" style="display:block;width:100%;max-width:' + W + 'px;height:auto;background:#1a2340;border-radius:10px">', i;
+  for(i = 0; i < n; i++){
+    var cx = 8 + (i % cols) * cell + cell / 2, cy = 8 + Math.floor(i / cols) * (cell + 26) + cell / 2, st = '', x0 = cx - cell / 2 + 3, y0 = cy - cell / 2 + 1;
+    var fillc = o.ok === i ? ['#2a9d4a', '#34d399'] : o.bad === i ? ['#d62828', '#ff8a80'] : o.sel === i ? ['#f0d98a', '#f0d98a'] : null;
+    if(fillc) st = '<rect x="' + x0 + '" y="' + y0 + '" width="' + (cell - 6) + '" height="' + (cell + 22) + '" rx="10" fill="' + fillc[0] + '" fill-opacity=".2" stroke="' + fillc[1] + '" stroke-width="2.5"/>';
+    s += '<g data-i="' + i + '" style="cursor:pointer">' + st + cellFn(i, cx, cy)
+       + '<circle cx="' + cx + '" cy="' + (cy + cell / 2 + 10) + '" r="12" fill="#dfe6f5"/><text x="' + cx + '" y="' + (cy + cell / 2 + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#1a2340" font-family="system-ui,sans-serif">' + (i + 1) + '</text>'
+       + '<rect x="' + x0 + '" y="' + y0 + '" width="' + (cell - 6) + '" height="' + (cell + 22) + '" fill="transparent"/></g>';
+  }
+  return s + '</svg>';
+}
+
+/* Changement : objets sur une étagère. it = [icon, color, size(1|0)] */
+function item(it, cx, base){
+  var c = DCOL[it[1]], k = it[2] ? 1 : .68, s = '<g transform="translate(' + cx + ' ' + base + ') scale(' + k + ')">';
+  switch(it[0]){
+    case 0: s += '<circle cx="0" cy="-20" r="19" fill="' + c + '"/><path d="M0 -38q2 -9 10 -10" stroke="#2a6a2a" stroke-width="3" fill="none"/>'; break;
+    case 1: s += '<rect x="-9" y="-50" width="18" height="50" rx="5" fill="' + c + '"/><rect x="-4" y="-62" width="8" height="14" fill="' + c + '"/><rect x="-5" y="-66" width="10" height="5" fill="#ddd"/>'; break;
+    case 2: s += '<path d="M-17 -34H17L13 0H-13Z" fill="' + c + '"/><path d="M17 -28q16 2 12 16q-3 8 -14 6" fill="none" stroke="' + c + '" stroke-width="4"/>'; break;
+    case 3: s += '<rect x="-22" y="-34" width="44" height="34" fill="' + c + '"/><path d="M-22 -34L-14 -42H30L22 -34M0 -34V0" stroke="#0003" stroke-width="2" fill="none"/>'; break;
+    case 4: s += '<path d="M0 -58L18 0H-18Z" fill="' + c + '"/><path d="M-8 -22H8" stroke="#0003" stroke-width="3"/>'; break;
+    default: s += '<rect x="-16" y="-44" width="32" height="44" rx="8" fill="' + c + '" fill-opacity=".85"/><rect x="-12" y="-52" width="24" height="9" rx="2" fill="#bbb"/>';
+  }
+  return s + '</g>';
+}
+function shelf(arr, W, withNums, o){
+  var n = arr.length, step = (W - 20) / n, base = 86, s = '<svg viewBox="0 0 ' + W + ' 112" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;background:#1a2340;border-radius:10px">'
+    + '<rect x="6" y="' + base + '" width="' + (W - 12) + '" height="8" rx="3" fill="#7a6040"/>', i;
+  for(i = 0; i < n; i++){
+    var cx = 10 + step * i + step / 2;
+    if(withNums){
+      var st = '', col = o && (o.ok === i ? ['#2a9d4a', '#34d399'] : o.bad === i ? ['#d62828', '#ff8a80'] : o.sel === i ? ['#f0d98a', '#f0d98a'] : null);
+      if(col) st = '<rect x="' + r1(cx - step / 2 + 2) + '" y="2" width="' + r1(step - 4) + '" height="108" rx="8" fill="' + col[0] + '" fill-opacity=".2" stroke="' + col[1] + '" stroke-width="2.5"/>';
+      s += '<g data-i="' + i + '" style="cursor:pointer">' + st + (arr[i] ? item(arr[i], cx, base) : '')
+         + '<text x="' + r1(cx) + '" y="108" text-anchor="middle" font-size="12" font-weight="700" fill="#dfe6f5" font-family="system-ui,sans-serif">' + (i + 1) + '</text>'
+         + '<rect x="' + r1(cx - step / 2) + '" y="0" width="' + r1(step) + '" height="112" fill="transparent"/></g>';
+    } else if(arr[i]) s += item(arr[i], cx, base);
+  }
+  return s + '</svg>';
+}
+
+function rkTrue(order, c){
+  var k = c[0], a = c[1], b = c[2], pa = order.indexOf(a), n = order.length;
+  if(k === 0) return pa < order.indexOf(b);
+  if(k === 1) return order.indexOf(b) - pa === 1;
+  if(k === 2) return pa === b;
+  if(k === 3) return pa !== 0;
+  if(k === 4) return pa !== n - 1;
+  if(k === 5) return Math.abs(pa - order.indexOf(b)) !== 1;
+  return order.indexOf(b) - pa === 2;
+}
+function perms(n){ var out = [], a = []; function rec(u){ if(a.length === n){ out.push(a.slice()); return; } for(var i = 0; i < n; i++){ if(!u[i]){ u[i] = 1; a.push(i); rec(u); a.pop(); u[i] = 0; } } } rec([]); return out; }
+
+function avatar(i, nmIdx, sel, ok, bad){
+  var col = AVC[nmIdx % AVC.length], ring = ok ? '#34d399' : bad ? '#ff8a80' : sel ? '#f0d98a' : 'transparent';
+  return '<span style="display:inline-flex;width:44px;height:44px;border-radius:50%;align-items:center;justify-content:center;background:' + col + ';color:#fff;font:700 18px system-ui,sans-serif;box-shadow:0 0 0 3px ' + ring + '">' + NAMES[nmIdx].charAt(0) + '</span>';
+}
+function cardHtml(i, nmIdx, text, o){
+  var ok = o.ok === i, bad = o.bad === i, sel = o.sel === i;
+  return '<div data-i="' + i + '" role="button" tabindex="0" style="cursor:pointer;display:flex;gap:12px;align-items:center;padding:10px 12px;margin:8px 0;border-radius:12px;border:1px solid ' + (ok ? '#34d399' : bad ? '#ff8a80' : sel ? '#f0d98a' : 'rgba(255,255,255,.18)') + ';background:' + (ok ? 'rgba(52,211,153,.15)' : bad ? 'rgba(255,138,128,.14)' : sel ? 'rgba(240,217,138,.12)' : 'rgba(255,255,255,.04)') + '">'
+    + avatar(i, nmIdx, sel, ok, bad) + '<div><b>' + NAMES[nmIdx] + '</b>' + (text ? '<div style="font-size:.9rem;opacity:.92">« ' + text + ' »</div>' : '') + '</div></div>';
+}
+
+/* Fabrique l'objet utilisé par la page : make(spec, jourSeed, langue) */
+function make(sp, seedN, lang){
+  var T = T2(lang), y = sp.y || 0, K = { y:y, n:0, labels:[], title:'', scene:'', q:'', look:'', ruler:false };
+  if(y === 0){
+    var d = decode(sp), L = tx(lang);
+    K.d = d; K.n = d.suspects.length; K.ruler = true; K.rulerLine = d.culprit.h;
+    K.labels = d.suspects.map(function(_, i){ return String.fromCharCode(65 + i); });
+    K.title = { ht:'Sa kamera a anrejistre', fr:'Ce que la caméra a enregistré', en:'What the camera recorded' }[lang] || 'What the camera recorded';
+    K.q = { ht:'Ki moun ki vòlè a ?', fr:'Qui est le voleur ?', en:'Who is the thief?' }[lang] || 'Who is the thief?';
+    K.scene = scene(d, seedN);
+    K.look = hintKeys(d, lang);
+    K.options = function(o){ return lineup(d, o); };
+    K.explain = function(ans){ return explain(d, ans, lang); };
+  } else if(y === 1){
+    var it = sp.i; K.n = sp.n; K.labels = it.map(function(_, i){ return String(i + 1); });
+    K.title = T.oddT; K.q = T.oddQ;
+    K.options = function(o){ return optsSvgGrid(sp, o, 92, Math.min(4, sp.n), function(i, cx, cy){ return glyph(it[i], cx, cy, 1.25); }, T.oddQ); };
+    K.explain = function(ans){
+      var res = { head:'', lines:[], hint:'' }, k, best = null;
+      for(k = 0; k < 5; k++){
+        var others = it.filter(function(_, i){ return i !== ans; }).map(function(a){ return a[k]; });
+        if(others.every(function(v){ return v === others[0]; }) && it[ans][k] !== others[0]) best = k;
+      }
+      function nm(k, v){ return k === 0 ? T.sh[v] : k === 1 ? T.cn[v] : k === 2 ? T.fl[v] : k === 3 ? T.rt[v] : T.mk(v + 1); }
+      if(best != null){ var o0 = it.filter(function(_, i){ return i !== ans; })[0][best]; res.head = T.odd(String(ans + 1), T.at[best], nm(best, o0), nm(best, it[ans][best])); }
+      return res;
+    };
+  } else if(y === 2){
+    K.n = sp.n; K.labels = sp.nm.map(function(i){ return NAMES[i]; });
+    K.title = T.liarT; K.q = T.thq[sp.th];
+    K.scene = '<p style="font-size:1.05rem">' + T.th[sp.th] + '</p><p style="margin-top:8px;opacity:.85">' + T.liarRule(sp.t, sp.n) + '</p>';
+    K.text = function(i){ var s = sp.st[i], N = NAMES[sp.nm[s[1]]]; return s[0] === 0 ? T.isIt(N) : (s[1] === i ? T.notMe : T.notIt(N)); };
+    K.options = function(o){ return sp.nm.map(function(nmI, i){ return cardHtml(i, nmI, K.text(i), o); }).join(''); };
+    K.explain = function(ans){
+      var res = { head:T.liarH(NAMES[sp.nm[ans]], sp.t), lines:[], hint:'' };
+      sp.nm.forEach(function(nmI, c){ var tr = 0; sp.st.forEach(function(s){ if(s[0] === 0 ? c === s[1] : c !== s[1]) tr++; }); res.lines.push(NAMES[nmI] + ' : ' + tr + T.vre); });
+      return res;
+    };
+  } else if(y === 3){
+    K.n = sp.n; K.labels = sp.nm.map(function(i){ return NAMES[i]; });
+    K.title = T.rankT; K.q = T.rq(sp.q + 1);
+    K.scene = '<p style="margin-bottom:8px">' + T.rth[sp.th] + '</p><ul style="margin-left:18px">' + sp.cl.map(function(c){
+      var a = NAMES[sp.nm[c[1]]], b = c[0] === 2 ? c[2] + 1 : NAMES[sp.nm[c[2]]]; return '<li style="margin:4px 0">' + T.cl[c[0]](a, b) + '</li>'; }).join('') + '</ul>';
+    K.options = function(o){ return sp.nm.map(function(nmI, i){ return cardHtml(i, nmI, '', o); }).join(''); };
+    K.explain = function(ans){
+      var ok = perms(sp.n).filter(function(p){ return sp.cl.every(function(c){ return rkTrue(p, c); }); });
+      var res = { head:T.rankH(NAMES[sp.nm[ans]], sp.q + 1), lines:[], hint:'' };
+      if(ok.length) res.lines.push(T.rankEx + ' ' + ok[0].map(function(i){ return NAMES[sp.nm[i]]; }).join(' → '));
+      return res;
+    };
+  } else {
+    K.n = sp.n; K.labels = sp.a.map(function(_, i){ return String(i + 1); });
+    K.title = T.diffT; K.q = T.diffQ;
+    K.scene = '<p style="font-size:.8rem;opacity:.8;margin:0 0 4px">' + T.av + '</p>' + shelf(sp.a, 60 * sp.n + 20, false);
+    K.options = function(o){ return '<p style="font-size:.8rem;opacity:.8;margin:0 0 4px">' + T.ap + '</p>' + shelf(sp.b, 60 * sp.n + 20, true, o); };
+    K.sceneNoOpts = true;
+    K.explain = function(ans){
+      var a = sp.a[ans], b = sp.b[ans], w = !b ? T.dm : a[0] !== b[0] ? T.ds : a[1] !== b[1] ? T.dc : T.dz;
+      return { head:T.dh(ans + 1, w), lines:[], hint:'' };
+    };
+  }
+  return K;
+}
+
+window.ZSitDraw = { make:make, decode:decode, scene:scene, lineup:lineup, explain:explain, hintKeys:hintKeys, KEYS:KEYS };
 })();
