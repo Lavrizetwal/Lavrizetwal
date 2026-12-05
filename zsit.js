@@ -11,9 +11,9 @@ if(/sitiyasyon\.html/.test(location.pathname)) return;
 var SB = 'https://mzwibzvdcwapqrtbhxox.supabase.co';
 var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im16d2lienZkY3dhcHFydGJoeG94Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNzcxNTIsImV4cCI6MjA5MTc1MzE1Mn0.utazGnMswFOiArB66kfok7n2ds1Zr2wyVBRYVOFRT6c';
 var T = {
-  ht:{ t:'Sitiyasyon jounen an', lv:'Nivo', go:'Jwe kounye a', done:'Ou deja reponn jodi a. Tounen a 10 è pou yon nouvo.', seen:' moun te deja reponn', tmr:'Demen : nivo', pill:'Sitiyasyon jounen an', x:'Fèmen' },
-  fr:{ t:'La situation du jour', lv:'Niveau', go:'Jouer maintenant', done:'Tu as déjà répondu aujourd\'hui. Reviens à 10 h pour une nouvelle.', seen:' personnes ont déjà répondu', tmr:'Demain : niveau', pill:'Situation du jour', x:'Fermer' },
-  en:{ t:'Today\'s situation', lv:'Level', go:'Play now', done:'You already answered today. Come back at 10 am for a new one.', seen:' people already answered', tmr:'Tomorrow: level', pill:'Today\'s situation', x:'Close' }
+  ht:{ t:'Sitiyasyon jounen an', lv:'Nivo', go:'Jwe kounye a', done:'Ou deja reponn jodi a. Tounen a 10 è pou yon nouvo.', seen:' moun te deja reponn', tmr:'Demen : nivo', pill:'Sitiyasyon jounen an', x:'Fèmen', rw:'Bon repons = {n} jeton jwèt', more:'Jwe lòt sitiyasyon nan Edu' },
+  fr:{ t:'La situation du jour', lv:'Niveau', go:'Jouer maintenant', done:'Tu as déjà répondu aujourd\'hui. Reviens à 10 h pour une nouvelle.', seen:' personnes ont déjà répondu', tmr:'Demain : niveau', pill:'Situation du jour', x:'Fermer', rw:'Bonne réponse = {n} jetons de jeu', more:'Jouer d\'autres situations dans Edu' },
+  en:{ t:'Today\'s situation', lv:'Level', go:'Play now', done:'You already answered today. Come back at 10 am for a new one.', seen:' people already answered', tmr:'Tomorrow: level', pill:'Today\'s situation', x:'Close', rw:'Right answer = {n} game tokens', more:'Play more situations in Edu' }
 };
 var LG = (document.documentElement.lang || 'ht').slice(0,2).toLowerCase(); if(!T[LG]) LG = 'en';
 function tt(k){ return T[LG][k]; }
@@ -52,9 +52,11 @@ async function run(){
     c.appendChild(el('h3', '', '🕵️ ' + tt('t'))); c.appendChild(el('p', '', tt('lv') + ' ' + g.lv + '/5 · ' + stars));
     if(done){ c.appendChild(el('p', '', tt('done'))); if(g.next_lv) c.appendChild(el('p', '', tt('tmr') + ' ' + g.next_lv)); }
     else {
+      if(g.reward && g.earn && g.earn !== 'no') c.appendChild(el('p', '', '🎟️ ' + tt('rw').replace('{n}', g.reward)));
       var n = g.stats && g.stats.n; if(n >= 5) c.appendChild(el('p', '', n + tt('seen')));
       var a = el('a', 'zs-b', tt('go')); a.href = 'sitiyasyon.html'; c.appendChild(a);
     }
+    var m = el('a', 'zs-m', tt('more')); m.href = 'edu.html#/e/s'; m.style.cssText = 'display:block;margin-top:12px;font-size:.8rem;opacity:.8;color:inherit'; c.appendChild(m);
     card.appendChild(c); card.hidden = false; return;
   }
   if(done || sget('zs:hide') === g.day) return;

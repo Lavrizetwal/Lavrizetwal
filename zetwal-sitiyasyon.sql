@@ -77,3 +77,67 @@ revoke all on function public.zs_load(jsonb) from public, anon, authenticated;
 
 -- Les tables ne sont lues/écrites que par les fonctions ci-dessus
 revoke all on public.zs_sit, public.zs_key, public.zs_try from anon, authenticated;
+
+-- ═════ Migration sitiyasyon_jetons_archive (appliquée) : remplace zs_get / zs_answer ci-dessus ═════
+-- Jetons de jeu : niveau x 5 pour une bonne réponse au défi du jour (compte vérifié, majeur confirmé, jeux ouverts à ce compte).
+-- Une seule fois par jour (1 essai). Registre zj_ledger kind='sitiyasyon', ref = jour.
+create or replace function public.zs_earn_state() returns text language sql stable security definer set search_path = public as $$
+  select case
+    when public.z_uid() is null then 'login'
+    when not public.z_verified() or not public.zj_can_play() then 'no'
+    when not exists (select 1 from public.zj_player where uid = public.z_uid() and adult_at is not null) then 'age'
+    else 'yes' end
+$$;
+revoke all on function public.zs_earn_state() from public, anon, authenticated;
+
+create or replace function public.zs_get(p_seed text default null) returns jsonb language plpgsql stable security definer set search_path = public as $function$
+declare n jsonb := public.zs_now(); v_day date := (n->>'day')::date; v_uid text := public.z_uid(); k text;
+  s public.zs_sit; t public.zs_try; nxt int; v_tok int := 0;
+begin
+  if public.zj_setting('zs_on','1') <> '1' then return jsonb_build_object('on', false); end if;
+  select * into s from public.zs_sit where day = v_day;
+  if s.day is null then return jsonb_build_object('on', false); end if;
+  k := coalesce(v_uid, case when nullif(p_seed,'') is not null then 'a:' || left(p_seed, 64) end);
+  if k is not null then select * into t from public.zs_try where uid = k and day = v_day; end if;
+  select lv into nxt from public.zs_sit where day = v_day + 1;
+  if v_uid is not null and t.uid is not null then
+    select coalesce(sum(delta),0) into v_tok from public.zj_ledger where uid = v_uid and kind = 'sitiyasyon' and ref = v_day::text;
+  end if;
+  return jsonb_build_object('on', true, 'day', v_day, 'ends_at', n->'ends_at', 'lv', s.lv, 'spec', s.spec, 'next_lv', nxt,
+    'logged', v_uid is not null, 'reward', s.lv * 5, 'earn', case when public.zj_setting('zj_open','0') = '1' then public.zs_earn_state() else 'no' end,
+    'answered', case when t.uid is null then null else jsonb_build_object('pick', t.pick, 'ok', t.ok, 'tokens', v_tok, 'answer', (select zk.ans from public.zs_key zk where zk.day = v_day)) end,
+    'stats', case when t.uid is null then jsonb_build_object('n', (public.zs_stats(v_day)->>'n')::int) else public.zs_stats(v_day) end,
+    'streak', case when k is null then 0 else public.zs_streak(k, v_day) end);
+end $function$;
+
+create or replace function public.zs_answer(p_day date, p_pick integer, p_seed text default null) returns jsonb language plpgsql security definer set search_path = public as $function$
+declare v_now jsonb := public.zs_now(); v_day date := (v_now->>'day')::date; v_uid text := public.z_uid(); k text; s public.zs_sit; a int; cnt int; ok boolean; ins int; v_tok int := 0;
+begin
+  if public.zj_setting('zs_on','1') <> '1' then return jsonb_build_object('ok', false, 'error', 'off'); end if;
+  if p_day is distinct from v_day then return jsonb_build_object('ok', false, 'error', 'expire'); end if;
+  select * into s from public.zs_sit where day = v_day;
+  if s.day is null then return jsonb_build_object('ok', false, 'error', 'none'); end if;
+  select zk.ans, zk.n into a, cnt from public.zs_key zk where zk.day = v_day;
+  if p_pick is null or p_pick < 0 or p_pick >= cnt then return jsonb_build_object('ok', false, 'error', 'choix'); end if;
+  k := coalesce(v_uid, case when nullif(p_seed,'') is not null then 'a:' || left(p_seed, 64) end);
+  if k is null then return jsonb_build_object('ok', false, 'error', 'id'); end if;
+  ok := (p_pick = a);
+  insert into public.zs_try(uid, day, pick, ok) values (k, v_day, p_pick, ok) on conflict do nothing;
+  get diagnostics ins = row_count;
+  if ins = 0 then return jsonb_build_object('ok', false, 'error', 'deja'); end if;
+  if ok and v_uid is not null and public.zj_setting('zj_open','0') = '1' and public.zs_earn_state() = 'yes' then
+    perform public.zj_move(v_uid, s.lv * 5, 'sitiyasyon', v_day::text, 'Sitiyasyon jounen an (nivo ' || s.lv || ')');
+    v_tok := s.lv * 5;
+  end if;
+  return jsonb_build_object('ok', true, 'correct', ok, 'answer', a, 'lv', s.lv, 'logged', v_uid is not null, 'tokens', v_tok,
+    'stats', public.zs_stats(v_day), 'streak', public.zs_streak(k, v_day));
+end $function$;
+
+-- Archive : situations des jours TERMINÉS (réponse comprise) pour le jeu libre d'Edu. Jamais le jour en cours ni les futurs.
+create or replace function public.zs_archive() returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_array(s.day, s.lv, k.ans, s.spec, k.n) order by s.day desc), '[]'::jsonb)
+  from public.zs_sit s join public.zs_key k on k.day = s.day
+  where s.day < (public.zs_now()->>'day')::date and public.zj_setting('zs_on','1') = '1'
+$$;
+grant execute on function public.zs_archive() to anon, authenticated;
+grant execute on function public.zs_get(text), public.zs_answer(date, int, text) to anon, authenticated;

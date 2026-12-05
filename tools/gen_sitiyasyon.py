@@ -14,7 +14,9 @@ PANTS = ['#2c4a78','#3a3a3a','#8a7a55','#5b3f2a']
 THEMES = ['bijou','phone','market','pharma']
 # niveau -> (nb suspects, attributs indices, d_min, d_max : nb d'attributs différents par leurre)
 LV = {1:(3,['h','shoes'],2,2), 2:(4,['h','shoes','band'],2,3), 3:(5,['h','shoes','band'],1,2),
-      4:(6,['h','build','shoes','band','watch'],1,2), 5:(7,['h','build','shoes','band','watch','tat'],1,1)}
+      4:(6,['h','build','shoes','band','watch'],1,2), 5:(7,['h','build','shoes','band','watch','tat'],1,1),
+      6:(8,['h','build','shoes','band','watch','tat'],1,1), 7:(9,['h','build','shoes','band','watch','tat'],1,1)}
+# niveaux 6-7 (défi du jour : niveau affiché + 2) : écarts de taille de 5 cm seulement
 
 def other(rng, dom, v):
     return rng.choice([x for x in dom if x != v])
@@ -38,7 +40,7 @@ def attr_val(rng, k):
 
 def differ(rng, k, v, lv, others_h):
     if k == 'h':
-        c = [x for x in range(150, 195, 5) if abs(x - v) >= 10]
+        c = [x for x in range(150, 195, 5) if abs(x - v) >= (5 if lv >= 6 else 10)]
         return rng.choice(c)
     if k == 'build': return other(rng, ['S','M','H'], v)
     if k == 'shoes':
@@ -107,9 +109,12 @@ import itertools
 def make_odd(lv, rng):
     """Intrus : un élément diffère des autres sur UN attribut (règle) ; les attributs libres varient sans jamais isoler un élément."""
     n = lv + 3
-    rule = {1:'color', 2:'shape', 3:'fill', 4:'rot', 5:'marks'}[lv]
-    free = {1:[], 2:['color'], 3:['color','shape'], 4:['color','shape','fill'], 5:['color','shape','fill','rot']}[lv]
     dom = {'shape':6, 'color':6, 'fill':2, 'rot':4, 'marks':3}
+    if lv >= 6:
+        rule = rng.choice(['fill', 'rot', 'marks']); free = [k for k in dom if k != rule]
+    else:
+        rule = {1:'color', 2:'shape', 3:'fill', 4:'rot', 5:'marks'}[lv]
+        free = {1:[], 2:['color'], 3:['color','shape'], 4:['color','shape','fill'], 5:['color','shape','fill','rot']}[lv]
     def spread(k):
         g = rng.randint(1, max(1, min(3, n // 2, dom[k])))
         vals = rng.sample(range(dom[k]), g)
@@ -129,7 +134,7 @@ def make_odd(lv, rng):
         return dict(y=1, n=n, i=[[it['shape'], it['color'], it['fill'], it['rot'], it['marks']] for it in items]), odd
     raise SystemExit('odd impossible')
 
-LIAR_P = {1:(3,2), 2:(4,3), 3:(5,1), 4:(6,2), 5:(7,3)}
+LIAR_P = {1:(3,2), 2:(4,3), 3:(5,1), 4:(6,2), 5:(7,3), 6:(8,3), 7:(8,4)}
 def make_liar(lv, rng):
     n, T = LIAR_P[lv]
     for _ in range(200000):
@@ -150,7 +155,7 @@ def make_liar(lv, rng):
     raise SystemExit('liar impossible lv%d' % lv)
 
 NAMES = ['Jan','Mari','Pòl','Rozmina','Lukas','Fedlin','Wilner','Ketlin']
-RK = {1:(3,[0,2]), 2:(4,[0,1,2]), 3:(5,[0,1,3,4]), 4:(6,[0,1,3,4,5]), 5:(6,[0,1,5,6,3,4])}
+RK = {1:(3,[0,2]), 2:(4,[0,1,2]), 3:(5,[0,1,3,4]), 4:(6,[0,1,3,4,5]), 5:(6,[0,1,5,6,3,4]), 6:(7,[0,1,3,4,5,6]), 7:(7,[0,5,6,3,4,1])}
 def rk_true(order, c):
     k, a, b = c; pa = order.index(a); n = len(order)
     if k == 0: return pa < order.index(b)
@@ -166,42 +171,45 @@ def make_rank(lv, rng):
     for _ in range(300):
         order = list(range(n)); rng.shuffle(order)
         q = rng.randrange(n)
-        clues = []
-        def ok(cl):
-            ans = set(p[q] for p in perms if all(rk_true(p, c) for c in cl))
-            return ans
+        clues = []; cand = perms
+        def single(c): return len(set(p[q] for p in c)) == 1
         tries = 0
-        while len(ok(clues)) != 1 and tries < 400:
+        while not single(cand) and tries < 600:
             tries += 1
             k = rng.choice(kinds); a = rng.randrange(n); b = rng.randrange(n)
             if k == 2: b = order.index(a)
             elif k in (3, 4): b = 0
             elif a == b: continue
             c = [k, a, b]
-            if rk_true(order, c) and c not in clues: clues.append(c)
-        if len(ok(clues)) != 1: continue
+            if rk_true(order, c) and c not in clues:
+                nc = [p for p in cand if rk_true(p, c)]
+                if len(nc) < len(cand): clues.append(c); cand = nc
+        if not single(cand): continue
+        def ans_of(cl): return set(p[q] for p in perms if all(rk_true(p, c) for c in cl))
         i = 0
         while i < len(clues):             # retirer les indices inutiles
             rest = clues[:i] + clues[i+1:]
-            if len(ok(rest)) == 1: clues = rest
+            if len(ans_of(rest)) == 1: clues = rest
             else: i += 1
         if len(clues) < (n - 1 if lv < 3 else n - 2): continue
         nm = list(range(len(NAMES))); rng.shuffle(nm); nm = nm[:n]
-        ans = list(ok(clues))[0]
+        ans = list(ans_of(clues))[0]
         return dict(y=3, n=n, th=rng.randrange(4), nm=nm, cl=clues, q=q), ans
     raise SystemExit('rank impossible lv%d' % lv)
 
 CLOSE = {0:1, 1:0, 2:3, 3:2, 4:5, 5:4, 6:7, 7:6}     # couleurs voisines (rouge/orange, bleu/turquoise ...)
 def make_diff(lv, rng):
     n = lv + 3
-    a = [[rng.randrange(6), rng.randrange(8), 1] for _ in range(n)]
+    shapes = 3 if lv >= 7 else 6
+    a = [[rng.randrange(shapes), rng.randrange(8), 1] for _ in range(n)]
     b = [list(x) for x in a]
     i = rng.randrange(n)
-    if lv == 1: b[i] = None
-    elif lv == 2:
+    kind = lv if lv <= 5 else rng.choice([4, 5])
+    if kind == 1: b[i] = None
+    elif kind == 2:
         b[i][1] = rng.choice([c for c in range(8) if c != a[i][1] and c != CLOSE[a[i][1]]])
-    elif lv == 3: b[i][0] = (a[i][0] + 1 + rng.randrange(5)) % 6
-    elif lv == 4: b[i][1] = CLOSE[a[i][1]]
+    elif kind == 3: b[i][0] = (a[i][0] + 1 + rng.randrange(5)) % 6
+    elif kind == 4: b[i][1] = CLOSE[a[i][1]]
     else: b[i][2] = 0
     return dict(y=4, n=n, a=a, b=b), i
 
@@ -233,14 +241,29 @@ def compact(spec):
     return {'t': THEMES.index(spec['theme']), 'k': [['h','build','shoes','band','watch','tat'].index(k) for k in spec['clues']],
             'p': enc(spec['culprit']), 's': [enc(x) for x in spec['suspects']]}
 
+def bank(per):
+    """Banque de jeu libre pour Edu : [[type, niveau 1-7, réponse, spec, nb choix], ...] (graines 'free-…', jamais utilisées par le défi du jour)."""
+    out = []
+    for ty in range(5):
+        for lv in range(1, 8):
+            for i in range(per):
+                sp, ans, n = make_any(ty, lv, 'free-%d-%d-%d' % (ty, lv, i))
+                out.append([ty, lv, ans, sp, n])
+    return out
+
 if __name__ == '__main__':
-    # usage: gen_sitiyasyon.py START DAYS [--rows]   (rows = JSON [[jour,niveau,rep,n,spec],...] pour zs_load)
-    start = datetime.date.fromisoformat(sys.argv[1]); days = int(sys.argv[2])
-    off = int(sys.argv[3]) if len(sys.argv) > 3 else 0     # décalage dans le planning (jour de départ du planning = 2026-12-04)
+    # usage: gen_sitiyasyon.py START DAYS [OFFSET] [--hard]  → JSON [[jour,niveau,rép,spec,n],...] pour zs_load
+    #        gen_sitiyasyon.py --bank PER                     → banque de jeu libre d'Edu
+    if sys.argv[1] == '--bank':
+        print(json.dumps(bank(int(sys.argv[2])), ensure_ascii=False, separators=(',', ':'))); raise SystemExit
+    hard = '--hard' in sys.argv; argv = [a for a in sys.argv if a != '--hard']
+    start = datetime.date.fromisoformat(argv[1]); days = int(argv[2])
+    off = int(argv[3]) if len(argv) > 3 else 0     # décalage dans le planning (jour de départ du planning = 2026-12-04)
     lvs = schedule(days + off); tys = type_schedule(days + off, first=[0])
     rows = []
     for i in range(days):
         d = start + datetime.timedelta(days=i)
-        sp, ans, n = make_any(tys[off + i], lvs[off + i], 'sit-%s' % d.isoformat())
-        rows.append([d.isoformat(), lvs[off + i], ans, sp, n])
+        lv = lvs[off + i]
+        sp, ans, n = make_any(tys[off + i], lv + (2 if hard else 0), 'sit-%s%s' % (d.isoformat(), '-d' if hard else ''))
+        rows.append([d.isoformat(), lv, ans, sp, n])
     print(json.dumps(rows, ensure_ascii=False, separators=(',', ':')))
