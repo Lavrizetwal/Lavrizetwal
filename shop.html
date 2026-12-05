@@ -957,6 +957,18 @@ footer small{font-size:.54rem;letter-spacing:1.8px;text-transform:uppercase;colo
 .tagx{font-size:.53rem;letter-spacing:1.2px;text-transform:uppercase;padding:4px 9px;border-radius:99px;
   border:1px solid var(--line);color:var(--ink-3)}
 .tagx.gold{border-color:var(--g-14);color:var(--gold-ink)}
+.pour{margin:22px 0 -8px}
+.pour-b{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;border:1px solid var(--gold-ink);border-radius:14px;margin-bottom:16px}
+.pour-b b{font-size:.92rem}
+.pour-h{font-size:.82rem;font-weight:700;margin:0 0 10px}
+.pour-r{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.pour-i{flex:0 0 150px;scroll-snap-align:start;cursor:pointer;border:1px solid var(--g-14);border-radius:12px;overflow:hidden;background:transparent;color:inherit;text-align:left;padding:0;font:inherit}
+.pour-i img{width:100%;height:96px;object-fit:cover;display:block}
+.pour-i span{display:block;padding:8px 10px;font-size:.76rem;line-height:1.25}
+.pour-i em{display:block;font-style:normal;font-weight:700;margin-top:3px}
+.ship{margin:10px 0 2px;font-size:.78rem}
+.ship i{display:block;height:6px;border-radius:6px;background:var(--g-14);margin-top:6px;overflow:hidden}
+.ship i u{display:block;height:100%;background:var(--gold-ink);transition:width .35s}
 .tagx.hot{border-color:var(--gold-ink);color:var(--gold-ink);font-weight:700}
 .tagx.warn{border-color:var(--bad);color:var(--bad);font-weight:700}
 .pc-acts{display:flex;gap:7px;margin-top:auto;padding-top:12px}
@@ -1879,6 +1891,7 @@ header.hero{background:transparent!important}
 
 <!-- ══════════ KATALÒG ══════════ -->
 <main class="wrap">
+  <div id="pour"></div>
   <div class="grid" id="grid"></div>
 
 </main>
@@ -2530,6 +2543,47 @@ function skeleton(n){
 var ICON_BOX = '<svg class="none" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 41 15v18L24 42 7 33V15L24 6Z"/><path d="M7 15l17 9 17-9M24 24v18"/></svg>';
 
 /* Preuve sociale réelle : nombre de personnes différentes ayant commandé un article en 30 jours (affiché dès 3 personnes, jamais inventé) */
+var LS_VIEWED = 'zetwal_shop_viewed_v1';
+function viewedGet(){ try{ var a = JSON.parse(localStorage.getItem(LS_VIEWED)||'[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+function viewedAdd(key){
+  var a = viewedGet().filter(function(k){ return k !== key; }); a.unshift(key);
+  try{ localStorage.setItem(LS_VIEWED, JSON.stringify(a.slice(0, 12))); }catch(e){}
+}
+function pourItem(p){
+  var img = p.image_url ? '<img src="'+esc(p.image_url)+'" alt="" loading="lazy">' : '';
+  return '<button type="button" class="pour-i" data-pk="'+esc(p._pi ? 'm:'+p.id_s : 'p:'+p.id)+'">'+img
+    +'<span>'+esc(p.name||'')+'<em>'+fmt(p.price||0)+' HTG</em></span></button>';
+}
+function paintPour(){
+  var box = $('#pour'); if(!box) return;
+  if(F.q || F.cat || F.status !== 'all'){ box.innerHTML = ''; return; }
+  var html = '', n = 0;
+  CART.forEach(function(it){ n += it.qty; });
+  if(n) html += '<div class="pour-b"><b>Ou gen '+n+' atik k ap tann nan panye a</b><button type="button" class="btn" id="pour-cart">Fini kòmand lan</button></div>';
+  var all = PRODUCTS.concat(MKI.map(function(x){ return Object.assign({}, x, { _pi:true }); }));
+  function find(k){
+    return all.filter(function(p){ return (p._pi ? 'm:'+p.id_s : 'p:'+p.id) === k; })[0];
+  }
+  var again = [], seen = {};
+  try{ (typeof myOrders !== 'undefined' ? myOrders : []).forEach(function(o){
+    (o.items||[]).forEach(function(it){ var k = 'p:'+it.id; if(it.id && !seen[k]){ seen[k] = 1; again.push(k); } });
+  }); }catch(e){}
+  var keys = again, title = 'Kòmande ankò';
+  var list = keys.map(find).filter(function(p){ return p && !CART.has(p.id) && (p._pi ? pOpen(p._v) : stateOf(p) === 'ok'); }).slice(0, 8);
+  if(!list.length){
+    title = 'Ou te gade dènyèman';
+    list = viewedGet().map(find).filter(function(p){ return p && !CART.has(p.id) && (p._pi ? pOpen(p._v) : stateOf(p) === 'ok'); }).slice(0, 8);
+  }
+  if(list.length) html += '<p class="pour-h">'+title+'</p><div class="pour-r">'+list.map(pourItem).join('')+'</div>';
+  box.innerHTML = html ? '<div class="pour">'+html+'</div>' : '';
+  var cb = $('#pour-cart'); if(cb) cb.addEventListener('click', cartOpen);
+  $$('#pour [data-pk]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var k = b.getAttribute('data-pk');
+      if(k.charAt(0) === 'm') openPDetail(k.slice(2)); else openDetail(k.slice(2));
+    });
+  });
+}
 var SOCIAL = {}, SOCIAL_MAX = 0;
 function socialTag(id){
   var n = SOCIAL[id]; if(!n) return '';
@@ -2663,6 +2717,7 @@ function paint(){
     el.addEventListener('click', function(){ var id = el.getAttribute('data-id'); if(el.getAttribute('data-pi')) openPDetail(id); else openDetail(id); });
   });
   wireCards();
+  paintPour();
 }
 
 var ZSHOPV = null;
@@ -2677,7 +2732,7 @@ function card(p){
   var metas = [];
   if(p.category) metas.push('<span class="tagx">'+esc(p.category)+'</span>');
   var soc = socialTag(p.id); if(soc) metas.push(soc);
-  if(s==='ok' && p.stock_quantity) metas.push(p.stock_quantity <= 5 ? '<span class="tagx warn">Rès sèlman '+p.stock_quantity+'</span>' : '<span class="tagx gold">'+p.stock_quantity+' an stòk</span>');
+  if(s==='ok' && p.stock_quantity) metas.push(p.stock_quantity <= 5 ? '<span class="tagx warn">Rete sèlman '+p.stock_quantity+'</span>' : '<span class="tagx gold">'+p.stock_quantity+' an stòk</span>');
   if(s==='coming' && d!==null) metas.push('<span class="tagx gold">'+(d>0?'Nan '+d+' jou':'Byen vit')+'</span>');
   if(p.delivery_available) metas.push('<span class="tagx">Livrab</span>');
   if(window.ZHours && ZSHOPV && ZHours.state(ZSHOPV).state !== 'open') metas.push('<span class="tagx" style="color:var(--bad)">Zetwal : ' + esc(ZHours.badge(ZSHOPV).text.toLowerCase()) + '</span>');
@@ -2848,6 +2903,7 @@ function pcard(x){
 function openPDetail(sid){
   var x = MKI.filter(function(i){ return i.id_s === sid; })[0];
   if(!x){ toast('Pwodwi sa a pa disponib ankò'); return; }
+  viewedAdd('m:'+x.id_s);
   var v = x._v || {}, open = pOpen(v), mode = 'delivery';
   openId = sid;
   var imgs = [x.image_url].concat(Array.isArray(x.gallery) ? x.gallery : []).map(safeImg).filter(function(u, i, a){ return u && a.indexOf(u) === i; });
@@ -3208,7 +3264,7 @@ function qrBox(url){
 }
 function openDetail(id){
   var p = PRODUCTS.filter(function(x){ return x.id===id; })[0]; if(!p) return;
-  openId = id;
+  openId = id; viewedAdd('p:'+p.id);
   var s = stateOf(p), d = s==='coming'?daysLeft(p):null;
   var url = CONFIG.site + '/shop.html?p=' + p.id;
   $('#d-vis').innerHTML = p.image_url
@@ -3333,6 +3389,7 @@ function cartQty(id, d){
 }
 function cartChanged(id){
   paintCartBtn(); paintCardCart(id); paintPointsLine();
+  try{ paintPour(); }catch(e){}
   if($('#cart').classList.contains('open')) renderCart();
   cartSave();
 }
@@ -3362,21 +3419,33 @@ async function chargePointsShop(amount){
     });
   }catch(e){ return false; }
 }
-var SHOP_DELIVERY_FEE = 150, PTS_RATE_SHOP = 1;   /* 1 pwen = 1 HTG */
+var SHOP_DELIVERY_FEE = 150, PTS_RATE_SHOP = 1, SHOP_FREE_MIN = 0;   /* 1 pwen = 1 HTG */
 async function loadShopSettings(){
   if(!sb) return;
   try{
-    var r = await sb.from('site_settings').select('key,value').in('key', ['shop_delivery_fee','move_points_rate']);
+    var r = await sb.from('site_settings').select('key,value').in('key', ['shop_delivery_fee','move_points_rate','shop_free_delivery_min']);
     (r.data||[]).forEach(function(row){
       if(row.key === 'shop_delivery_fee' && parseFloat(row.value) >= 0) SHOP_DELIVERY_FEE = parseFloat(row.value);
+      if(row.key === 'shop_free_delivery_min' && parseFloat(row.value) > 0) SHOP_FREE_MIN = parseFloat(row.value);
       if(row.key === 'move_points_rate' && parseFloat(row.value) > 0) PTS_RATE_SHOP = parseFloat(row.value);
     });
   }catch(e){}
 }
+/* Livrezon gratis : se yon desizyon admin (paramèt shop_free_delivery_min). 0 = pa gen. */
+function shopDeliv(sub, mode){
+  if(mode === 'pickup') return 0;
+  return (SHOP_FREE_MIN > 0 && sub >= SHOP_FREE_MIN) ? 0 : SHOP_DELIVERY_FEE;
+}
+function shipBar(sub, mode){
+  if(!(SHOP_FREE_MIN > 0) || mode === 'pickup' || !SHOP_DELIVERY_FEE || sub <= 0) return '';
+  if(sub >= SHOP_FREE_MIN) return '<div class="ship"><b>Livrezon gratis ✓</b></div>';
+  var left = SHOP_FREE_MIN - sub;
+  return '<div class="ship">Ajoute <b>' + fmt(left) + ' HTG</b> ankò pou livrezon an gratis<i><u style="width:' + Math.round(sub / SHOP_FREE_MIN * 100) + '%"></u></i></div>';
+}
 function cartTotals(){
   var n=0, t=0;
   CART.forEach(function(it){ n+=it.qty; t+=it.qty*(it.p.price||0); });
-  var deliv = ckMode === 'pickup' ? 0 : SHOP_DELIVERY_FEE;
+  var deliv = shopDeliv(t, ckMode);
   return { n:n, t:t, deliv:deliv, total:t+deliv };
 }
 function paintCartBtn(){
@@ -3435,7 +3504,8 @@ function renderCart(){
     +(s.deliv ? '<div class="sum"><span>Livrezon</span><span>'+fmt(s.deliv)+' HTG</span></div>' : '')
     +'<div class="sum"><span>An dola</span><span>≈ $'+usd(s.total)+'</span></div>'
     +'<div class="sum"><span>An peso</span><span>'+dop(s.total)+' RD$</span></div>'
-    +'<div class="sum big"><span>Total</span><span>'+fmt(s.total)+' HTG</span></div>';
+    +'<div class="sum big"><span>Total</span><span>'+fmt(s.total)+' HTG</span></div>'
+    + shipBar(s.t, ckMode);
   foot.style.display='block';
   paintPointsLine();
 }
@@ -3736,7 +3806,7 @@ function oPaint(){
   $('#o-q').textContent = oQty;
   var sub = oQty*(oProd.price||0);
   var s = window._oGetMode ? window._oGetMode() : { mode:'delivery', pay:null };
-  var deliv = s.mode==='pickup' ? 0 : SHOP_DELIVERY_FEE;
+  var deliv = shopDeliv(sub, s.mode);
   var total = sub + deliv;
   $('#o-t').textContent = fmt(total)+' HTG'+(deliv?' (+'+fmt(deliv)+' livrezon)':'');
   if(s.pay && $('#o-pay')){
@@ -3776,7 +3846,7 @@ async function sendOrder(){
     if(!chk.ok){ toast(chk.msg); btn.disabled = false; oPaint(); return; }
   }
   var sub = oQty*(oProd.price||0);
-  var deliv = s.mode === 'pickup' ? 0 : SHOP_DELIVERY_FEE;
+  var deliv = shopDeliv(sub, s.mode);
   var total = sub + deliv;
   var method = s.pay ? payChoice(s.pay, total).method : null;
   var ptsNeeded = method === 'points' ? +(total / PTS_RATE_SHOP).toFixed(2) : 0;
@@ -3885,6 +3955,7 @@ async function loadMyOrders(email){
   $('#ord-sub').textContent = myOrders.length
     ? myOrders.length+' kòmand · '+p+' ap tann' : 'Ou poko gen kòmand';
   renderOrders();
+  try{ paintPour(); }catch(e){}
 }
 function ordersOpen(){
   var seen = {};
