@@ -960,6 +960,8 @@ footer small{font-size:.54rem;letter-spacing:1.8px;text-transform:uppercase;colo
 .pour{margin:22px 0 -8px}
 .pour-b{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;border:1px solid var(--gold-ink);border-radius:14px;margin-bottom:16px}
 .pour-b b{font-size:.92rem}
+.pour-g{font-size:.82rem;opacity:.9;margin:0 0 14px}
+.pour-g button{background:none;border:0;color:var(--gold-ink);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
 .pour-h{font-size:.82rem;font-weight:700;margin:0 0 10px}
 .pour-r{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
 .pour-i{flex:0 0 150px;scroll-snap-align:start;cursor:pointer;border:1px solid var(--g-14);border-radius:12px;overflow:hidden;background:transparent;color:inherit;text-align:left;padding:0;font:inherit}
@@ -2554,11 +2556,32 @@ function pourItem(p){
   return '<button type="button" class="pour-i" data-pk="'+esc(p._pi ? 'm:'+p.id_s : 'p:'+p.id)+'">'+img
     +'<span>'+esc(p.name||'')+'<em>'+fmt(p.price||0)+' HTG</em></span></button>';
 }
+/* Misyon « premye komand » ak parenaj : vrè rekonpans yo soti nan sèvè a (habit_state), pa gen anyen envante */
+var HABIT_N = null, HABIT_TRIED = false;
+async function loadHabitNudge(){
+  if(HABIT_TRIED || !window._me || !window.ZB || !ZB.pts) return;
+  HABIT_TRIED = true;
+  try{
+    var r = await Promise.race([ZB.pts('habit_state'), new Promise(function(res){ setTimeout(function(){ res(null); }, 6000); })]);
+    if(r && r.ok === true && r.enabled !== false && r.week) HABIT_N = r;
+  }catch(e){}
+  try{ paintPour(); }catch(e){}
+}
+function habitHtml(){
+  var h = HABIT_N; if(!h) return '';
+  var m = (h.missions||[]).filter(function(x){ return x.id === 'first_order'; })[0], rf = h.referral || {}, out = '';
+  if(m && !m.done && !m.claimed && Number(m.reward) > 0)
+    out += '<div class="pour-b"><b>Premye komand ou ba w +'+(Math.round(m.reward*100)/100)+' pwen</b><span style="font-size:.78rem">Pase yon komand epi finn resevwa l.</span></div>';
+  if(rf.code && Number(rf.referrer_reward) > 0)
+    out += '<p class="pour-g">Envite yon zanmi : ou resevwa +'+(Math.round(rf.referrer_reward*100)/100)+' pwen lè li fin fè premye aksyon li. <button type="button" id="pour-inv">Pataje kòd mwen</button></p>';
+  return out;
+}
 function paintPour(){
   var box = $('#pour'); if(!box) return;
   if(F.q || F.cat || F.status !== 'all'){ box.innerHTML = ''; return; }
   var html = '', n = 0;
   CART.forEach(function(it){ n += it.qty; });
+  html += habitHtml();
   if(n) html += '<div class="pour-b"><b>Ou gen '+n+' atik k ap tann nan panye a</b><button type="button" class="btn" id="pour-cart">Fini kòmand lan</button></div>';
   var all = PRODUCTS.concat(MKI.map(function(x){ return Object.assign({}, x, { _pi:true }); }));
   function find(k){
@@ -2577,6 +2600,13 @@ function paintPour(){
   if(list.length) html += '<p class="pour-h">'+title+'</p><div class="pour-r">'+list.map(pourItem).join('')+'</div>';
   box.innerHTML = html ? '<div class="pour">'+html+'</div>' : '';
   var cb = $('#pour-cart'); if(cb) cb.addEventListener('click', cartOpen);
+  var iv = $('#pour-inv'); if(iv) iv.addEventListener('click', function(){
+    var code = (HABIT_N && HABIT_N.referral && HABIT_N.referral.code) || '';
+    var msg = 'Vin sou Zetwal ! Itilize kòd mwen an ('+code+') — nou tou de resevwa pwen apre premye kous oswa komand ou : https://zetwal.org/?ref='+code;
+    if(navigator.share){ navigator.share({ title:'Zetwal', text:msg }).catch(function(){}); }
+    else if(navigator.clipboard){ navigator.clipboard.writeText(msg).then(function(){ toast('Mesaj la kopye'); }, function(){ toast(msg); }); }
+    else toast(msg);
+  });
   $$('#pour [data-pk]').forEach(function(b){
     b.addEventListener('click', function(){
       var k = b.getAttribute('data-pk');
@@ -3956,6 +3986,7 @@ async function loadMyOrders(email){
     ? myOrders.length+' kòmand · '+p+' ap tann' : 'Ou poko gen kòmand';
   renderOrders();
   try{ paintPour(); }catch(e){}
+  loadHabitNudge();
 }
 function ordersOpen(){
   var seen = {};
