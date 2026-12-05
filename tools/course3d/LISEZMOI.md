@@ -14,3 +14,6 @@ Le jeu charge ce fichier à la demande ; sans lui (appareil faible, WebGL absent
 ## Route 3D réelle (road3d.js)
 `src/road3d.js` dessine la route en vrai 3D (second rendu WebGL plein écran recopié dans le canvas 2D) : tracé en droites + quarts de cercle (vrais coudes à 90°), caméra qui suit le tracé, créatures, obstacles, portique de carrefour et coureur posés sur la route.
 Tout est calculé à partir de l'instant de course (vitesse fixe 16 m/s) : le moteur de jeu et le serveur ne changent pas. Activé par défaut ; `?road3d=off` ou l'interrupteur « Route en 3D » du résumé coupent ; si le 3D est lent ou indisponible, l'ancien rendu 2D reprend automatiquement.
+
+## Nateka (assistante de l'accueil)
+`src/nateka.js` rend les images de l'accueil depuis `models/fille1.glb` (cycle de marche de profil + poses de face, fond transparent) → `nateka-walk.png` (8 images de 150×300) et `nateka-front.png` (4 images). Le rendu se fait dans Chromium (Playwright, WebGL logiciel) avec une page qui charge le bundle esbuild de ce fichier, puis `renderAll()` renvoie les PNG. Le comportement de Nateka (dialogue, cerveau de l'assistant) est dans `/nateka.js`.

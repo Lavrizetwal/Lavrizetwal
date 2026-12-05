@@ -128,7 +128,7 @@ async function content(win){
 }
 
 /* ── Démarrage : une fois par chargement de page, puis à chaque fin de fenêtre ── */
-function busy(){ return !!document.querySelector('.zr-mask'); } /* ne pas se superposer à l'énigme */
+function busy(){ var nt = document.documentElement.getAttribute('data-nt'); return !!document.querySelector('.zr-mask, #panel.open') || nt === 'wait' || nt === 'run'; } /* ne pas se superposer à l'énigme */
 async function start(){
   clearTimeout(TIMER);
   var win = winNow();
