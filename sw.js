@@ -4,7 +4,7 @@
    move koneksyon. Li PA JANM kenbe done : pri, kòmand, pwen ak
    machin yo toujou soti dirèk nan sèvè a.
    ════════════════════════════════════════════════════════════════ */
-const VERSION = 'zetwal-v189';
+const VERSION = 'zetwal-v190';
 
 /* Paj ak fichye ki chaje depi telefòn nan */
 const SHELL = [
@@ -17,6 +17,9 @@ const SHELL = [
   '/games.html',
   '/scenes.js',
   '/talk.js',
+  '/nateka.js',
+  '/nateka-walk.png',
+  '/nateka-front.png',
   '/haiti-time.js',
   '/promo.js',
   '/adrese.js',

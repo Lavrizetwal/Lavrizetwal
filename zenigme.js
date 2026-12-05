@@ -219,6 +219,7 @@ async function start(){
   if(/[?&]zp=enigme\b/.test(location.search)) sset('zr:skip', ''); /* arrivée depuis la notification */
   var skipped = sget('zr:skip') === (ST.day + ':' + ST.slot);
   if(PILL_ONLY || skipped){ showPill(); return; }
+  var nt = document.documentElement.getAttribute('data-nt'); if(nt === 'wait' || nt === 'run'){ TIMER = setTimeout(start, 3000); return; } /* Nateka parle d'abord */
   openModal();
 }
 function schedule(endMs){ var ms = endMs - Date.now() + 2500; if(ms > 0 && ms < 7 * 3600 * 1000) TIMER = setTimeout(function(){ closeModal(false); hidePill(); sset('zr:st', ''); start(); }, ms); }
