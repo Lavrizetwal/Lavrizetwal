@@ -71,7 +71,7 @@
         : 'Kolis la nan men Zetwal pou ' + left + ' jou (jiska ' + dstr(st.expires_at) + ').';
       el.className = 'zw'; el.hidden = false;
       el.innerHTML = '<b>📦 Kolis ap tann' + (st.status === 'redelivery' ? ' — livrezon an kou' : '') + '</b><div class="zw-t">' + left + ' jou</div><small>' + esc(msg) + '</small>'
-        + '<small>Remèsman ak konpansasyon yo fèt nan 48 è maksimòm.</small>'
+        + '<small>Ranbouseman ak konpansasyon yo fèt nan 48 è maksimòm.</small>'
         + (cl && st.status === 'held' && G.taxiRedeliver ? '<button type="button" data-zw-red>Kòmande yon taksi pou livre kolis la</button>' : '');
       var rb = el.querySelector('[data-zw-red]');
       if (rb) rb.onclick = function () { G.taxiRedeliver(id); };

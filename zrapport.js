@@ -10,8 +10,8 @@
   function dayLong(d) { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; } }
 
   var KIND = {
-    wait_fee: 'Frè datant', wait_share: 'Pati datant', parcel_refund: 'Remèsman kolis', parcel_penalty: 'Penalite kolis', parcel_gain: 'Konpansasyon kolis',
-    charge: 'Peman ak pwen', transfer_in: 'Pwen resevwa', transfer_out: 'Pwen voye', payout: 'Peman patnè', refund: 'Remèsman', topup: 'Rechaj', bonus: 'Bonis',
+    wait_fee: 'Frè datant', wait_share: 'Pati datant', parcel_refund: 'Ranbouseman kolis', parcel_penalty: 'Penalite kolis', parcel_gain: 'Konpansasyon kolis',
+    charge: 'Peman ak pwen', transfer_in: 'Pwen resevwa', transfer_out: 'Pwen voye', payout: 'Peman patnè', refund: 'Ranbouseman', topup: 'Rechaj', bonus: 'Bonis',
     cancel_comp: 'Konpansasyon anilasyon', cancel_fee: 'Frè anilasyon', game: 'Jwèt', reward: 'Rekonpans'
   };
   var ST = {
@@ -85,7 +85,7 @@
     return '<div class="zr"><div class="zr-head"><div><h3>' + title + '</h3><small>' + esc(dayLong(d.day)) + ' · rapò 22 è (lè Ayiti)</small></div>'
       + '<div class="zr-noprint"><button type="button" class="zr-print" onclick="window.print()" style="min-height:40px;padding:0 14px;border-radius:99px;border:1px solid currentColor;background:none;color:inherit;font-weight:700;cursor:pointer">Enprime</button></div></div>'
       + (role === 'partner' ? partnerHtml(d) : userHtml(d))
-      + '<div class="zr-note">Remèsman ak konpansasyon fèt nan 48 è maksimòm : Zetwal gen 24 è pou verifye, epi si pa gen okenn desizyon, mouvman an fèt otomatikman.</div></div>';
+      + '<div class="zr-note">Ranbouseman ak konpansasyon fèt nan 48 è maksimòm : Zetwal gen 24 è pou verifye, epi si pa gen okenn desizyon, mouvman an fèt otomatikman.</div></div>';
   }
 
 
