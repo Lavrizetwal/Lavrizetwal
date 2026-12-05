@@ -73,6 +73,7 @@ var T = {
    n:' moun te esye', pct:'% jwenn vrè repons lan', first:'Ou se youn nan premye moun ki reponn jodi a.', seen:' moun te deja reponn jodi a',
    streak:' jou youn apre lòt', next:'Pwochen sitiyasyon nan', tomorrow:'Demen : nivo', share:'Pataje', copied:'Mesaj la kopye', err:'Pa ka verifye kounye a. Eseye ankò pita.',
    expire:'Sitiyasyon sa a fini. Chaje paj la pou w wè nouvo a.', done:'Ou deja reponn sitiyasyon sa a.', off:'Pa gen sitiyasyon pou kounye a. Tounen pita.', login:'Konekte nan kont ou (Akèy) pou kenbe seri jou ou yo sou tout aparèy.' ,
+   scr:'↔ Fè l glise pou w wè tout moun', rw:'Bon repons = {n} jeton jwèt', rwl:'Konekte pou ka resevwa {n} jeton jwèt si w jwenn bon repons lan.', rwa:'Konfime laj ou nan Jwèt pou resevwa {n} jeton si w jwenn bon repons lan.', won:'+{n} jeton jwèt ! 🎟️', more:'Jwe lòt sitiyasyon nan Edu →',
    sh1:'Sitiyasyon jounen an (nivo ', sh2:') — mwen jwenn repons lan ✓', sh3:') — mwen pa jwenn li fwa sa a. Eseye w :' },
  fr:{ back:'← Accueil', h:'La situation du jour', sub:'Une nouvelle situation chaque jour, à 10 h du matin (heure d\'Haïti) : enquête, intrus, ordre dans une file, qui ment… Chaque jour différent, 5 niveaux.',
    lv:'Niveau', of:'sur 5', look:'Observe :', pick:'Choisis un suspect', go:'Valider ma réponse',
@@ -81,6 +82,7 @@ var T = {
    n:' personnes ont essayé', pct:' % ont trouvé la bonne réponse', first:'Tu es l\'une des premières personnes à répondre aujourd\'hui.', seen:' personnes ont déjà répondu aujourd\'hui',
    streak:' jours d\'affilée', next:'Prochaine situation dans', tomorrow:'Demain : niveau', share:'Partager', copied:'Message copié', err:'Vérification impossible pour le moment. Réessaie plus tard.',
    expire:'Cette situation est terminée. Recharge la page pour voir la nouvelle.', done:'Tu as déjà répondu à cette situation.', off:'Pas de situation pour le moment. Reviens plus tard.', login:'Connecte-toi (Accueil) pour garder ta série sur tous tes appareils.',
+   scr:'↔ Fais glisser pour voir tout le monde', rw:'Bonne réponse = {n} jetons de jeu', rwl:'Connecte-toi pour recevoir {n} jetons de jeu si tu trouves la bonne réponse.', rwa:'Confirme ton âge dans Jeux pour recevoir {n} jetons si tu trouves la bonne réponse.', won:'+{n} jetons de jeu ! 🎟️', more:'Jouer d\'autres situations dans Edu →',
    sh1:'La situation du jour (niveau ', sh2:') — j\'ai trouvé la réponse ✓', sh3:') — raté cette fois. Essaie :' },
  en:{ back:'← Home', h:'Today\'s situation', sub:'A new situation every day at 10 am (Haiti time): investigation, odd one out, who stands where, who lies… Different every day, 5 levels.',
    lv:'Level', of:'of 5', look:'Look at:', pick:'Pick a suspect', go:'Confirm my answer',
@@ -89,6 +91,7 @@ var T = {
    n:' people tried', pct:'% found the right answer', first:'You are one of the first to answer today.', seen:' people already answered today',
    streak:' days in a row', next:'Next situation in', tomorrow:'Tomorrow: level', share:'Share', copied:'Message copied', err:'Cannot verify right now. Try again later.',
    expire:'This situation is over. Reload the page to see the new one.', done:'You already answered this situation.', off:'No situation right now. Come back later.', login:'Sign in (Home) to keep your streak on all devices.',
+   scr:'↔ Swipe to see everyone', rw:'Right answer = {n} game tokens', rwl:'Sign in to receive {n} game tokens if you find the right answer.', rwa:'Confirm your age in Games to receive {n} tokens if you find the right answer.', won:'+{n} game tokens! 🎟️', more:'Play more situations in Edu →',
    sh1:'Today\'s situation (level ', sh2:') — I found the answer ✓', sh3:') — missed it this time. Try:' }
 };
 var LG = (document.documentElement.lang || 'ht').slice(0,2).toLowerCase(); if(!T[LG]) LG = 'en';
@@ -152,12 +155,14 @@ function render(){
   if(G.streak > 0) ch.appendChild(el('span', 'chip', '🔥 ' + G.streak + tt('streak')));
   if(G.next_lv) ch.appendChild(el('span', 'chip', tt('tomorrow') + ' ' + G.next_lv));
   var ans = G.answered;
+  if(!ans && G.reward && G.earn === 'yes') ch.appendChild(el('span', 'chip', '🎟️ ' + tt('rw').replace('{n}', G.reward)));
   var c1 = el('div', 'card'); c1.appendChild(el('h2', '', K.title));
   var sc = el('div'); sc.innerHTML = K.scene; c1.appendChild(sc);
   if(!ans && G.lv <= 2 && K.look){ c1.appendChild(el('p', 'small', tt('look') + ' ' + K.look + '.')); }
   app.appendChild(c1);
   var c2 = el('div', 'card'); c2.appendChild(el('h2', '', K.q));
   var box = el('div', 'scroll'); c2.appendChild(box);
+  var scr = el('p', 'small', tt('scr')); scr.hidden = true; c2.appendChild(scr);
   var pick = el('div', 'pick'); pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', tt('pick'));
   var btns = [];
   K.labels.forEach(function(lb, i){ var b = el('button', '', lb); b.type = 'button'; b.setAttribute('aria-label', tt('pick') + ' ' + lb);
@@ -169,12 +174,15 @@ function render(){
   c2.appendChild(pick); c2.appendChild(row); c2.appendChild(el('p', 'small', tt('one'))); c2.appendChild(out);
   app.appendChild(c2);
   var seen = statsLine(G.stats, !!ans); if(seen && !ans) c2.appendChild(el('p', 'small', seen));
+  if(!ans && G.reward && G.earn === 'login') c2.appendChild(el('p', 'small', '🎟️ ' + tt('rwl').replace('{n}', G.reward)));
+  if(!ans && G.reward && G.earn === 'age') c2.appendChild(el('p', 'small', '🎟️ ' + tt('rwa').replace('{n}', G.reward)));
 
   function paint(){
     var o = {};
     if(ans){ o.ok = ans.answer; if(!ans.ok) o.bad = ans.pick; } else if(SEL >= 0){ o.sel = SEL; }
     if(RULER && K.ruler) o.line = K.rulerLine;
     box.innerHTML = K.options(o);
+    scr.hidden = !(box.scrollWidth > box.clientWidth + 4);
     Array.prototype.forEach.call(box.querySelectorAll('[data-i]'), function(g){
       g.onclick = function(){ if(!ans) choose(parseInt(g.getAttribute('data-i'), 10)); };
       g.onkeydown = function(e){ if((e.key === 'Enter' || e.key === ' ') && !ans){ e.preventDefault(); choose(parseInt(g.getAttribute('data-i'), 10)); } };
@@ -185,13 +193,14 @@ function render(){
   }
   function choose(i){ if(ans) return; SEL = i; paint(); }
   rl.onclick = function(){ RULER = !RULER; paint(); };
-  function result(a, st, streak, logged){
+  function result(a, st, streak, logged, tokens){
     out.textContent = '';
     var l = el('div'); var s = el('strong', a.ok ? 'ok pop' : 'no', a.ok ? tt('good') : tt('bad')); l.appendChild(s); out.appendChild(l);
     var ex = K.explain(a.answer);
     if(!a.ok){ out.appendChild(el('div', 'why', tt('right') + ' ' + K.labels[a.answer])); }
     var w = el('div', 'why'); w.appendChild(el('strong', '', tt('why') + ' : ')); w.appendChild(document.createTextNode(ex.head));
     var ul = el('ul'); ex.lines.forEach(function(t){ ul.appendChild(el('li', '', t)); }); w.appendChild(ul); if(ex.hint) w.appendChild(el('div', 'small', ex.hint)); out.appendChild(w);
+    if(tokens > 0) out.appendChild(el('div', 'stat', tt('won').replace('{n}', tokens)));
     var sl = statsLine(st, true); if(sl) out.appendChild(el('div', 'stat', sl));
     if(streak > 0) out.appendChild(el('div', 'stat', '🔥 ' + streak + tt('streak')));
     var cd = el('p', 'small'); out.appendChild(cd); countdown(cd, new Date(G.ends_at).getTime());
@@ -203,6 +212,7 @@ function render(){
     };
     out.appendChild(sh);
     if(!logged) out.appendChild(el('p', 'small', tt('login')));
+    var mo = el('a', 'btn s', tt('more')); mo.href = 'edu.html#/e/s'; mo.style.cssText = 'display:inline-block;margin-top:10px;text-decoration:none'; out.appendChild(mo);
     sset('zs:done', G.day);
   }
   go.onclick = async function(){
@@ -210,10 +220,10 @@ function render(){
     var r;
     try{ r = await rpc('zs_answer', { p_day:G.day, p_pick:SEL, p_seed:seed() }, TOKEN); }catch(e){ out.textContent = tt('err'); go.disabled = false; return; }
     if(!r || !r.ok){ out.textContent = r && r.error === 'expire' ? tt('expire') : r && r.error === 'deja' ? tt('done') : tt('err'); if(r && r.error === 'deja'){ sset('zs:done', G.day); } return; }
-    ans = { pick:SEL, ok:r.correct, answer:r.answer }; G.stats = r.stats; paint(); result(ans, r.stats, r.streak, r.logged);
+    ans = { pick:SEL, ok:r.correct, answer:r.answer, tokens:r.tokens || 0 }; G.stats = r.stats; paint(); result(ans, r.stats, r.streak, r.logged, r.tokens || 0);
   };
   paint();
-  if(ans){ result(ans, G.stats, G.streak, G.logged); }
+  if(ans){ result(ans, G.stats, G.streak, G.logged, ans.tokens || 0); }
 }
 
 (async function start(){
