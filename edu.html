@@ -626,6 +626,8 @@ var BADGES=[
 ["bl","⏱️",L("Kalkil rapid","Calcul éclair","Quick maths","Быстрый счёт"),L("Reyisi 8 kalkil sou 10.","Réussir 8 calculs sur 10.","Get 8 of 10 sums right.","Решить 8 примеров из 10."),function(c){return c.blitz>=8}],
 ["en5","🧩",L("Detektif","Détective","Detective","Детектив"),L("Rezoud 5 enigm.","Résoudre 5 énigmes.","Solve 5 riddles.","Решить 5 загадок."),function(c){return c.enig>=5}],
 ["en15","🕵️",L("Gwo detektif","Grand détective","Master sleuth","Мастер-сыщик"),L("Rezoud 15 enigm.","Résoudre 15 énigmes.","Solve 15 riddles.","Решить 15 загадок."),function(c){return c.enig>=15}],
+["sit10","🔎",L("Inspektè","Inspecteur","Inspector","Инспектор"),L("Rezoud 10 sitiyasyon.","Résoudre 10 situations.","Solve 10 situations.","Решить 10 ситуаций."),function(c){return c.sit>=10}],
+["sit50","🚔",L("Komisè","Commissaire","Chief inspector","Комиссар"),L("Rezoud 50 sitiyasyon.","Résoudre 50 situations.","Solve 50 situations.","Решить 50 ситуаций."),function(c){return c.sit>=50}],
 ["ein","🧠",L("Lespri Einstein","Esprit d'Einstein","Einstein's mind","Ум Эйнштейна"),L("Rezoud enigm Einstein nan.","Résoudre l'énigme d'Einstein.","Solve Einstein's riddle.","Решить загадку Эйнштейна."),function(c){return c.einstein}],
 ["par","♾️",L("Filozòf","Philosophe","Philosopher","Философ"),L("Dekouvri 8 paradòks.","Découvrir 8 paradoxes.","Discover 8 paradoxes.","Открыть 8 парадоксов."),function(c){return c.par>=8}],
 ["dc","🌟",L("Defi jou a","Défi du jour","Daily challenge","Задание дня"),L("Fini yon defi jou a.","Terminer un défi du jour.","Finish a daily challenge.","Выполнить задание дня."),function(c){return c.dc>=1}],
@@ -6743,7 +6745,7 @@ function rankInfo(){var p=points(),i=0;RANKS.forEach(function(r,k){if(p>=r[0])i=
 function rankBar(){var r=rankInfo(),pc=r.to?Math.min(100,Math.round((r.p-r.from)/(r.to-r.from)*100)):100;
  return'<div class="rankbar"><div class="rk"><span class="ico">★</span><div><b>'+esc(r.name)+'</b><small>'+t("lvl")+' '+(r.i+1)+' · '+r.p+' '+t("xp")+(r.to?' · '+(r.to-r.p)+' → '+esc(tr(RANKS[r.i+1][1])):'')+'</small></div></div><div class="trk"><i style="width:'+pc+'%;background:var(--gold)"></i></div></div>'}
 function ctxB(){var perfect=0;keys(P.quiz).forEach(function(k){var a=artById(k);if(a&&P.quiz[k]>=a.q.length)perfect++});var bl=0;keys(P.blitz).forEach(function(k){bl=Math.max(bl,P.blitz[k])});
- return{read:keys(P.read).length,total:ART.length,perfect:perfect,streak:streak(),blitz:bl,dc:P.dcn,enig:keys(P.enig).length,einstein:!!P.enigE,par:keys(P.par).length,langs:keys(P.langs).length}}
+ return{read:keys(P.read).length,total:ART.length,perfect:perfect,streak:streak(),blitz:bl,dc:P.dcn,enig:keys(P.enig).length,einstein:!!P.enigE,par:keys(P.par).length,sit:keys(P.sit||{}).length,langs:keys(P.langs).length}}
 function badgesHtml(){var c=ctxB();return'<h2 class="sec">'+t("badges")+'</h2><div class="bdgs">'+BADGES.map(function(b){var on=!!P.bd[b[0]]||b[4](c);return'<div class="bdg'+(on?' on':'')+'"><i>'+b[1]+'</i><b>'+esc(tr(b[2]))+'</b><span>'+esc(tr(b[3]))+'</span></div>'}).join("")+'</div>'}
 function toast(h){var el=$("#toast");if(!el){el=document.createElement("div");el.id="toast";el.setAttribute("role","status");document.body.appendChild(el)}el.innerHTML=h;el.className="show";clearTimeout(toast.t);toast.t=setTimeout(function(){el.className=""},3800)}
 function zetaSay(msg){var m=msg||tr(ZETA[Math.floor(Math.random()*ZETA.length)]);toast('<span class="zi">★</span> '+esc(m))}

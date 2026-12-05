@@ -4,7 +4,7 @@
    move koneksyon. Li PA JANM kenbe done : pri, kòmand, pwen ak
    machin yo toujou soti dirèk nan sèvè a.
    ════════════════════════════════════════════════════════════════ */
-const VERSION = 'zetwal-v182';
+const VERSION = 'zetwal-v183';
 
 /* Paj ak fichye ki chaje depi telefòn nan */
 const SHELL = [
