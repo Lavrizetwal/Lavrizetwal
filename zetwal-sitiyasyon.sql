@@ -1,7 +1,8 @@
 -- Sitiyasyon jounen an : une situation (enquête visuelle) par jour, ouverte à 10 h (Port-au-Prince)
 -- Niveaux 1 à 5 (programmés jour par jour), 1 essai par jour et par compte/appareil, statistiques réelles.
 create table if not exists public.zs_sit (day date primary key, lv int not null check (lv between 1 and 5), spec jsonb not null);
-create table if not exists public.zs_key (day date primary key references public.zs_sit(day) on delete cascade, ans int not null);
+create table if not exists public.zs_key (day date primary key references public.zs_sit(day) on delete cascade, ans int not null, n int not null default 0);
+alter table public.zs_key add column if not exists n int not null default 0;
 create table if not exists public.zs_try (
   uid text not null, day date not null, pick int not null, ok boolean not null, created_at timestamptz not null default now(),
   primary key (uid, day));
@@ -40,17 +41,16 @@ begin
 end $$;
 
 create or replace function public.zs_answer(p_day date, p_pick int, p_seed text default null) returns jsonb language plpgsql security definer set search_path = public as $$
-declare n jsonb := public.zs_now(); v_day date := (n->>'day')::date; v_uid text := public.z_uid(); k text; s public.zs_sit; a int; ok boolean; ins int; cnt int;
+declare v_now jsonb := public.zs_now(); v_day date := (v_now->>'day')::date; v_uid text := public.z_uid(); k text; s public.zs_sit; a int; ok boolean; ins int; cnt int;
 begin
   if public.zj_setting('zs_on','1') <> '1' then return jsonb_build_object('ok', false, 'error', 'off'); end if;
   if p_day is distinct from v_day then return jsonb_build_object('ok', false, 'error', 'expire'); end if;
   select * into s from public.zs_sit where day = v_day;
   if s.day is null then return jsonb_build_object('ok', false, 'error', 'none'); end if;
-  cnt := jsonb_array_length(s.spec->'s');
+  select zk.ans, zk.n into a, cnt from public.zs_key zk where zk.day = v_day;
   if p_pick is null or p_pick < 0 or p_pick >= cnt then return jsonb_build_object('ok', false, 'error', 'choix'); end if;
   k := coalesce(v_uid, case when nullif(p_seed,'') is not null then 'a:' || left(p_seed, 64) end);
   if k is null then return jsonb_build_object('ok', false, 'error', 'id'); end if;
-  select ans into a from public.zs_key where day = v_day;
   ok := (p_pick = a);
   insert into public.zs_try(uid, day, pick, ok) values (k, v_day, p_pick, ok) on conflict do nothing;
   get diagnostics ins = row_count;
@@ -62,16 +62,16 @@ end $$;
 revoke all on function public.zs_streak(text, date), public.zs_stats(date) from public, anon, authenticated;
 grant execute on function public.zs_get(text), public.zs_answer(date, int, text) to anon, authenticated;
 
--- Chargement des situations (appelé depuis SQL par l'administrateur) : [[jour, niveau, indexCoupable, spec], ...]
+-- Chargement des situations (appelé depuis SQL par l'administrateur) : [[jour, niveau, indexReponse, spec, nbChoix], ...] (spec "y": absent=enquête, 1=intrus, 2=qui ment, 3=ordre, 4=ce qui a changé)
 create or replace function public.zs_load(p jsonb) returns int language plpgsql security definer set search_path = public as $$
-declare r jsonb; n int := 0;
+declare r jsonb; c int := 0;
 begin
   for r in select * from jsonb_array_elements(p) loop
     insert into public.zs_sit(day, lv, spec) values ((r->>0)::date, (r->>1)::int, r->3) on conflict (day) do nothing;
-    insert into public.zs_key(day, ans) values ((r->>0)::date, (r->>2)::int) on conflict (day) do nothing;
-    n := n + 1;
+    insert into public.zs_key(day, ans, n) values ((r->>0)::date, (r->>2)::int, coalesce((r->>4)::int, jsonb_array_length(r->3->'s'))) on conflict (day) do nothing;
+    c := c + 1;
   end loop;
-  return n;
+  return c;
 end $$;
 revoke all on function public.zs_load(jsonb) from public, anon, authenticated;
 

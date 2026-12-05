@@ -100,6 +100,129 @@ def schedule(days, start_blocks=[3,1,4,2,5]):
         seq += b
     return seq[:days]
 
+
+# ───────────────────────── Autres types de situations ─────────────────────────
+import itertools
+
+def make_odd(lv, rng):
+    """Intrus : un élément diffère des autres sur UN attribut (règle) ; les attributs libres varient sans jamais isoler un élément."""
+    n = lv + 3
+    rule = {1:'color', 2:'shape', 3:'fill', 4:'rot', 5:'marks'}[lv]
+    free = {1:[], 2:['color'], 3:['color','shape'], 4:['color','shape','fill'], 5:['color','shape','fill','rot']}[lv]
+    dom = {'shape':6, 'color':6, 'fill':2, 'rot':4, 'marks':3}
+    def spread(k):
+        g = rng.randint(1, max(1, min(3, n // 2, dom[k])))
+        vals = rng.sample(range(dom[k]), g)
+        out = [v for v in vals for _ in range(2)]
+        while len(out) < n: out.append(rng.choice(vals))
+        rng.shuffle(out); return out
+    for _ in range(2000):
+        base = {k: rng.randrange(dom[k]) for k in dom}
+        items = [dict(base) for _ in range(n)]
+        for k in free:
+            col = spread(k)
+            for it, v in zip(items, col): it[k] = v
+        odd = rng.randrange(n)
+        items[odd][rule] = (base[rule] + 1 + rng.randrange(dom[rule] - 1)) % dom[rule]
+        # l'intrus ne doit pas être isolé par un attribut libre (valeur apparaissant 1 fois)
+        if any([it[k] for it in items].count(items[odd][k]) == 1 for k in free): continue
+        return dict(y=1, n=n, i=[[it['shape'], it['color'], it['fill'], it['rot'], it['marks']] for it in items]), odd
+    raise SystemExit('odd impossible')
+
+LIAR_P = {1:(3,2), 2:(4,3), 3:(5,1), 4:(6,2), 5:(7,3)}
+def make_liar(lv, rng):
+    n, T = LIAR_P[lv]
+    for _ in range(200000):
+        st = []
+        for sp in range(n):
+            t = rng.randrange(n)
+            if rng.random() < .5:
+                if t == sp: t = (t + 1 + rng.randrange(n - 1)) % n
+                st.append([0, t])
+            else: st.append([1, t])
+        sol = []
+        for c in range(n):
+            tr = sum(1 for k, t in st if (c == t if k == 0 else c != t))
+            if tr == T: sol.append(c)
+        if len(sol) == 1:
+            nm = list(range(len(NAMES))); rng.shuffle(nm)
+            return dict(y=2, n=n, th=rng.randrange(6), nm=nm[:n], st=st, t=T), sol[0]
+    raise SystemExit('liar impossible lv%d' % lv)
+
+NAMES = ['Jan','Mari','Pòl','Rozmina','Lukas','Fedlin','Wilner','Ketlin']
+RK = {1:(3,[0,2]), 2:(4,[0,1,2]), 3:(5,[0,1,3,4]), 4:(6,[0,1,3,4,5]), 5:(6,[0,1,5,6,3,4])}
+def rk_true(order, c):
+    k, a, b = c; pa = order.index(a); n = len(order)
+    if k == 0: return pa < order.index(b)
+    if k == 1: return order.index(b) - pa == 1
+    if k == 2: return pa == b
+    if k == 3: return pa != 0
+    if k == 4: return pa != n - 1
+    if k == 5: return abs(pa - order.index(b)) != 1
+    if k == 6: return order.index(b) - pa == 2
+def make_rank(lv, rng):
+    n, kinds = RK[lv]
+    perms = list(itertools.permutations(range(n)))
+    for _ in range(300):
+        order = list(range(n)); rng.shuffle(order)
+        q = rng.randrange(n)
+        clues = []
+        def ok(cl):
+            ans = set(p[q] for p in perms if all(rk_true(p, c) for c in cl))
+            return ans
+        tries = 0
+        while len(ok(clues)) != 1 and tries < 400:
+            tries += 1
+            k = rng.choice(kinds); a = rng.randrange(n); b = rng.randrange(n)
+            if k == 2: b = order.index(a)
+            elif k in (3, 4): b = 0
+            elif a == b: continue
+            c = [k, a, b]
+            if rk_true(order, c) and c not in clues: clues.append(c)
+        if len(ok(clues)) != 1: continue
+        i = 0
+        while i < len(clues):             # retirer les indices inutiles
+            rest = clues[:i] + clues[i+1:]
+            if len(ok(rest)) == 1: clues = rest
+            else: i += 1
+        if len(clues) < (n - 1 if lv < 3 else n - 2): continue
+        nm = list(range(len(NAMES))); rng.shuffle(nm); nm = nm[:n]
+        ans = list(ok(clues))[0]
+        return dict(y=3, n=n, th=rng.randrange(4), nm=nm, cl=clues, q=q), ans
+    raise SystemExit('rank impossible lv%d' % lv)
+
+CLOSE = {0:1, 1:0, 2:3, 3:2, 4:5, 5:4, 6:7, 7:6}     # couleurs voisines (rouge/orange, bleu/turquoise ...)
+def make_diff(lv, rng):
+    n = lv + 3
+    a = [[rng.randrange(6), rng.randrange(8), 1] for _ in range(n)]
+    b = [list(x) for x in a]
+    i = rng.randrange(n)
+    if lv == 1: b[i] = None
+    elif lv == 2:
+        b[i][1] = rng.choice([c for c in range(8) if c != a[i][1] and c != CLOSE[a[i][1]]])
+    elif lv == 3: b[i][0] = (a[i][0] + 1 + rng.randrange(5)) % 6
+    elif lv == 4: b[i][1] = CLOSE[a[i][1]]
+    else: b[i][2] = 0
+    return dict(y=4, n=n, a=a, b=b), i
+
+def make_any(ty, lv, seed):
+    rng = random.Random(seed)
+    if ty == 0: spec, ans = make(lv, seed); return compact(spec), ans, len(spec['suspects'])
+    if ty == 1: sp, ans = make_odd(lv, rng)
+    elif ty == 2: sp, ans = make_liar(lv, rng)
+    elif ty == 3: sp, ans = make_rank(lv, rng)
+    else: sp, ans = make_diff(lv, rng)
+    return sp, ans, sp['n']
+
+def type_schedule(days, first=None):
+    rng = random.Random(77123)
+    seq = list(first or [])
+    while len(seq) < days:
+        b = [0, 1, 2, 3, 4]; rng.shuffle(b)
+        if seq and b[0] == seq[-1]: b[0], b[1] = b[1], b[0]
+        seq += b
+    return seq[:days]
+
 SIDE = {None: 0, 'L': 1, 'R': 2}
 def enc(p):
     return [SKIN.index(p['skin']), HAIRS.index(p['hair']), HAIRC.index(p['hairc']), TOPC.index(p['topc']), PANTS.index(p['pants']),
@@ -111,12 +234,13 @@ def compact(spec):
             'p': enc(spec['culprit']), 's': [enc(x) for x in spec['suspects']]}
 
 if __name__ == '__main__':
+    # usage: gen_sitiyasyon.py START DAYS [--rows]   (rows = JSON [[jour,niveau,rep,n,spec],...] pour zs_load)
     start = datetime.date.fromisoformat(sys.argv[1]); days = int(sys.argv[2])
-    seq = schedule(days)
-    out = []
+    off = int(sys.argv[3]) if len(sys.argv) > 3 else 0     # décalage dans le planning (jour de départ du planning = 2026-12-04)
+    lvs = schedule(days + off); tys = type_schedule(days + off, first=[0])
+    rows = []
     for i in range(days):
         d = start + datetime.timedelta(days=i)
-        spec, ans = make(seq[i], 'sit-%s' % d.isoformat())
-        out.append("insert into public.zs_sit(day,lv,spec) values ('%s',%d,'%s'::jsonb) on conflict (day) do nothing;" % (d, seq[i], json.dumps(compact(spec), ensure_ascii=False, separators=(',',':')).replace("'", "''")))
-        out.append("insert into public.zs_key(day,ans) values ('%s',%d) on conflict (day) do nothing;" % (d, ans))
-    print('\n'.join(out))
+        sp, ans, n = make_any(tys[off + i], lvs[off + i], 'sit-%s' % d.isoformat())
+        rows.append([d.isoformat(), lvs[off + i], ans, sp, n])
+    print(json.dumps(rows, ensure_ascii=False, separators=(',', ':')))
