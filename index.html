@@ -5108,6 +5108,8 @@ function zrBuild(rec){
 (function(){
   var el = document.getElementById('zt-wx'); if(!el) return;
   var $ = function(i){ return document.getElementById(i); };
+  /* Adresse fixe : la météo ne dépend plus du chargement de supabase-js (CDN parfois bloqué selon le pays/réseau). */
+  var WXFN = 'https://mzwibzvdcwapqrtbhxox.supabase.co/functions/v1', WXKEY = 'sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85';
   var CK = 'zt_wx', GK = 'zt_wx_gps', TTL = 15 * 60000, mode = 'ip', last = null, busy = false;
   var DAYS = ['dimanch','lendi','madi','mèkredi','jedi','vandredi','samdi'];
   var MON = ['janvye','fevriye','mas','avril','me','jen','jiyè','out','septanm','oktòb','novanm','desanm'];
@@ -5154,9 +5156,8 @@ function zrBuild(rec){
   function cached(){ try{ var j = JSON.parse(localStorage.getItem(CK) || 'null'); return j && j.v ? j : null; }catch(e){ return null; } }
   function save(v){ try{ localStorage.setItem(CK, JSON.stringify({ t:Date.now(), m:mode, v:v })); }catch(e){} }
   function ask(coords){
-    if(!window.ZB || !ZB.fnUrl() || !ZB.fnKey) return Promise.resolve(null);
     var body = coords ? { lat:coords.latitude, lon:coords.longitude } : {};
-    return fetch(ZB.fnUrl() + '/zweather', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:ZB.fnKey() }, body:JSON.stringify(body) })
+    return fetch(WXFN + '/zweather', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:WXKEY }, body:JSON.stringify(body) })
       .then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ return j && j.ok ? j : null; }).catch(function(){ return null; });
   }
   function gps(){
@@ -5189,7 +5190,7 @@ function zrBuild(rec){
   });
   clock(); setInterval(clock, 15000);
   var cc = cached(); if(cc){ show(cc.v); }
-  var n = 0, w = setInterval(function(){ n++; if(window.ZB && ZB.fnUrl()){ clearInterval(w); load(false); } else if(n > 60){ clearInterval(w); } }, 250);
+  load(false);
   setInterval(function(){ if(!document.hidden) load(false); }, TTL);
   document.addEventListener('visibilitychange', function(){ if(!document.hidden){ clock(); load(false); } });
 })();
