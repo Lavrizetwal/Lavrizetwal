@@ -20,16 +20,16 @@ var FNKEY = 'sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85';
 var LI = { ht:1, fr:1, en:1, ru:1 };
 var T = {
   ht:{ ask:'Resevwa notifikasyon Zetwal (rad pare, kous, nouvo enigm…)', yes:'Aktive', no:'Pita', title:'Notifikasyon', close:'Fèmen', off:'Dezaktive notifikasyon sou aparèy sa a',
-       enigme:'Nouvo enigm', savais:'Èske ou te konnen ?', citation:'Sitasyon jou a', service:'Sèvis mwen (rad, kous, kòmand)', msg:'Mesaj Zetwal',
+       enigme:'Nouvo enigm', savais:'Èske ou te konnen ?', citation:'Sitasyon jou a', service:'Sèvis mwen (rad, kous, kòmand)', msg:'Mesaj Zetwal', sitiyasyon:'Sitiyasyon jounen an (10 è nan maten)',
        ok:'Notifikasyon aktive.', denied:'Notifikasyon bloke nan navigatè a. Ouvri paramèt sit la pou otorize yo.', ios:'Sou iPhone : ouvri meni Pataje, chwazi « Sou ekran akèy », epi louvri Zetwal depi ekran akèy la.', fail:'Pa t ka aktive. Eseye ankò.', unsup:'Aparèy sa a pa sipòte notifikasyon.' },
   fr:{ ask:'Recevoir les notifications Zetwal (linge prêt, course, nouvelle énigme…)', yes:'Activer', no:'Plus tard', title:'Notifications', close:'Fermer', off:'Désactiver les notifications sur cet appareil',
-       enigme:'Nouvelle énigme', savais:'Le savais-tu ?', citation:'Citation du jour', service:'Mes services (linge, course, commande)', msg:'Messages de Zetwal',
+       enigme:'Nouvelle énigme', savais:'Le savais-tu ?', citation:'Citation du jour', service:'Mes services (linge, course, commande)', msg:'Messages de Zetwal', sitiyasyon:'La situation du jour (10 h du matin)',
        ok:'Notifications activées.', denied:'Notifications bloquées dans le navigateur. Ouvre les réglages du site pour les autoriser.', ios:'Sur iPhone : ouvre le menu Partager, choisis « Sur l’écran d’accueil », puis lance Zetwal depuis l’écran d’accueil.', fail:'Activation impossible. Réessaie.', unsup:'Cet appareil ne gère pas les notifications.' },
   en:{ ask:'Get Zetwal notifications (laundry ready, rides, new riddle…)', yes:'Turn on', no:'Later', title:'Notifications', close:'Close', off:'Turn off notifications on this device',
-       enigme:'New riddle', savais:'Did you know?', citation:'Quote of the day', service:'My services (laundry, rides, orders)', msg:'Zetwal messages',
+       enigme:'New riddle', savais:'Did you know?', citation:'Quote of the day', service:'My services (laundry, rides, orders)', msg:'Zetwal messages', sitiyasyon:'Today\u2019s situation (10 am)',
        ok:'Notifications on.', denied:'Notifications are blocked in your browser. Open the site settings to allow them.', ios:'On iPhone: open the Share menu, choose “Add to Home Screen”, then open Zetwal from the home screen.', fail:'Could not turn on. Try again.', unsup:'This device does not support notifications.' },
   ru:{ ask:'Получать уведомления Zetwal (бельё готово, поездки, новая загадка…)', yes:'Включить', no:'Позже', title:'Уведомления', close:'Закрыть', off:'Отключить уведомления на этом устройстве',
-       enigme:'Новая загадка', savais:'А ты знал?', citation:'Цитата дня', service:'Мои услуги (бельё, поездки, заказы)', msg:'Сообщения Zetwal',
+       enigme:'Новая загадка', savais:'А ты знал?', citation:'Цитата дня', service:'Мои услуги (бельё, поездки, заказы)', msg:'Сообщения Zetwal', sitiyasyon:'Ситуация дня (10:00)',
        ok:'Уведомления включены.', denied:'Уведомления заблокированы в браузере. Разреши их в настройках сайта.', ios:'На iPhone: открой «Поделиться», выбери «На экран Домой» и запусти Zetwal с главного экрана.', fail:'Не удалось включить. Попробуй ещё раз.', unsup:'Это устройство не поддерживает уведомления.' }
 };
 function lg(){ var l = (document.documentElement.lang || '').slice(0,2).toLowerCase(); return LI[l] ? l : 'ht'; }
@@ -140,9 +140,9 @@ async function openPanel(enableFirst){
     var sub = swOk() ? await currentSub() : null, perm = swOk() ? Notification.permission : 'denied';
     if(note) box.appendChild(el('p', 'zp-msg', note));
     if(sub && perm === 'granted'){
-      var pr = (await getPrefs()) || { enigme:true, savais:true, citation:true, service:true, msg:true };
-      ['enigme', 'savais', 'citation', 'service', 'msg'].forEach(function(k){
-        var row = el('div', 'zp-row'), id = 'zp-' + k, cb = el('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = pr[k] !== false;
+      var pr = (await getPrefs()) || { enigme:true, savais:true, citation:true, service:true, msg:true, sitiyasyon:false };
+      ['enigme', 'savais', 'citation', 'service', 'msg', 'sitiyasyon'].forEach(function(k){
+        var row = el('div', 'zp-row'), id = 'zp-' + k, cb = el('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = k === 'sitiyasyon' ? pr[k] === true : pr[k] !== false;
         var lb = el('label', '', tt(k)); lb.htmlFor = id;
         cb.onchange = async function(){ pr[k] = cb.checked; var r = await setPrefs(pr); if(r) pr = r; };
         row.appendChild(cb); row.appendChild(lb); box.appendChild(row);

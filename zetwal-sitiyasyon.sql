@@ -141,3 +141,13 @@ create or replace function public.zs_archive() returns jsonb language sql stable
 $$;
 grant execute on function public.zs_archive() to anon, authenticated;
 grant execute on function public.zs_get(text), public.zs_answer(date, int, text) to anon, authenticated;
+
+-- ── Push 10 h « Situation du jour » (sur demande : prefs.sitiyasyon = true) ──
+create or replace function public.push_clean_prefs(p jsonb) returns jsonb language sql immutable set search_path = public as $$
+  select jsonb_build_object('enigme',coalesce((p->>'enigme')<>'false',true),'savais',coalesce((p->>'savais')<>'false',true),'citation',coalesce((p->>'citation')<>'false',true),'service',coalesce((p->>'service')<>'false',true),'msg',coalesce((p->>'msg')<>'false',true),'sitiyasyon',coalesce((p->>'sitiyasyon')='true',false)) $$;
+create or replace function public.push_sit_targets() returns table(id uuid, endpoint text, p256dh text, auth text, lang text, lv integer) language sql stable security definer set search_path = public as $$
+  with d as (select (public.zs_now()->>'day')::date as day)
+  select s.id,s.endpoint,s.p256dh,s.auth,s.lang,z.lv from public.push_subs s, d join public.zs_sit z on z.day=d.day
+   where s.fails<5 and s.prefs->>'sitiyasyon'='true' and public.zj_setting('zs_on','1')='1'
+     and not exists (select 1 from public.zs_try t where t.uid=s.uid and t.day=d.day) $$;
+revoke all on function public.push_sit_targets() from public, anon, authenticated;
