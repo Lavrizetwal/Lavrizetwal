@@ -11,8 +11,10 @@
 'use strict';
 if(window.ZNat) return;
 var D = document;
-var PG = (function(){ var p = (location.pathname.split('/').pop() || '').replace(/\.html$/i, '').toLowerCase(); return (p === '' || p === 'index') ? 'index' : (/^(lavri|shop|taxi)$/.test(p) ? p : ''); })();
-if(!PG || !D.getElementById('panel')) return;
+var PG = (function(){ var p = (location.pathname.split('/').pop() || '').replace(/\.html$/i, '').toLowerCase(); return (p === '' || p === 'index') ? 'index' : (/^(lavri|shop|taxi|edu|travay|games)$/.test(p) ? p : ''); })();
+if(!PG) return;
+var INJ = !D.getElementById('panel');   /* edu, travay, games : pas de panneau → Nateka le construit */
+if(INJ && !D.body) return;
 var HOME = PG === 'index';
 var root = D.documentElement;
 
@@ -230,6 +232,88 @@ function onAuth(){
   launched = true; natFlag('run'); setTimeout(startGuest, 900);
 }
 
+/* ══ KB locales (pages sans KB propre) : Edu, Travay, Jeux ══════════════════════════════════════════ */
+var LOCAL = {
+  edu: { hello: 'Mwen ka ede w jwenn yon atik, konprann kijan Edu mache, epi di w kijan pou genyen jeton jwèt.',
+    sugg: ['Kisa Edu ofri ?', 'Ki lang ki disponib ?', 'Kijan pou m genyen jeton ?'],
+    KB: [
+      { k: ['lang', 'lang*', 'kreyol', 'kreyòl', 'fransè', 'franse', 'anglè', 'angle', 'ris', 'russe', 'language', 'langue'], a: function(){ return 'Edu disponib nan <b>4 lang</b> : kreyòl, fransè, anglè ak ris. Chwazi lang ou nan meni Edu a : atik yo, kesyon yo ak labo a swiv lang ou chwazi a.'; } },
+      { k: ['atik', 'leson', 'aprann', 'matyè', 'matye', 'li', 'ki sa edu', 'kisa edu', 'edu ofri', 'ofri', 'kontni', 'sa pou m li'], a: function(){ return 'Edu gen plis pase <b>500 atik</b> gratis, chak ak kesyon pou teste w ak, pafwa, yon ti laboratwa pou eksperimante. Chwazi yon matyè nan lis la epi kòmanse li.'; } },
+      { k: ['xp', 'badj', 'nivo', 'niveau', 'rekonpans', 'pwogrè', 'pwogre', 'sètifika', 'setifika'], a: function(){ return 'Chak atik fini ak chak bon repons ba w <b>XP</b>, epi w debloke <b>badj</b>. XP ak badj pa jeton ni pwen : se yon mezi pwogrè w nan Edu.'; } },
+      { k: ['enigm', 'enigme', 'paradòks', 'paradoks', 'sitasyon', 'citation', 'devine', 'ankèt', 'anket', 'sitiyasyon lib', 'rejwe'], a: function(){ return 'Edu gen tou <b>Enigm</b>, <b>Paradòks</b>, <b>Sitiyasyon</b> (5 kalite, 7 nivo) ak <b>Sitasyon</b>. Ou ka rejwe yo lib otan ou vle : sa ba w XP, men <b>pa jeton</b>. Jeton yo jwenn nan jwèt yo, nan enigm 6è a ak nan sitiyasyon jounen an sou paj akèy la.'; } }
+    ] },
+  travay: { hello: 'Mwen ka ede w chèche travay, pibliye yon anons, epi di w kijan pou rete an sekirite.',
+    sugg: ['Kijan pou m chèche travay ?', 'Kijan pou m pibliye yon anons ?', 'Kijan pou m evite arnak ?'],
+    KB: [
+      { k: ['chèche travay', 'cheche travay', 'jwenn travay', 'aplike', 'aplikasyon', 'kandida', 'mwen chèche', 'job', 'emploi', 'travay'], a: function(){ return 'Pou <b>chèche travay</b> : klike <b>« Wè anons yo »</b>, filtre selon domèn, tip travay oswa mo kle, epi aplike an kèk minit. Chak anons verifye pa yon administratè Zetwal anvan li parèt. Pou kounye a, se travay nan <b>Gonayiv</b> sèlman.'; } },
+      { k: ['pibliye', 'pibliye*', 'bay travay', 'anons', 'anplwayè', 'anplwaye', 'kay', 'antrepriz', 'mwen vle bay travay', 'poste'], a: function(){ return 'Pou <b>bay travay</b> : klike <b>« Pibliye yon anons »</b> epi di ki travay la ye, ki kote li ye nan Gonayiv, sa w mande ak ki salè w ofri. <b>Pibliye l gratis.</b> Yon administratè li l : li ka aksepte l, oswa refize l ak yon rezon klè pou w korije. Apre sa kandida yo ekri w dirèkteman nan espas ou a.'; } },
+      { k: ['rekritman', 'rekritman asiste', 'rekrite', 'pa gen tan', 'ede m jwenn', 'asiste'], a: function(){ return 'Si w pa gen tan, mande yon <b>rekritman asiste</b> : ekip Zetwal ede w jwenn bon kandida. Pa gen pri fiks : administratè a kontakte w epi ba w yon <b>pri klè anvan nenpòt peman</b>.'; } },
+      { k: ['arnak', 'sekirite', 'sekirite*', 'danje', 'peye pou travay', 'lajan', 'siyale', 'siyalman', 'fo anons', 'swen', 'prive', 'rankont', 'rankontre'], a: function(){ return '<b>Rete an sekirite :</b>\n• <b>Pa janm peye</b> pou jwenn yon travay. Si yon moun mande w lajan, siyale anons lan.\n• Pa voye kopi kat idantite, nimewo kont labank oswa modpas nan yon mesaj.\n• Nimewo telefòn ou rete prive : anplwayè a wè l sèlman si ou chwazi pataje l.\n• Rankontre nan yon kote piblik epi prevni yon moun ou konnen.\n• Bouton <b>« Siyale »</b> sou chak anons : apre 3 siyalman, anons lan kache epi yon administratè revize l.'; } },
+      { k: ['chofè', 'chofe', 'livrè', 'livre', 'motè', 'moto', 'machin', 'vin chofè', 'dosye', 'kondwi'], a: function(){ return 'Ou gen yon motè oswa yon machin ? Ou ka <b>depoze dosye w</b> pou vin <b>livrè oswa chofè Zetwal</b> (seksyon « Vin chofè » nan paj la). Yon administratè gade dosye a epi rele w anvan ou kòmanse.'; } },
+      { k: ['lavri', 'travay nan lavri', 'zetwal rekrite', 'ofisyèl'], a: function(){ return 'Zetwal angaje dirèkteman pou sèvis li yo nan Gonayiv. Ou ka wè anons <b>ofisyèl Lavri Zetwal</b> yo nan paj la epi aplike dirèkteman la a.'; } }
+    ] },
+  games: { hello: 'Mwen ka esplike chak jwèt, konbyen antre a koute, epi kijan pou w genyen jeton.',
+    sugg: ['Kijan pou m genyen jeton ?', 'Konbyen antre a koute ?', 'Ki règ yo ?'],
+    KB: [
+      { k: ['sudoku'], a: function(){ return '<b>Sudoku</b> : yon grid 9×9 pou ranpli anvan tan an fini. <b>Twa erè = pèdi.</b> 5 nivo (Facile → Mythique). Antre a : <b>1 jeton</b>, gen : <b>1 a 100 jeton</b>. Pa gen poz.'; } },
+      { k: ['duel', 'duel mental', 'mental', 'kesyon', 'kalkil'], a: function(){ return '<b>Duel Mental</b> : 10 kesyon, 10 segonn pou chak. Ou chwazi yon nivo (10 nivo), yon kategori (Kalkil, Ayiti, Memwa, Kilti jeneral, Filozofi), oswa tou de. Antre a : <b>10 jeton</b>.'; } },
+      { k: ['course', 'la course', 'kous', 'kouri', 'koureuz', 'coureuse', 'obstak', 'destinasyon'], a: function(){ return '<b>La course vers la mort</b> : kouri, eskive, sote, bese w. Yon sèl erè = pèdi. 5 destinasyon, 5 nivo. Antre a : <b>25 a 50 jeton</b>, gen : <b>antre a + 10 × nivo</b>.'; } },
+      { k: ['gomoku', 'gomoku*', 'senk wòch', 'pyè', 'aliyen', 'goat', 'mize', 'mise'], a: function(){ return '<b>Gomoku</b> : aliyen 5 wòch anvan advèsè a. 7 nivo (Amatè → GOAT) kont òdinatè a, oswa sou entènèt kont yon lòt jwè. Mize : <b>1 a 1 000 jeton</b>. Sou entènèt : <b>5 %</b> frè sou mize chak jwè.'; } },
+      { k: ['boutik', 'boutik jwèt', 'mayo', 'chapo', 'bòt', 'bot', 'atik zetwal', 'maillot'], a: function(){ return 'Nan <b>Boutik Zetwal</b> (jwèt la), ou achte atik Zetwal (mayo, chapo, bòt…) <b>sèlman ak jeton jwèt</b>. Atik yo rete andedan jwèt la.'; } },
+      { k: ['règ', 'reg', 'regleman', 'règleman', 'pèdi', 'pedi', 'risk', 'laj', '18 an', 'majè', 'konsantman', 'antre', 'konbyen antre', 'koute', 'frè', 'fre', 'franse', 'lang'], a: function(){ return '<b>Règ yo :</b>\n• Jwèt yo pou moun ki gen <b>18 an oswa plis</b>. Nou mande dat nesans ou yon sèl fwa.\n• Yo sèlman an <b>fransè</b>.\n• Antre a <b>toujou pèdi</b> ; gen a ajoute si w genyen. Ou ka pèdi jeton ou yo : jwe sèlman sa w ka pèdi.\n• Jeton yo <b>pa chanje an lajan</b>.\n• Ou dwe aksepte règ yo anvan chak jwèt.'; } }
+    ] }
+};
+if(!window.ZPageKB && LOCAL[PG]) window.ZPageKB = LOCAL[PG];
+
+/* ══ Interface de Nateka pour les pages sans panneau (Edu, Travay, Jeux) ═══════════════════════════ */
+function injectUI(){
+  var ic = '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/></svg>';
+  var h = '<div class="veil" id="veil"></div>'
+   + '<aside class="panel" id="panel" aria-hidden="true" role="dialog" aria-label="Nateka"><div class="p-head"><span class="ic">' + ic + '</span><div><div class="p-ttl">Nateka</div><div class="p-sub">Asistan Zetwal</div></div>'
+   + '<button class="p-x" id="p-x" type="button" aria-label="Fèmen"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>'
+   + '<div class="p-body" id="p-body"></div><div class="p-chips" id="p-chips"></div>'
+   + '<div class="p-ask"><input id="p-in" type="text" placeholder="Poze m yon kesyon…" autocomplete="off"><button id="p-go" type="button" aria-label="Voye"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg></button></div></aside>'
+   + '<div class="dock"><button class="dk" id="ai-btn" type="button" aria-label="Nateka">' + ic + '<span class="dk-tip">Nateka</span></button></div>';
+  var w = D.createElement('div'); w.innerHTML = h; while(w.firstChild) D.body.appendChild(w.firstChild);
+  if(PG !== 'edu') return;
+  root.classList.add('nx-edu');
+  var E = function(r){ return 'html.nx-edu ' + r; };
+  var css2 = [
+   'html.nx-edu{--nx-s:var(--surface,#fff);--nx-i:var(--ink,#14234F);--nx-i2:var(--ink-2,#3A4768);--nx-i3:var(--mut,#566079);--nx-l:var(--line,rgba(20,35,79,.16));--nx-g:var(--gold,#D4AF37);--nx-b:var(--bg-2,#FBF9F4)}',
+   E('.dock{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:960;display:flex}'),
+   E('.dk{position:relative;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:var(--nx-s);border:1px solid var(--nx-g);color:var(--nx-i);box-shadow:0 4px 14px rgba(0,0,0,.25);padding:0}'),
+   E('.dk svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.5;fill:none}'),
+   E('.dk-tip{display:none}'),
+   E('.veil{position:fixed;inset:0;z-index:1005;background:rgba(10,20,45,.5);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}'),
+   E('.veil.open{opacity:1;visibility:visible}'),
+   E('.panel{position:fixed;top:0;right:0;bottom:0;left:auto;width:410px;max-width:94vw;height:auto;z-index:1010;display:flex;flex-direction:column;background:var(--nx-s);border:0;border-left:1px solid var(--nx-l);border-radius:0;padding:0;box-shadow:-8px 0 30px rgba(0,0,0,.25);transform:translateX(102%);transition:transform .3s}'),
+   E('.panel.open{transform:none}'),
+   E('.p-head{display:flex;align-items:center;gap:12px;padding:18px 18px 14px;border-bottom:1px solid var(--nx-l);border-top:2px solid var(--nx-g)}'),
+   E('.p-head .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}'),
+   E('.p-ttl{font:600 1.2rem/1.2 var(--serif,Georgia,serif);color:var(--nx-i)}'),
+   E('.p-sub{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--nx-i3)}'),
+   E('.p-x{margin-left:auto;width:34px;height:34px;border-radius:50%;border:1px solid var(--nx-l);background:none;color:var(--nx-i3);cursor:pointer;display:grid;place-items:center;padding:0}'),
+   E('.p-x svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.8;fill:none}'),
+   E('.p-body{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px}'),
+   E('.msg{max-width:90%;margin:0;padding:12px 14px;border-radius:12px;font:400 .9rem/1.65 var(--sans,system-ui,sans-serif);white-space:pre-line}'),
+   E('.msg.me{align-self:flex-end;background:var(--nx-i);color:var(--nx-s);border-bottom-right-radius:3px}'),
+   E('.msg.ai{align-self:flex-start;background:var(--nx-b);border:1px solid var(--nx-l);color:var(--nx-i2);border-bottom-left-radius:3px}'),
+   E('.msg.ai b{color:var(--nx-i);font-weight:700}'),
+   E('.p-chips{display:flex;flex-wrap:wrap;gap:7px;padding:0 18px 12px}'),
+   E('.p-chips button{font:500 .78rem/1.2 var(--sans,system-ui,sans-serif);padding:8px 13px;border-radius:99px;background:none;cursor:pointer;min-height:36px;border:1px solid var(--nx-l);color:var(--nx-i2);text-align:left}'),
+   E('.p-ask{display:flex;gap:9px;padding:14px 18px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--nx-l)}'),
+   E('.p-ask input{flex:1;min-width:0;background:var(--nx-s);border:1px solid var(--nx-l);border-radius:8px;padding:12px 14px;color:var(--nx-i);font:400 16px var(--sans,system-ui,sans-serif);min-height:46px}'),
+   E('.p-ask button{width:46px;border-radius:8px;border:0;background:var(--nx-g);color:#1c1400;cursor:pointer;display:grid;place-items:center;padding:0}'),
+   E('.p-ask button svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.8;fill:none}'),
+   '@media (max-width:860px){html.nx-edu .dock{bottom:calc(78px + env(safe-area-inset-bottom))}}',
+   '@media (max-width:640px){html.nx-edu .panel{top:auto;left:0;width:100%;max-width:none;height:84dvh;border-left:0;border-top:2px solid var(--nx-g);border-radius:16px 16px 0 0;transform:translateY(102%)}html.nx-edu .panel.open{transform:none}}'
+  ].join('\n');
+  var st2 = D.createElement('style'); st2.textContent = css2; D.head.appendChild(st2);
+}
+injectUI_pending();
+function injectUI_pending(){ if(INJ) injectUI(); }
+
+
 /* ══ B. PANNEAU « ASISTAN » — cerveau local ═════════════════════════════════ */
 var pan = $('#panel'), veil = $('#veil'), body = $('#p-body', pan), chips = $('#p-chips', pan), inp = $('#p-in', pan), aiBtn = $('#ai-btn');
 var MEM = (function(){ try{ return JSON.parse(lsg('zt-nat-mem') || '{}') || {}; }catch(e){ return {}; } })();
@@ -283,10 +367,10 @@ function F(l, fn, pri){ return { l: l, fn: fn, pri: pri }; }
 function Q(l, q){ return { l: l, q: q || l }; }
 function signup(){ return F('Kreye kont mwen', function(){ openAuthWith2('up'); }, true); }
 function signin(){ return F('Mwen gen kont deja', function(){ openAuthWith2('in'); }); }
-function openAuthWith2(tab){ shut(); try{ if(window.zOpenAuth) zOpenAuth(tab); }catch(e){} var n = myName(); if(tab === 'up' && n) setTimeout(function(){ var f = $('#m-name'); if(f && !f.value) f.value = n; }, 350); }
+function openAuthWith2(tab){ shut(); if(!window.zOpenAuth){ location.href = 'index.html#konekte'; return; } try{ zOpenAuth(tab); }catch(e){} var n = myName(); if(tab === 'up' && n) setTimeout(function(){ var f = $('#m-name'); if(f && !f.value) f.value = n; }, 350); }
 function needLogin(txt, go){
   var a = authState();
-  if(a) return { t: txt, acts: go ? [A(go[0], go[1], true)] : [] };
+  if(a || (a === undefined && !HOME)) return { t: txt, acts: go ? [A(go[0], go[1], true)] : [] };
   return { t: txt + '\n\n<b>Pou sa, ou dwe konekte.</b> Kreye kont lan pran mwens pase yon minit.', acts: [signup(), signin()].concat(go ? [A('Gade sèvis la', go[1])] : []) };
 }
 function kidBlock(){ return { t: 'Mòd timoun aktif sou telefòn sa a : kòmand, peman ak jwèt bloke. Mande yon granmoun pou l ede w.', chips: [Q('Ki sa mwen ka fè ?', 'sa mwen ka fè')] }; }
@@ -303,14 +387,15 @@ var INTENTS = [
     a: function(c){ return { t: 'Mwen se <b>Nateka</b>, asistan Zetwal la. Mwen se yon asistan otomatik, <b>pa yon moun</b> : mwen konnen paj akèy la, sèvis yo, orè a, kont ou ak pwen ou. Pou yon bagay mwen pa konnen, ekip la la sou WhatsApp.', chips: [Q('Kijan pou m kontakte nou ?', 'kontak'), Q('Ki sèvis nou genyen ?', 'sevis')] }; } },
   { id: 'sevis', kw: ['sevis', 'sèvis', 'kisa ou ofri', 'kisa w ka fè', 'kisa ou ka fè', 'sa w ka fè', 'sa ou ka fè', 'ki sa ou ka fè', 'ede m', 'ede mwen', 'bezwen èd', 'sa mwen ka fè', 'sa nou ofri', 'ofri', 'service', 'services', 'what can i do', 'kisa mwen ka fè', 'kisa nou fè', 'ki sa nou fè', 'kisa zetwal', 'zetwal ye', 'pwezante', 'prezante'], w: 1,
     a: function(c){
-      var t = 'Zetwal gen sis sèvis :\n\n• <b>Kòmand</b> — manje, taxi, pake, ak swiv an dirèk.\n• <b>Lavri</b> — lave rad ou nan mwens pase 24è.\n• <b>Shop</b> — pwodwi lokal ak entènasyonal.\n• <b>Jwèt</b> — jwèt ak pwen Zetwal.\n• <b>Travay</b> — chèche oswa bay travay nan Gonayiv.\n• <b>Edu</b> — aprann gratis nan 4 lang.';
+      var t = 'Zetwal gen sis sèvis :\n\n• <b>Kòmand</b> — manje, taxi, pake, ak swiv an dirèk.\n• <b>Lavri</b> — lave rad ou nan mwens pase 24è.\n• <b>Shop</b> — pwodwi lokal ak entènasyonal.\n• <b>Jwèt</b> — jwèt ak jeton jwèt.\n• <b>Travay</b> — chèche oswa bay travay nan Gonayiv.\n• <b>Edu</b> — aprann gratis nan 4 lang.';
       return { t: t, acts: c.auth ? [] : [signup()], chips: [Q('Kòmande manje', 'manje'), Q('Pran yon taxi', 'taxi'), Q('Lave rad mwen', 'lavri'), Q('Jwe ak aprann', 'edu')] };
     } },
   { id: 'kont', kw: ['kont', 'kreye kont', 'enskri', 'enskripsyon', 'konekte', 'login', 'sign up', 'signup', 'sign in', 'register', 'inscription', 'creer compte', 'cree compte', 'mwen pa gen kont', 'google', 'konekte ak google', 'imel', 'email', 'modpas', 'mot de passe', 'password', 'bliye', 'konekte*', 'kreye*'], w: 1,
     a: function(c, q){
       if(/bliye|oublie|forgot|modpas|password|mot de passe/.test(q)) return { t: 'Si w bliye modpas ou : klike <b>Konekte</b>, apre sa <b>« Ou bliye modpas ou ? »</b> anba fòm lan. Ekri imèl ou, epi w ap resevwa yon lyen pou chwazi yon nouvo modpas. Verifye tou nan « spam ».', acts: c.auth ? [] : [signin()] };
+      if(c.unknown) return { t: 'Pou konekte oswa kreye kont ou, ale sou <b>paj akèy la</b> : klike <b>Konekte</b> anlè adwat. Sa pran mwens pase yon minit (imèl + modpas, oswa Google).', acts: [A('Konekte / Kreye kont', 'index.html#konekte', true)] };
       if(c.auth) return { t: 'Ou deja konekte, <b>' + esc(c.name || 'zanmi') + '</b> ✔\nOu gen <b>' + fmtPts(c.pts) + ' pwen</b>. Pou dekonekte, louvri meni kont ou (anlè adwat).', chips: smartChips(c, 3) };
-      return { t: 'Pou kreye kont ou, sa pran mwens pase yon minit :\n\n1. Klike <b>Kreye kont mwen</b> anba a.\n2. Ekri non ou, imèl ou ak yon modpas — oswa chwazi <b>Google</b>.\n3. Ou prè : kòmand, taxi, lesiv, pwen… tout louvri pou ou.\n\nSi w gen kont deja, klike « Mwen gen kont deja ».', acts: [signup(), signin()] };
+      return { t: 'Pou kreye kont ou, sa pran mwens pase yon minit :\n\n1. Klike <b>Kreye kont mwen</b> anba a.\n2. Ekri non ou, imèl ou ak yon modpas — oswa chwazi <b>Google</b>.\n3. Ou prè : kòmand, taxi, lesiv, jwèt… tout louvri pou ou.\n\nSi w gen kont deja, klike « Mwen gen kont deja ».', acts: [signup(), signin()] };
     } },
   { id: 'manje', kw: ['manje', 'manje*', 'grangou', 'restoran', 'restaurant', 'food', 'faim', 'manger', 'dine', 'dejene', 'lunch', 'dinner', 'repa', 'pizza', 'pen', 'bwason'], w: 1,
     a: function(c, q, asp){
@@ -339,11 +424,19 @@ var INTENTS = [
     }, next: ['peman', 'orè'] },
   { id: 'peman', kw: ['peye', 'peye*', 'peman', 'payer', 'paiement', 'pay', 'payment', 'kach', 'cash', 'anliy', 'online', 'en ligne', 'moncash', 'natcash', 'lajan', 'argent'], w: 1,
     a: function(c){ if(c.minor) return kidBlock(); return { t: '<b>Peman :</b> anpil kòmand ka peye anliy ak <b>pwen Zetwal</b> ou. Lè opsyon an disponib, ou ka peye tou kach. Ou toujou wè total la (atik + livrezon) <b>avan</b> w konfime — epi w pa dwe bay pèsonn nimewo kat oswa modpas.' + (c.auth ? '\n\nOu gen <b>' + fmtPts(c.pts) + ' pwen</b> kounye a.' : '\n\nPou peye, ou dwe gen yon kont.'), acts: c.auth ? [] : [signup()], chips: [Q('Kijan pou m jwenn pwen ?', 'pwen'), Q('Si kòmand lan anile ?', 'anile')] }; } },
-  { id: 'pwen', kw: ['pwen', 'pwen*', 'point', 'points', 'solde', 'balans', 'konbyen pwen', 'pwen mwen', 'jwenn pwen', 'gagne', 'genyen'], w: 1.1,
+  { id: 'pwen', kw: ['pwen', 'pwen*', 'point', 'points', 'solde', 'balans', 'konbyen pwen', 'pwen mwen', 'jwenn pwen'], w: 1.1,
     a: function(c, q, asp){
-      var gain = 'Ou ka genyen pwen lè w jwe jwèt Zetwal yo ak lòt aktivite. Pwen yo sèvi pou peye kòmand.';
-      if(c.auth) return { t: 'Ou gen <b>' + fmtPts(c.pts) + ' pwen</b> sou kont ou, ' + esc(c.name || 'zanmi') + '. ' + gain, acts: c.minor ? [] : [A('Jwe pou genyen pwen', 'games.html', true)], chips: [Q('Kijan pou m peye ?', 'peye')] };
-      return { t: 'Pwen Zetwal yo mache ak <b>kont</b> ou : ou jwenn yo lè w jwe ak lòt aktivite, epi ou sèvi ak yo pou peye. ' + '<b>Kreye kont lan</b> pou kòmanse konte pwen ou yo.', acts: [signup(), signin()] };
+      var how = 'Pwen Zetwal yo sèvi pou peye kòmand. Ou jwenn yo <b>sèlman de fason</b> : lè w <b>achte nan magazen nou yo</b>, oswa lè w <b>pale ak ekip nou an</b>. Jwèt yo pa bay pwen : yo bay <b>jeton jwèt</b>.';
+      var wa = A('Pale ak ekip la (WhatsApp)', 'https://wa.me/79961103506', true);
+      if(c.auth) return { t: 'Ou gen <b>' + fmtPts(c.pts) + ' pwen</b> sou kont ou, ' + esc(c.name || 'zanmi') + '.\n\n' + how, acts: [wa], chips: [Q('Kijan pou m genyen jeton jwèt ?', 'jeton'), Q('Kijan pou m peye ?', 'peye')] };
+      if(c.unknown) return { t: how, acts: [wa], chips: [Q('Kijan pou m genyen jeton jwèt ?', 'jeton')] };
+      return { t: how + '\n\n<b>Kreye yon kont</b> pou w ka wè pwen ou yo ak peye kòmand ou yo.', acts: [signup(), signin(), wa], chips: [Q('Kijan pou m genyen jeton jwèt ?', 'jeton')] };
+    } },
+  { id: 'jeton', kw: ['jeton', 'jeton*', 'jetons', 'jeton jwèt', 'jeton jwet', 'token', 'tokens', 'genyen jeton', 'gagne jeton', 'jwenn jeton', 'gagner jetons', 'jetons de jeu', 'konbyen jeton', 'jeton mwen'], w: 1.2,
+    a: function(c){
+      if(c.minor) return { t: 'Jeton jwèt yo bloke nan <b>mòd timoun</b> (yo pou moun ki gen 18 an ak plis).', acts: [A('Louvri Edu', 'edu.html', true)] };
+      var t = 'Ou jwenn <b>jeton jwèt</b> konsa :\n\n• <b>Jwe</b> : Course, Sudoku, Duel, Gomoku… antre a koute jeton epi ou ka pèdi l ; ou genyen si w genyen pati a.\n• <b>Enigm</b> : yon enigm parèt jiska 4 fwa pa jou (chak 6è), sou nenpòt paj. Bon repons = <b>nivo × 5 jeton</b>.\n• <b>Sitiyasyon jounen an</b> (akèy) : bon repons = <b>nivo × 5 jeton</b>, yon fwa pa jou.\n\nPou sa : <b>kont konekte</b>, <b>imèl verifye</b> ak <b>18 an oswa plis</b>. Jeton yo pa chanje an lajan : yo rete nan jwèt yo ak boutik jwèt la. Gen yon limit chak jou.\n\nPa konfonn ak <b>pwen</b> : pwen yo jwenn nan magazen nou yo oswa ak ekip la.';
+      return { t: t, acts: [A('Louvri Jwèt', 'games.html', true), A('Sitiyasyon jounen an', 'sitiyasyon.html')].concat(c.auth ? [] : [signup()]), chips: [Q('Kisa se pwen yo ?', 'pwen'), Q('Enigm jodi a', 'sitiyasyon')], g: 'cheer' };
     } },
   { id: 'anile', kw: ['anile', 'anile*', 'anilasyon', 'annuler', 'annulation', 'cancel', 'rembouse', 'rembousman', 'remboursement', 'refund', 'retounen pwen', 'pwen retounen'], w: 1.2,
     a: function(c){ return { t: 'Si yon kòmand ou peye ak pwen anile, <b>pwen yo retounen sou kont ou</b> (sa ka pran jiska 24è pou konfime). Si yon chofè te deja pran kòmand lan, li touche pou kous li, epi rès la retounen ba ou.\n\nPou yon ka espesyal, ekri ekip la sou WhatsApp.', chips: [Q('Kijan pou m kontakte nou ?', 'kontak')] }; } },
@@ -359,11 +452,11 @@ var INTENTS = [
   { id: 'regle', kw: ['regleman', 'règ', 'reg', 'entèdi', 'entedi', 'pa gen dwa', 'bloke', 'mesaj bloke', 'bay nimewo', 'pataje', 'regle', 'rules', 'interdit', 'pwoblèm mesaj'], w: 1,
     a: function(c){ return { t: 'Pou pwoteje tout moun, mesaj, kòmantè ak deskripsyon <b>pa dwe gen</b> nimewo telefòn, imèl, lyen oswa rezo sosyal — sistèm nan bloke yo otomatikman. Tout kòmand pase atravè Zetwal.', chips: [Q('Kijan pou m kontakte nou ?', 'kontak')] }; } },
   { id: 'edu', kw: ['edu', 'aprann', 'aprann*', 'leson', 'lekòl', 'lekol', 'etid', 'etidye', 'matyè', 'matye', 'atik', 'learn', 'cours', 'apprendre', 'gratis', 'gratuit', 'free'], w: 1,
-    a: function(c){ return { t: '<b>Zetwal Edu</b> se espas aprantisaj gratis la : plis pase 500 atik nan 4 lang (kreyòl, fransè, anglè, ris), ak kesyon pou teste w, enigm ak badj.', acts: [A('Louvri Edu', 'edu.html', true)], chips: [Q('Sitiyasyon jodi a', 'sitiyasyon'), Q('Jwèt ak pwen', 'jwet')] }; } },
+    a: function(c){ return { t: '<b>Zetwal Edu</b> se espas aprantisaj gratis la : plis pase 500 atik nan 4 lang (kreyòl, fransè, anglè, ris), ak kesyon pou teste w, enigm ak badj.', acts: [A('Louvri Edu', 'edu.html', true)], chips: [Q('Sitiyasyon jodi a', 'sitiyasyon'), Q('Jwèt ak jeton', 'jwet')] }; } },
   { id: 'jwet', kw: ['jwet', 'jwèt', 'jwe', 'jwe*', 'duel', 'game', 'games', 'jeu', 'jouer', 'amize', 'sudoku', 'gomoku', 'course', 'amizman'], w: 1,
-    a: function(c){ if(c.minor) return { t: 'Jwèt yo bloke nan mòd timoun. Edu rete louvri : ou ka aprann la.', acts: [A('Louvri Edu', 'edu.html', true)] }; return { t: '<b>Jwèt Zetwal</b> : Duel Mantal, Sudoku, Gomoku, la course vers la mort… ' + (c.auth ? 'Ou gen <b>' + fmtPts(c.pts) + ' pwen</b> : jwe pou genyen plis.' : 'Kreye yon kont pou jwenn pwen lè w jwe.'), acts: [A('Louvri Jwèt', 'games.html', true)].concat(c.auth ? [] : [signup()]) }; } },
+    a: function(c){ if(c.minor) return { t: 'Jwèt yo bloke nan mòd timoun. Edu rete louvri : ou ka aprann la.', acts: [A('Louvri Edu', 'edu.html', true)] }; return { t: '<b>Jwèt Zetwal</b> : Duel Mantal, Sudoku, Gomoku, la course vers la mort… Lè w jwe ou ka genyen <b>jeton jwèt</b> (pa pwen), pou moun ki gen 18 an ak plis.' + (c.auth ? '' : '\n\nKreye yon kont pou kòmanse jwe.'), acts: [A('Louvri Jwèt', 'games.html', true)].concat(c.auth ? [] : [signup()]), chips: [Q('Kijan pou m genyen jeton ?', 'jeton')] }; } },
   { id: 'sitiyasyon', kw: ['sitiyasyon', 'enigm', 'enigme', 'devine', 'puzzle', 'jounen an', 'detektiv', 'detektif', 'riddle', 'detective'], w: 1.1,
-    a: function(c){ return { t: '<b>Sitiyasyon jounen an</b> se yon ti ankèt chak jou : ou li yon sitiyasyon epi ou jwenn sa k pase. Pi plis ou rezoud, pi plis ou jwenn badj Edu.', acts: [A('Gade Sitiyasyon an', 'sitiyasyon.html', true)] }; } },
+    a: function(c){ return { t: '<b>Sitiyasyon jounen an</b> se yon ti ankèt chak jou : ou li yon sitiyasyon epi ou jwenn sa k pase. Pi plis ou rezoud, pi plis ou jwenn badj Edu. Bon repons sitiyasyon jounen an sou akèy la ba w <b>nivo × 5 jeton jwèt</b> (yon fwa pa jou, 18 an ak plis, imèl verifye).', acts: [A('Gade Sitiyasyon an', 'sitiyasyon.html', true)] }; } },
   { id: 'travay', kw: ['travay', 'travay*', 'job', 'emploi', 'travail', 'work', 'anplwa', 'chomaj', 'recrite', 'rekritman', 'chèche travay', 'cheche travay'], w: 1,
     a: function(c){ return { t: 'Paj <b>Travay</b> sèvi pou <b>chèche</b> oswa <b>bay</b> travay nan Gonayiv. Ou ka gade òf yo oswa pibliye pa w.', acts: [A('Louvri Travay', 'travay.html', true)] }; } },
   { id: 'ijans', kw: ['ijans', 'ijans*', 'urgence', 'emergency', 'swen', 'dokte', 'doktè', 'medikal', 'maladi', 'lopital', 'sos', 'sante', 'santé', 'blese', 'malad'], w: 1.1,
@@ -387,15 +480,15 @@ var INTENTS = [
 ];
 var BYID = {}; INTENTS.forEach(function(i){ BYID[i.id] = i; });
 /* suite probable après chaque sujet (pour proposer avant qu'on demande) */
-var NEXT = { swiv: ['anile', 'absan'], problem: ['kontak'], notif: ['kont'], manje: ['peman', 'ore', 'taxi'], taxi: ['peman', 'anile', 'manje'], pake: ['peman', 'anile'], shop: ['peman', 'ore'], lavri: ['peman', 'ore'], peman: ['pwen', 'anile'], pwen: ['jwet', 'peman'], anile: ['kontak'], kont: ['sevis'], ore: ['manje', 'taxi'], edu: ['sitiyasyon', 'jwet'], jwet: ['pwen', 'edu'], sevis: ['manje', 'taxi', 'lavri'], kontak: ['ore'], travay: ['kont'], ijans: ['kontak'] };
-var LABEL = { swiv: 'Swiv kòmand mwen', problem: 'Mwen gen yon pwoblèm', notif: 'Notifikasyon', absan: 'Si m absan ?', manje: 'Kòmande manje', taxi: 'Pran yon taxi', pake: 'Voye yon pake', shop: 'Achte nan Shop', lavri: 'Lave rad mwen', peman: 'Kijan pou m peye ?', pwen: 'Konbyen pwen mwen genyen ?', anile: 'Si kòmand lan anile ?', ore: 'Ki lè nou ouvri ?', kontak: 'Kijan pou m kontakte nou ?', edu: 'Aprann nan Edu', jwet: 'Jwe ak genyen pwen', sitiyasyon: 'Sitiyasyon jodi a', travay: 'Chèche travay', kont: 'Kijan pou m kreye kont ?', sevis: 'Ki sèvis nou genyen ?', ijans: 'Espas ijans', sitasyon: 'Sitasyon jodi a' };
-var QOF = { swiv: 'swiv kòmand mwen', problem: 'pa mache', notif: 'notifikasyon', absan: 'absan', manje: 'manje', taxi: 'taxi', pake: 'pake', shop: 'shop', lavri: 'lavri', peman: 'peye', pwen: 'pwen', anile: 'anile', ore: 'ore', kontak: 'kontak', edu: 'edu', jwet: 'jwet', sitiyasyon: 'sitiyasyon', travay: 'travay', kont: 'kreye kont', sevis: 'sevis', ijans: 'ijans', sitasyon: 'sitasyon' };
+var NEXT = { jeton: ['jwet', 'sitiyasyon'], swiv: ['anile', 'absan'], problem: ['kontak'], notif: ['kont'], manje: ['peman', 'ore', 'taxi'], taxi: ['peman', 'anile', 'manje'], pake: ['peman', 'anile'], shop: ['peman', 'ore'], lavri: ['peman', 'ore'], peman: ['pwen', 'anile'], pwen: ['jeton', 'peman'], anile: ['kontak'], kont: ['sevis'], ore: ['manje', 'taxi'], edu: ['sitiyasyon', 'jwet'], jwet: ['jeton', 'edu'], sevis: ['manje', 'taxi', 'lavri'], kontak: ['ore'], travay: ['kont'], ijans: ['kontak'] };
+var LABEL = { jeton: 'Jeton jwèt', swiv: 'Swiv kòmand mwen', problem: 'Mwen gen yon pwoblèm', notif: 'Notifikasyon', absan: 'Si m absan ?', manje: 'Kòmande manje', taxi: 'Pran yon taxi', pake: 'Voye yon pake', shop: 'Achte nan Shop', lavri: 'Lave rad mwen', peman: 'Kijan pou m peye ?', pwen: 'Konbyen pwen mwen genyen ?', anile: 'Si kòmand lan anile ?', ore: 'Ki lè nou ouvri ?', kontak: 'Kijan pou m kontakte nou ?', edu: 'Aprann nan Edu', jwet: 'Jwe ak genyen jeton', sitiyasyon: 'Sitiyasyon jodi a', travay: 'Chèche travay', kont: 'Kijan pou m kreye kont ?', sevis: 'Ki sèvis nou genyen ?', ijans: 'Espas ijans', sitasyon: 'Sitasyon jodi a' };
+var QOF = { jeton: 'jeton', swiv: 'swiv kòmand mwen', problem: 'pa mache', notif: 'notifikasyon', absan: 'absan', manje: 'manje', taxi: 'taxi', pake: 'pake', shop: 'shop', lavri: 'lavri', peman: 'peye', pwen: 'pwen', anile: 'anile', ore: 'ore', kontak: 'kontak', edu: 'edu', jwet: 'jwet', sitiyasyon: 'sitiyasyon', travay: 'travay', kont: 'kreye kont', sevis: 'sevis', ijans: 'ijans', sitasyon: 'sitasyon' };
 
 function hoursHint(c){ var o = storeOpen(); return o === false ? '\n\nMagazen an fèmen kounye a : ou ka <b>pwograme</b> kòmand lan pou lè nou ouvri.' : ''; }
 
 function ctxNow(){
   var a = authState();
-  return { auth: !!a, name: myName(), pts: a ? a.pts : 0, status: a ? a.status : '', hour: hhour(), minor: minor(), last: SESSION.last };
+  return { unknown: a === undefined && !HOME, auth: !!a, name: myName(), pts: a ? a.pts : 0, status: a ? a.status : '', hour: hhour(), minor: minor(), last: SESSION.last };
 }
 
 /* Propositions prédictives : ce que la personne va probablement demander */
@@ -432,8 +525,8 @@ function interpret(q){
 }
 
 /* ── intelligence des pages : KB propre à la page (Lavri, Shop, Taxi) + calculs + recherche de produits ── */
-var SOCIAL = { salut: 1, mesi: 1, orevwa: 1, ki_moun: 1, kont: 1, absan: 1, anile: 1, ijans: 1, regle: 1, problem: 1, kontak: 1, swiv: 1 };
-var GEST = { salut: 'hello', mesi: 'bow', orevwa: 'bye', ki_moun: 'twirl', kont: 'offer', sevis: 'offer', edu: 'offer', jwet: 'cheer', sitiyasyon: 'think', ijans: 'point', kontak: 'point', anile: 'shrug', absan: 'shrug', problem: 'think', swiv: 'point', pwen: 'cheer', ore: 'offer' };
+var SOCIAL = { jeton: 1, pwen: 1, salut: 1, mesi: 1, orevwa: 1, ki_moun: 1, kont: 1, absan: 1, anile: 1, ijans: 1, regle: 1, problem: 1, kontak: 1, swiv: 1 };
+var GEST = { salut: 'hello', mesi: 'bow', orevwa: 'bye', ki_moun: 'twirl', kont: 'offer', sevis: 'offer', edu: 'offer', jwet: 'cheer', sitiyasyon: 'think', jeton: 'cheer', ijans: 'point', kontak: 'point', anile: 'shrug', absan: 'shrug', problem: 'think', swiv: 'point', pwen: 'cheer', ore: 'offer' };
 function pageMatch(q){
   var K = window.ZPageKB; if(HOME || !K || !K.KB) return null;
   var qn = norm(q), tk = qn.split(' ').filter(Boolean), best = null, bs = 0;
@@ -464,7 +557,7 @@ function laundryQuote(kg, c){
 function reply(q){
   var qn0 = norm(q), c0 = ctxNow(), K = window.ZPageKB, res = null;
   /* 1. le prénom : « mwen rele Jean » */
-  var mn = String(q).match(/(?:mwen rele|m rele|non mwen se|non mwen|my name is|je m'?appelle|mwen se)\s+([A-Za-zÀ-ÿ'’-]{2,20})\b/i);
+  var mn = String(q).match(/(?:mwen rele|m rele|non mwen se|non mwen|my name is|je m'?appelle)\s+([A-Za-zÀ-ÿ'’-]{2,20})\b/i);
   if(mn && !/^(yon|nan|pa|ak|un|une|a|an|ki|kreyòl|ayisyen|kliyan)$/i.test(mn[1]) && cleanName(mn[1])){
     var nm = cleanName(mn[1]); lss('zt-nat-name', nm);
     return { t: 'Ravi di fè konesans ou, <b>' + esc(nm) + '</b> ! Mwen pral rele w konsa. Kisa mwen ka fè pou ou ?', chips: smartChips(ctxNow(), 4), g: 'hello' };
@@ -486,7 +579,7 @@ function reply(q){
     }
   }
   /* 4. KB de la page, sauf si la question est « sociale » (salut, compte, annulation…) */
-  if(pm && !(r.it && SOCIAL[r.it.id] && !r.follow && r.it.id !== 'kontak')){
+  if(pm && !(r.it && SOCIAL[r.it.id] && !r.follow && r.it.id !== 'kontak' && !(PG === 'games' && r.it.id === 'regle'))){
     res = { t: pm.e.a(), acts: pageActs(), chips: pageChips(), g: 'talk' };
     SESSION.last = ''; return res;
   }
@@ -638,7 +731,7 @@ function openingText(c){
   var b = badgeTxt();
   if(!HOME && K && K.hello) t += ' ' + K.hello;
   if(c.auth) t += '\n\nOu gen <b>' + fmtPts(c.pts) + ' pwen</b>.' + (b ? ' <b>' + esc(b) + '</b>.' : '');
-  else t += '\n\nMwen ka reponn kesyon w yo epi ede w <b>kreye kont ou nan mwens pase yon minit</b>.' + (b ? ' <b>' + esc(b) + '</b>.' : '');
+  else if(!c.unknown) t += '\n\nMwen ka reponn kesyon w yo epi ede w <b>kreye kont ou nan mwens pase yon minit</b>.' + (b ? ' <b>' + esc(b) + '</b>.' : '');
   return t + '\n\nKisa w vle fè ?';
 }
 function openPanel(){
@@ -647,7 +740,7 @@ function openPanel(){
   var c = ctxNow();
   if(!started){
     started = true;
-    var m = msg(openingText(c), 'ai'); if(!c.auth) addActs(m, [signup(), signin()]);
+    var m = msg(openingText(c), 'ai'); if(!c.auth && !c.unknown) addActs(m, [signup(), signin()]);
     var first = !HOME ? pageChips().slice(0, 2).concat(smartChips(c, 3)) : smartChips(c, 4);
     var seen = {}; setChips(first.filter(function(x){ var k = x.l; if(seen[k]) return false; seen[k] = 1; return true; }));
   }
