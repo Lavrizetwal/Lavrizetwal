@@ -1,4 +1,4 @@
-/* ═══ ZETWAL — Nateka, l'assistante (page d'accueil) ═══════════════════════════
+/* ═══ ZETWAL — Nateka, l'assistante (accueil, Lavri, Shop, Taxi) ═══════════════════════════
    · Visiteur sans compte : Nateka (la coureuse de « La course vers la mort ») entre en marchant,
      se présente, demande le prénom, explique ce qu'on peut faire et guide la création du compte.
    · Panneau « Asistan » (pour tout le monde) : moteur 100 % local, sans IA et sans réseau :
@@ -11,8 +11,10 @@
 'use strict';
 if(window.ZNat) return;
 var D = document;
-var PAGE_OK = /(^|\/)(index\.html)?$/i.test(location.pathname);
-if(!PAGE_OK || !D.getElementById('panel')) return;
+var PG = (function(){ var p = (location.pathname.split('/').pop() || '').replace(/\.html$/i, '').toLowerCase(); return (p === '' || p === 'index') ? 'index' : (/^(lavri|shop|taxi)$/.test(p) ? p : ''); })();
+if(!PG || !D.getElementById('panel')) return;
+var HOME = PG === 'index';
+var root = D.documentElement;
 
 /* ── utilitaires ─────────────────────────────────────────────────────────── */
 function lsg(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
@@ -31,11 +33,17 @@ function cleanName(v){
   v = v.split(' ')[0];
   return v.charAt(0).toUpperCase() + v.slice(1);
 }
-function authState(){ var a = window.__zAuth; return a === undefined ? undefined : (a && a.user ? a : null); }
+function domAuth(){
+  var wb = $('#who-btn'); if(!wb) return undefined;
+  if(wb.style.display === 'none') return null;
+  var nm = ($('#who-nm') || {}).textContent || '', pt = parseFloat((($('#who-pt') || {}).textContent || '').replace(',', '.')) || 0;
+  return { user: { first: nm.trim() }, pts: pt, status: (($('#a-st') || {}).textContent || '').trim() };
+}
+function authState(){ if(!HOME) return domAuth(); var a = window.__zAuth; return a === undefined ? undefined : (a && a.user ? a : null); }
 function myName(){ var a = authState(); if(a && a.user && cleanName(a.user.first)) return cleanName(a.user.first); return cleanName(lsg('zt-nat-name') || ''); }
 function fmtPts(n){ n = Number(n) || 0; return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, ''); }
-function badgeTxt(){ var t = $('#badge-t'); var s = t ? t.textContent.trim() : ''; return /chajman/i.test(s) ? '' : s; }
-function storeOpen(){ var b = $('#badge'); if(!b) return null; var c = b.className || ''; if(/\bshut\b/.test(c)) return false; if(/\bopen\b/.test(c)) return true; return null; }
+function badgeTxt(){ var t = $('#badge-t'); var s = t ? t.textContent.trim() : ''; if(!t && !HOME){ var o = storeOpen(); return o === true ? 'Magazen nou yo ouvri' : (o === false ? 'Magazen nou yo fèmen kounye a' : ''); } return /chajman/i.test(s) ? '' : s; }
+function storeOpen(){ var K = window.ZPageKB; if(!HOME && K && typeof K.open === 'function'){ try{ return !!K.open(); }catch(e){} } var b = $('#badge'); if(!b) return null; var c = b.className || ''; if(/\bshut\b/.test(c)) return false; if(/\bopen\b/.test(c)) return true; return null; }
 
 /* ── styles ──────────────────────────────────────────────────────────────── */
 var css = ''
@@ -69,6 +77,17 @@ var css = ''
  + '.msg .nt-row{margin-top:8px}.msg .nt-act{min-height:36px;padding:8px 12px}'
  + '.msg.typing{opacity:.7}.msg.typing i{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:currentColor;animation:ntd 1s infinite}'
  + '.msg.typing i:nth-child(2){animation-delay:.15s}.msg.typing i:nth-child(3){animation-delay:.3s}@keyframes ntd{50%{transform:translateY(-4px);opacity:.4}}'
+ + '.nt3{position:fixed;z-index:1012;right:calc(min(410px,94vw) + 4px);bottom:env(safe-area-inset-bottom,0px);width:min(400px,calc(100vw - min(410px,94vw) - 8px));height:min(580px,80vh);pointer-events:none;opacity:0;visibility:hidden;transform:scale(.12) translateY(30px);'
+ + 'transition:transform .62s cubic-bezier(.2,1.45,.4,1),opacity .28s ease,visibility 0s linear .62s}'
+ + '.nt3.on{opacity:1;visibility:visible;transform:none;transition:transform .62s cubic-bezier(.2,1.45,.4,1),opacity .28s ease,visibility 0s}'
+ + '.nt3-h{position:absolute;inset:0;cursor:pointer;pointer-events:auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.4));-webkit-tap-highlight-color:transparent}'
+ + '.nt3-h.fb{background:url(nateka-front.png) 0 0/auto 100% no-repeat;background-size:400% 100%;background-position:0 0;max-width:150px;margin:auto;left:0;right:0}'
+ + '.nt3-h.fb.wv{animation:ntfb .7s steps(1) infinite}@keyframes ntfb{0%{background-position:33.33% 0}50%{background-position:66.66% 0}}'
+ + '.nt3-h.ld:after{content:"";position:absolute;left:50%;bottom:30%;width:26px;height:26px;margin-left:-13px;border-radius:50%;border:3px solid rgba(255,255,255,.35);border-top-color:var(--gold,#d4a017);animation:nts .8s linear infinite}@keyframes nts{to{transform:rotate(360deg)}}'
+ + '@media (max-width:640px){html.nt3-on .panel{height:min(76dvh,calc(100dvh - 210px))}'
+ + '.nt3{right:auto;left:max(4px,env(safe-area-inset-left));bottom:min(76dvh,calc(100dvh - 210px));width:min(230px,62vw);height:190px}.nt3-h{filter:drop-shadow(0 -2px 8px rgba(0,0,0,.3))}}'
+ + 'html.nt3-on .zp-bell,html.nt3-on .zxm-btn{opacity:0!important;pointer-events:none!important}'
+ + '@media (prefers-reduced-motion:reduce){.nt3,.nt3.on{transition:opacity .2s;transform:none}.nt3-h.fb.wv{animation:none}}'
  + '@media (prefers-reduced-motion:reduce){.nt-walker.go{transition:none}.nt-sprite.walk,.nt-sprite.talk{animation:none}.nt-bub{transition:none}}'
  + '@media (max-width:520px){.nt-bub{font-size:.88rem}}';
 var st = D.createElement('style'); st.textContent = css; D.head.appendChild(st);
@@ -198,21 +217,21 @@ function guestEligible(){
   if(ts && Date.now() - ts < 6 * 3600e3) return false;
   return true;
 }
-var launched = false, root = D.documentElement;
+var launched = false;
 function natFlag(v){ if(v) root.setAttribute('data-nt', v); else root.removeAttribute('data-nt'); }
 /* visiteur probablement nouveau : les autres fenêtres (énigme, « Èske w te konnen ») attendent que Nateka ait parlé */
-if(!lsg('zt-was-in') && guestEligible()){ natFlag('wait'); setTimeout(function(){ if(root.getAttribute('data-nt') === 'wait') natFlag(''); }, 9000); }
+if(HOME && !lsg('zt-was-in') && guestEligible()){ natFlag('wait'); setTimeout(function(){ if(root.getAttribute('data-nt') === 'wait') natFlag(''); }, 9000); }
 function onAuth(){
   var a = authState();
   if(a === undefined) return;
   if(a){ lss('zt-was-in', '1'); natFlag(''); if(stage){ dead = true; clearAll(); try{ stage.remove(); }catch(e){} stage = null; } return; }
-  if(launched) return;
+  if(!HOME || launched) return;
   if(!guestEligible()){ natFlag(''); return; }
   launched = true; natFlag('run'); setTimeout(startGuest, 900);
 }
 
 /* ══ B. PANNEAU « ASISTAN » — cerveau local ═════════════════════════════════ */
-var pan = $('#panel'), veil = $('#veil'), body = $('#p-body'), chips = $('#p-chips'), inp = $('#p-in'), aiBtn = $('#ai-btn');
+var pan = $('#panel'), veil = $('#veil'), body = $('#p-body', pan), chips = $('#p-chips', pan), inp = $('#p-in', pan), aiBtn = $('#ai-btn');
 var MEM = (function(){ try{ return JSON.parse(lsg('zt-nat-mem') || '{}') || {}; }catch(e){ return {}; } })();
 MEM.t = MEM.t || {}; MEM.last = MEM.last || '';
 function saveMem(){ lss('zt-nat-mem', JSON.stringify(MEM)); }
@@ -282,7 +301,7 @@ var INTENTS = [
     a: function(c){ return { t: 'Orevwa' + (c.name ? ', ' + esc(c.name) : '') + ' ! Pase wè nou lè w vle.' }; } },
   { id: 'ki_moun', kw: ['ki moun ou ye', 'ki moun ou', 'ki non ou', 'ou se ki moun', 'nateka', 'qui es tu', 'who are you', 'ou se moun', 'robo', 'robot', 'ia', 'ai', 'chatgpt', 'moun vre', 'ou se yon moun', 'es tu humain', 'are you human', 'se yon moun', 'yon moun'], w: 1.2,
     a: function(c){ return { t: 'Mwen se <b>Nateka</b>, asistan Zetwal la. Mwen se yon asistan otomatik, <b>pa yon moun</b> : mwen konnen paj akèy la, sèvis yo, orè a, kont ou ak pwen ou. Pou yon bagay mwen pa konnen, ekip la la sou WhatsApp.', chips: [Q('Kijan pou m kontakte nou ?', 'kontak'), Q('Ki sèvis nou genyen ?', 'sevis')] }; } },
-  { id: 'sevis', kw: ['sevis', 'sèvis', 'kisa ou ofri', 'sa mwen ka fè', 'sa nou ofri', 'ofri', 'service', 'services', 'what can i do', 'kisa mwen ka fè', 'kisa nou fè', 'ki sa nou fè', 'kisa zetwal', 'zetwal ye', 'pwezante', 'prezante'], w: 1,
+  { id: 'sevis', kw: ['sevis', 'sèvis', 'kisa ou ofri', 'kisa w ka fè', 'kisa ou ka fè', 'sa w ka fè', 'sa ou ka fè', 'ki sa ou ka fè', 'ede m', 'ede mwen', 'bezwen èd', 'sa mwen ka fè', 'sa nou ofri', 'ofri', 'service', 'services', 'what can i do', 'kisa mwen ka fè', 'kisa nou fè', 'ki sa nou fè', 'kisa zetwal', 'zetwal ye', 'pwezante', 'prezante'], w: 1,
     a: function(c){
       var t = 'Zetwal gen sis sèvis :\n\n• <b>Kòmand</b> — manje, taxi, pake, ak swiv an dirèk.\n• <b>Lavri</b> — lave rad ou nan mwens pase 24è.\n• <b>Shop</b> — pwodwi lokal ak entènasyonal.\n• <b>Jwèt</b> — jwèt ak pwen Zetwal.\n• <b>Travay</b> — chèche oswa bay travay nan Gonayiv.\n• <b>Edu</b> — aprann gratis nan 4 lang.';
       return { t: t, acts: c.auth ? [] : [signup()], chips: [Q('Kòmande manje', 'manje'), Q('Pran yon taxi', 'taxi'), Q('Lave rad mwen', 'lavri'), Q('Jwe ak aprann', 'edu')] };
@@ -353,14 +372,24 @@ var INTENTS = [
     a: function(c){ var q = window.zQuote ? zQuote() : null; return { t: q ? 'Sitasyon jodi a :\n\n<b>« ' + esc(q.text) + ' »</b>' + (q.author ? '\n— ' + esc(q.author) : '') + '\n\nNou chanje l chak semèn.' : 'Sitasyon an ap chaje : li parèt pi ba nan paj la, anba seksyon sèvis yo.' }; } },
   { id: 'anbyans', kw: ['anbyans', 'efe', 'nej', 'lapli', 'etwal', 'animasyon', 'fon', 'ambiance', 'theme', 'tem', 'mode nwa', 'dark'], w: 1,
     a: function(c){ return { t: 'Bouton anba adwat la chanje anbyans paj la : <b>Etwal</b>, <b>Nèj</b>, <b>Lapli</b> oswa <b>Anyen</b>. Si telefòn ou mande mwens mouvman, nou koupe animasyon yo otomatikman.' }; } },
+  { id: 'swiv', kw: ['swiv', 'swiv*', 'kote kòmand mwen', 'kote kòmand', 'kote kous', 'kòmand mwen yo', 'komand mwen yo', 'track', 'suivre', 'ki eta', 'eta kòmand', 'chofè a rive', 'kilè chofè', 'ki lè chofè', 'kote chofè'], w: 1.15,
+    a: function(c){
+      if(c.minor) return kidBlock();
+      if(!c.auth) return needLogin('Pou swiv yon kòmand an dirèk, ou dwe konekte : kat la montre chofè a ak eta kòmand lan.');
+      return { t: 'Ou ka swiv kòmand ou nan <b>« Kòmand mwen yo »</b> : w ap wè eta l (annatant, aksepte, an wout, livre) ak chofè a sou kat la.', acts: [F('Louvri kòmand mwen yo', function(){ shut(); var b = $('#a-rides') || $('#a-orders') || $('#dr-rides') || $('#dr-orders'); if(b) b.click(); else location.href = 'taxi.html'; }, true)], chips: [Q('Si kòmand lan anile ?', 'anile'), Q('Si m absan ?', 'absan')] };
+    } },
+  { id: 'problem', kw: ['pwoblèm koneksyon', 'pwoblem koneksyon', 'koneksyon', 'entenet', 'entènèt', 'pa gen entènèt', 'pa mache', 'pa fonksyone', 'erè', 'ere', 'erreur', 'error', 'bug', 'pa chaje', 'paj la pa', 'bloke', 'bloke*', 'pa ka konekte', 'pa kapab', 'pa ka antre', 'pa ka voye', 'ap tann', 'frize', 'fige', 'lant', 'lent', 'slow'], w: 1.1,
+    a: function(c){ return { t: 'Eseye sa yo, nan lòd la :\n\n<b>1.</b> Tann 10 segonn epi <b>rechaje paj la</b> (tire anba pou rechaje sou telefòn).\n<b>2.</b> Verifye <b>entènèt ou</b> (wifi oswa done).\n<b>3.</b> Fèmen paj la nèt epi louvri l ankò.\n<b>4.</b> Si w pa ka konekte : itilize « Ou bliye modpas ou ? » oswa Google.\n\nSi pwoblèm nan rete, ekri ekip la — di nou sa w te ap fè, nou ap ede w vit.', acts: [A('Ekri ekip la sou WhatsApp', 'https://wa.me/79961103506', true)], g: 'think' }; } },
+  { id: 'notif', kw: ['notifikasyon', 'notifikasyon*', 'notification', 'notifications', 'alèt', 'alert', 'push', 'avètisman', 'avertissement', 'rapèl', 'rappel'], w: 1,
+    a: function(c){ return { t: 'Pou resevwa <b>notifikasyon</b> (kòmand ou, enigm jounen an…), aksepte notifikasyon yo lè navigatè a mande w, epi kenbe sit la enstale sou telefòn ou. Si ou te refize, ou ka reaktive yo nan paramèt sit la nan navigatè a.' + (c.auth ? '' : '\n\nNotifikasyon kòmand yo mache sèlman ak yon <b>kont</b>.'), acts: c.auth ? [] : [signup()] }; } },
   { id: 'zetwal', kw: ['zetwal', 'konpayi', 'organisation', 'oganizasyon', 'nou ye', 'ki moun ki fè', 'fondatè', 'fondate', 'mike', 'about', 'apropo'], w: .9,
     a: function(c){ return { t: '<b>ZETWAL ORGANISATION</b> se yon òganizasyon ayisyen ki nan Gonayiv : kòmand, lavri, boutik, jwèt, travay ak edikasyon, tout anba yon sèl non. Deviz la : inovasyon ak ekselans.', chips: [Q('Ki sèvis nou genyen ?', 'sevis')] }; } }
 ];
 var BYID = {}; INTENTS.forEach(function(i){ BYID[i.id] = i; });
 /* suite probable après chaque sujet (pour proposer avant qu'on demande) */
-var NEXT = { manje: ['peman', 'ore', 'taxi'], taxi: ['peman', 'anile', 'manje'], pake: ['peman', 'anile'], shop: ['peman', 'ore'], lavri: ['peman', 'ore'], peman: ['pwen', 'anile'], pwen: ['jwet', 'peman'], anile: ['kontak'], kont: ['sevis'], ore: ['manje', 'taxi'], edu: ['sitiyasyon', 'jwet'], jwet: ['pwen', 'edu'], sevis: ['manje', 'taxi', 'lavri'], kontak: ['ore'], travay: ['kont'], ijans: ['kontak'] };
-var LABEL = { absan: 'Si m absan ?', manje: 'Kòmande manje', taxi: 'Pran yon taxi', pake: 'Voye yon pake', shop: 'Achte nan Shop', lavri: 'Lave rad mwen', peman: 'Kijan pou m peye ?', pwen: 'Konbyen pwen mwen genyen ?', anile: 'Si kòmand lan anile ?', ore: 'Ki lè nou ouvri ?', kontak: 'Kijan pou m kontakte nou ?', edu: 'Aprann nan Edu', jwet: 'Jwe ak genyen pwen', sitiyasyon: 'Sitiyasyon jodi a', travay: 'Chèche travay', kont: 'Kijan pou m kreye kont ?', sevis: 'Ki sèvis nou genyen ?', ijans: 'Espas ijans', sitasyon: 'Sitasyon jodi a' };
-var QOF = { absan: 'absan', manje: 'manje', taxi: 'taxi', pake: 'pake', shop: 'shop', lavri: 'lavri', peman: 'peye', pwen: 'pwen', anile: 'anile', ore: 'ore', kontak: 'kontak', edu: 'edu', jwet: 'jwet', sitiyasyon: 'sitiyasyon', travay: 'travay', kont: 'kreye kont', sevis: 'sevis', ijans: 'ijans', sitasyon: 'sitasyon' };
+var NEXT = { swiv: ['anile', 'absan'], problem: ['kontak'], notif: ['kont'], manje: ['peman', 'ore', 'taxi'], taxi: ['peman', 'anile', 'manje'], pake: ['peman', 'anile'], shop: ['peman', 'ore'], lavri: ['peman', 'ore'], peman: ['pwen', 'anile'], pwen: ['jwet', 'peman'], anile: ['kontak'], kont: ['sevis'], ore: ['manje', 'taxi'], edu: ['sitiyasyon', 'jwet'], jwet: ['pwen', 'edu'], sevis: ['manje', 'taxi', 'lavri'], kontak: ['ore'], travay: ['kont'], ijans: ['kontak'] };
+var LABEL = { swiv: 'Swiv kòmand mwen', problem: 'Mwen gen yon pwoblèm', notif: 'Notifikasyon', absan: 'Si m absan ?', manje: 'Kòmande manje', taxi: 'Pran yon taxi', pake: 'Voye yon pake', shop: 'Achte nan Shop', lavri: 'Lave rad mwen', peman: 'Kijan pou m peye ?', pwen: 'Konbyen pwen mwen genyen ?', anile: 'Si kòmand lan anile ?', ore: 'Ki lè nou ouvri ?', kontak: 'Kijan pou m kontakte nou ?', edu: 'Aprann nan Edu', jwet: 'Jwe ak genyen pwen', sitiyasyon: 'Sitiyasyon jodi a', travay: 'Chèche travay', kont: 'Kijan pou m kreye kont ?', sevis: 'Ki sèvis nou genyen ?', ijans: 'Espas ijans', sitasyon: 'Sitasyon jodi a' };
+var QOF = { swiv: 'swiv kòmand mwen', problem: 'pa mache', notif: 'notifikasyon', absan: 'absan', manje: 'manje', taxi: 'taxi', pake: 'pake', shop: 'shop', lavri: 'lavri', peman: 'peye', pwen: 'pwen', anile: 'anile', ore: 'ore', kontak: 'kontak', edu: 'edu', jwet: 'jwet', sitiyasyon: 'sitiyasyon', travay: 'travay', kont: 'kreye kont', sevis: 'sevis', ijans: 'ijans', sitasyon: 'sitasyon' };
 
 function hoursHint(c){ var o = storeOpen(); return o === false ? '\n\nMagazen an fèmen kounye a : ou ka <b>pwograme</b> kòmand lan pou lè nou ouvri.' : ''; }
 
@@ -396,14 +425,71 @@ function interpret(q){
   var top = scored[0], second = scored[1];
   /* suivi de conversation : « e pri a ? », « kijan ? », « kote ? »… */
   if((!top || top.s < 1) && SESSION.last && FU[SESSION.last] && tokens.length <= 4 && asp){ return { it: asp === 'when' ? BYID.ore : BYID[SESSION.last], asp: asp, q: qn, c: c, follow: true }; }
-  if(top && top.s >= 1) return { it: top.it, asp: asp, q: qn, c: c, alt: second && second.s >= 1 && top.s - second.s < .5 ? second.it : null };
+  if(top && top.s >= .85) return { it: top.it, asp: asp, q: qn, c: c, alt: second && second.s >= 1 && top.s - second.s < .5 ? second.it : null };
   /* rien de sûr : on propose les 3 plus proches */
   var near = scored.filter(function(x){ return x.s >= .5; }).slice(0, 3).map(function(x){ return x.it; });
   return { it: null, near: near, c: c, q: qn };
 }
 
+/* ── intelligence des pages : KB propre à la page (Lavri, Shop, Taxi) + calculs + recherche de produits ── */
+var SOCIAL = { salut: 1, mesi: 1, orevwa: 1, ki_moun: 1, kont: 1, absan: 1, anile: 1, ijans: 1, regle: 1, problem: 1, kontak: 1, swiv: 1 };
+var GEST = { salut: 'hello', mesi: 'bow', orevwa: 'bye', ki_moun: 'twirl', kont: 'offer', sevis: 'offer', edu: 'offer', jwet: 'cheer', sitiyasyon: 'think', ijans: 'point', kontak: 'point', anile: 'shrug', absan: 'shrug', problem: 'think', swiv: 'point', pwen: 'cheer', ore: 'offer' };
+function pageMatch(q){
+  var K = window.ZPageKB; if(HOME || !K || !K.KB) return null;
+  var qn = norm(q), tk = qn.split(' ').filter(Boolean), best = null, bs = 0;
+  K.KB.forEach(function(e){ var kw = e.kwn || (e.kwn = e.k.map(normKw)), sc = score(qn, tk, kw); if(sc > bs){ bs = sc; best = e; } });
+  return best && bs >= 1 ? { e: best, s: bs } : null;
+}
+function scrollTo(sel){ try{ var el = $(sel); if(el) el.scrollIntoView({ behavior: CALM ? 'auto' : 'smooth', block: 'center' }); }catch(e){} }
+function pageActs(){
+  var K = window.ZPageKB; if(HOME || !K) return [];
+  if(PG === 'lavri') return [F('Ale nan kalkilatè a', function(){ shut(); scrollTo('#kg'); })];
+  if(PG === 'shop') return [F('Gade katalòg la', function(){ shut(); scrollTo('#grid'); })];
+  if(PG === 'taxi') return [F('Louvri Taksi', function(){ svc('taksi'); }), F('Manje', function(){ svc('manje'); }), F('Pake', function(){ svc('pake'); })];
+  return [];
+}
+function svc(k){ shut(); var b = $('#svc .sv[data-s="' + k + '"]'); if(b){ b.click(); setTimeout(function(){ scrollTo('#svc'); }, 150); } }
+function pageChips(){ var K = window.ZPageKB; return (K && K.sugg ? K.sugg : []).slice(0, 3).map(function(x){ return Q(x.replace(/\s*\?$/, ' ?'), x); }); }
+function money(n){ return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+function laundryQuote(kg, c){
+  var K = window.ZPageKB, tot, plan = '', opts = '', real = false;
+  if(PG === 'lavri' && K && K.quote){ try{ var r = K.quote(kg); tot = r.total; plan = r.plan; real = true;
+    opts = '\n\nOpsyon : Sechaj ' + (r.opts.sechaj === 0 ? '<b>gratis</b>' : '+200 HTG') + ' · Pliyaj +150 HTG · Dra +100 HTG · Ekspres +200 HTG.'; }catch(e){} }
+  if(tot == null){ var pk = (LP && LP.perKg) || 80; tot = kg <= 8 ? 650 : Math.round(kg * pk); plan = kg <= 8 ? 'Le Petit' : (kg <= 14 ? 'Le Malin' : 'Le Géant'); }
+  var acts = [];
+  if(PG === 'lavri' && K && K.setKg) acts.push(F('Mete ' + kg + ' kg nan kalkilatè a', function(){ K.setKg(kg); shut(); scrollTo('#kg'); }, true));
+  else acts.push(A('Louvri Lavri', 'lavri.html', true));
+  return { t: 'Pou <b>' + kg + ' kg</b> rad : fòmil <b>' + plan + '</b> → <b>' + money(tot) + ' HTG</b>' + (real ? '' : ' (estimasyon)') + '.' + opts + '\n\nRad ou prè nan mwens pase 24è.', acts: acts, chips: [Q('Konbyen tan sa pran ?', 'lavri tan'), Q('Kijan pou m peye ?', 'peye')], g: 'offer' };
+}
 function reply(q){
-  var r = interpret(q), res;
+  var qn0 = norm(q), c0 = ctxNow(), K = window.ZPageKB, res = null;
+  /* 1. le prénom : « mwen rele Jean » */
+  var mn = String(q).match(/(?:mwen rele|m rele|non mwen se|non mwen|my name is|je m'?appelle|mwen se)\s+([A-Za-zÀ-ÿ'’-]{2,20})\b/i);
+  if(mn && !/^(yon|nan|pa|ak|un|une|a|an|ki|kreyòl|ayisyen|kliyan)$/i.test(mn[1]) && cleanName(mn[1])){
+    var nm = cleanName(mn[1]); lss('zt-nat-name', nm);
+    return { t: 'Ravi di fè konesans ou, <b>' + esc(nm) + '</b> ! Mwen pral rele w konsa. Kisa mwen ka fè pou ou ?', chips: smartChips(ctxNow(), 4), g: 'hello' };
+  }
+  /* 2. calcul Lavri : « 12 kilo », « 8 kg » */
+  var mk = qn0.match(/\b(\d{1,3}(?:[.,]\d)?) ?(kg|kilo|kilos|kilogram|kilogramme)\b/);
+  if(mk && (PG === 'lavri' || /lav|rad|lesiv|linge|laundry|lessive|pri|koute|konbyen|combien|price|sechaj|pliyaj/.test(qn0))){
+    var kg = Math.round(parseFloat(mk[1].replace(',', '.')));
+    if(kg >= 1 && kg <= 200){ SESSION.last = 'lavri'; MEM.t.lavri = (MEM.t.lavri || 0) + 1; saveMem(); return laundryQuote(kg, c0); }
+  }
+  var r = interpret(q), pm = pageMatch(q);
+  /* 3. Shop : un produit précis ? */
+  if(PG === 'shop' && K && K.find && !(r.it && SOCIAL[r.it.id]) && !(pm && pm.s >= 1.7)){
+    var fp = K.find(q);
+    if(fp.length){
+      var words = qn0.split(' ').filter(function(w){ return w.length > 2; }).join(' ');
+      return { t: 'Mwen jwenn <b>' + fp.length + ' pwodwi</b> :\n\n' + fp.map(function(p){ return '• <b>' + esc(p.name) + '</b> — ' + money(p.price) + ' HTG' + (p.st === 'ok' ? '' : (p.st === 'coming' ? ' (byento)' : ' (pa disponib)')); }).join('\n'),
+        acts: [F('Montre yo nan katalòg la', function(){ var i = $('#q'); if(i){ i.value = words; i.dispatchEvent(new Event('input', { bubbles: true })); } shut(); scrollTo('#grid'); }, true)], chips: [Q('Kijan pou m kòmande ?', 'kijan pou m kòmande')], g: 'offer' };
+    }
+  }
+  /* 4. KB de la page, sauf si la question est « sociale » (salut, compte, annulation…) */
+  if(pm && !(r.it && SOCIAL[r.it.id] && !r.follow && r.it.id !== 'kontak')){
+    res = { t: pm.e.a(), acts: pageActs(), chips: pageChips(), g: 'talk' };
+    SESSION.last = ''; return res;
+  }
   if(r.it){
     res = r.it.a(r.c, r.q, r.asp);
     if(!res.chips || !res.chips.length){
@@ -411,10 +497,13 @@ function reply(q){
       res.chips = nx.length ? nx : smartChips(r.c, 3);
     }
     if(r.alt && LABEL[r.alt.id]) res.chips = [Q('Ou vle di : ' + LABEL[r.alt.id], QOF[r.alt.id])].concat(res.chips).slice(0, 4);
+    if(!res.g) res.g = (r.it.id === 'pwen' && !r.c.auth) ? 'offer' : (GEST[r.it.id] || 'talk');
+    /* sur la page du service lui-même, on ne renvoie pas vers soi-même */
+    if(!HOME && res.acts) res.acts = res.acts.filter(function(a){ return !(a.href && a.href.replace(/^\/?/, '') === PG + '.html'); });
     SESSION.last = r.it.id; MEM.last = r.it.id; MEM.t[r.it.id] = (MEM.t[r.it.id] || 0) + 1; saveMem();
   } else {
     var sug = r.near.map(function(x){ return Q(LABEL[x.id] || x.id, QOF[x.id] || x.id); });
-    res = { t: 'Mwen pa sèten mwen konprann ' + (r.c.name ? esc(r.c.name) : 'ou') + '. Mwen pa vle ba w yon move enfòmasyon.\n\n' + (sug.length ? 'Èske w vle di youn nan sa yo ?' : 'Men sa mwen ka fè pou ou :'), chips: sug.length ? sug : smartChips(r.c, 4), acts: [A('Ekri ekip la sou WhatsApp', 'https://wa.me/79961103506')] };
+    res = { t: 'Mwen pa sèten mwen konprann ' + (r.c.name ? esc(r.c.name) : 'ou') + '. Mwen pa vle ba w yon move enfòmasyon.\n\n' + (sug.length ? 'Èske w vle di youn nan sa yo ?' : 'Men sa mwen ka fè pou ou :'), chips: sug.length ? sug : (pageChips().length ? pageChips() : smartChips(r.c, 4)), acts: [A('Ekri ekip la sou WhatsApp', 'https://wa.me/79961103506')], g: 'shrug' };
   }
   return res;
 }
@@ -448,23 +537,106 @@ function ask(q, label){
   q = String(q || '').trim(); if(!q) return;
   msg(label || q, 'me'); inp.value = ''; setChips([]);
   var t = msg('<i></i><i></i><i></i>', 'ai'); t.classList.add('typing');
+  G3('think');
   var res = reply(q);
   setTimeout(function(){
     t.classList.remove('typing'); t.innerHTML = res.t; addActs(t, res.acts); setChips(res.chips); body.scrollTop = body.scrollHeight;
-  }, CALM ? 0 : 380 + Math.min(500, (res.t || '').length * 3));
+    react(res);
+  }, CALM ? 0 : 420 + Math.min(500, (res.t || '').length * 3));
+}
+
+/* ══ C. NATEKA EN 3D — apparaît quand on appuie sur elle, gestes en direct ═══════════════════════════ */
+var S3 = { st: null, host: null, ctl: null, open: false, fail: false, loading: null, tm: 0, last: '', mq: null };
+function use3d(){
+  try{
+    if(/[?&]nt3d=off/.test(location.search) || lsg('zt-nt3d') === 'off') return false;
+    var cn = navigator.connection; if(cn && (cn.saveData || /(^|-)2g$/.test(cn.effectiveType || ''))) return false;
+    if(navigator.deviceMemory && navigator.deviceMemory <= 1) return false;
+  }catch(e){}
+  return true;
+}
+function load3d(){
+  if(window.ZNat3D) return Promise.resolve();
+  if(S3.loading) return S3.loading;
+  S3.loading = new Promise(function(ok, ko){ var sc = D.createElement('script'); sc.src = '/nateka3d.js?v=191'; sc.onload = ok; sc.onerror = ko; D.head.appendChild(sc); });
+  S3.loading.catch(function(){ S3.loading = null; });
+  return S3.loading;
+}
+function frameName(){ try{ return matchMedia('(max-width:640px)').matches ? 'bust' : 'full'; }catch(e){ return 'full'; } }
+function stage3(){
+  if(S3.st) return S3.st;
+  var st = D.createElement('div'); st.className = 'nt3'; st.setAttribute('aria-hidden', 'true');
+  st.innerHTML = '<div class="nt3-h fb"></div>'; D.body.appendChild(st);
+  S3.st = st; S3.host = st.firstChild;
+  S3.host.addEventListener('click', tap3);
+  D.addEventListener('pointermove', function(e){
+    if(!S3.open || !S3.ctl) return; var r = S3.host.getBoundingClientRect(); if(!r.width) return;
+    S3.ctl.look((e.clientX - (r.left + r.width / 2)) / (innerWidth * .6), ((r.top + r.height * .25) - e.clientY) / (innerHeight * .6));
+  }, { passive: true });
+  addEventListener('resize', function(){ if(S3.ctl && S3.open) S3.ctl.setFrame(frameName()); });
+  return st;
+}
+/* geste : 3D si disponible, sinon petite animation du sprite */
+function G3(name, o){
+  if(!S3.open) return;
+  if(S3.ctl){ S3.ctl.play(name, o); return; }
+  if(S3.host && S3.host.classList.contains('fb')){ S3.host.classList.toggle('wv', /hello|bye|cheer|talk|offer|twirl/.test(name)); }
+}
+function talkFor(ms){
+  if(!S3.open) return; clearTimeout(S3.tm);
+  G3('talk'); S3.tm = setTimeout(function(){ G3('idle'); }, ms);
+}
+function react(res){
+  if(!S3.open || !res) return;
+  var g = res.g || 'talk', len = String(res.t || '').replace(/<[^>]+>/g, '').length, ms = Math.min(6500, 1400 + len * 26);
+  clearTimeout(S3.tm);
+  if(g === 'talk'){ talkFor(ms); return; }
+  G3(g, { then: 'talk' });
+  S3.tm = setTimeout(function(){ G3('idle'); }, Math.max(2600, ms));
+}
+function tap3(){
+  if(!S3.open) return;
+  var all = ['twirl', 'hello', 'cheer', 'nod', 'offer', 'point', 'bow'], pick; do{ pick = all[Math.floor(Math.random() * all.length)]; }while(pick === S3.last);
+  S3.last = pick; clearTimeout(S3.tm); G3(pick); S3.tm = setTimeout(function(){ G3('idle'); }, 2600);
+}
+function open3(){
+  clearTimeout(S3.closing); S3.closing = 0; var st = stage3(); S3.open = true; root.classList.add('nt3-on');
+  var r = aiBtn ? aiBtn.getBoundingClientRect() : null, sr = st.getBoundingClientRect();
+  if(r && sr) st.style.transformOrigin = Math.round(r.left + r.width / 2 - sr.left) + 'px ' + Math.round(r.top + r.height / 2 - sr.top) + 'px';
+  requestAnimationFrame(function(){ st.classList.add('on'); });
+  if(S3.ctl){ S3.ctl.setFrame(frameName()); S3.ctl.resume(); S3.ctl.play('hello'); S3.tm = setTimeout(function(){ G3('idle'); }, 2600); return; }
+  if(S3.fail || !use3d()){ S3.host.className = 'nt3-h fb wv'; setTimeout(function(){ if(S3.host) S3.host.classList.remove('wv'); }, 2600); return; }
+  S3.host.className = 'nt3-h fb ld';
+  load3d().then(function(){
+    return ZNat3D.mount(S3.host, { frame: frameName(), still: CALM, url: '/models/fille1.glb?v=3', onLost: function(){ S3.fail = true; S3.ctl = null; if(S3.host){ S3.host.innerHTML = ''; S3.host.className = 'nt3-h fb'; } } });
+  }).then(function(c){
+    S3.ctl = c; S3.host.className = 'nt3-h';
+    if(!S3.open){ c.pause(); return; }
+    c.play('hello'); S3.tm = setTimeout(function(){ G3('idle'); }, 2600);
+  }).catch(function(){ S3.fail = true; if(S3.host) S3.host.className = 'nt3-h fb wv'; });
+}
+function close3(){
+  if(!S3.st || !S3.open || S3.closing) return;
+  G3('bye'); clearTimeout(S3.tm);
+  S3.closing = setTimeout(function(){
+    S3.closing = 0; S3.open = false; S3.st.classList.remove('on'); root.classList.remove('nt3-on');
+    setTimeout(function(){ if(!S3.open && S3.ctl) S3.ctl.pause(); }, 750);
+  }, CALM ? 0 : 700);
 }
 
 var started = false;
 function decorate(){
-  var ic = $('.p-head .ic'); if(ic){ ic.innerHTML = '<div class="nt-av" role="img" aria-label="Nateka"></div>'; ic.style.cssText = 'width:44px;height:44px;border:0;background:none'; }
-  var tt = $('.p-ttl'); if(tt) tt.textContent = 'Nateka';
-  var sb = $('.p-sub'); if(sb) sb.textContent = 'Asistan Zetwal';
+  var ic = $('.p-head .ic', pan); if(ic){ ic.innerHTML = '<div class="nt-av" role="img" aria-label="Nateka"></div>'; ic.style.cssText = 'width:44px;height:44px;border:0;background:none'; }
+  var tt = $('.p-ttl', pan); if(tt) tt.textContent = 'Nateka';
+  var sb = $('.p-sub', pan); if(sb) sb.textContent = 'Asistan Zetwal';
   inp.placeholder = 'Poze m yon kesyon…';
   if(aiBtn){ aiBtn.classList.add('nt-face'); var tip = $('.dk-tip', aiBtn); if(tip) tip.textContent = 'Nateka'; aiBtn.setAttribute('aria-label', 'Nateka, asistan Zetwal'); }
 }
 function openingText(c){
+  var K = window.ZPageKB;
   var t = salut() + (c.name ? ', <b>' + esc(c.name) + '</b>' : '') + ' ! Mwen se <b>Nateka</b>, asistan Zetwal la (yon asistan otomatik, pa yon moun).';
   var b = badgeTxt();
+  if(!HOME && K && K.hello) t += ' ' + K.hello;
   if(c.auth) t += '\n\nOu gen <b>' + fmtPts(c.pts) + ' pwen</b>.' + (b ? ' <b>' + esc(b) + '</b>.' : '');
   else t += '\n\nMwen ka reponn kesyon w yo epi ede w <b>kreye kont ou nan mwens pase yon minit</b>.' + (b ? ' <b>' + esc(b) + '</b>.' : '');
   return t + '\n\nKisa w vle fè ?';
@@ -476,18 +648,29 @@ function openPanel(){
   if(!started){
     started = true;
     var m = msg(openingText(c), 'ai'); if(!c.auth) addActs(m, [signup(), signin()]);
-    setChips(smartChips(c, 4));
+    var first = !HOME ? pageChips().slice(0, 2).concat(smartChips(c, 3)) : smartChips(c, 4);
+    var seen = {}; setChips(first.filter(function(x){ var k = x.l; if(seen[k]) return false; seen[k] = 1; return true; }));
   }
-  setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 320);
+  open3();
+  setTimeout(function(){ try{ if(!/Mobi|Android|iPhone/i.test(navigator.userAgent)) inp.focus(); }catch(e){} }, 320);
 }
-function shut(){ pan.classList.remove('open'); veil.classList.remove('open'); pan.setAttribute('aria-hidden', 'true'); }
+function shut(){ pan.classList.remove('open'); veil.classList.remove('open'); pan.setAttribute('aria-hidden', 'true'); close3(); }
 
 decorate();
-if(aiBtn) aiBtn.addEventListener('click', function(){ if(stage){ dismiss(true); } openPanel(); });
-$('#p-x').addEventListener('click', shut); veil.addEventListener('click', shut);
-$('#p-go').addEventListener('click', function(){ ask(inp.value); });
+if(aiBtn){
+  aiBtn.addEventListener('click', function(){ if(stage){ dismiss(true); } openPanel(); });
+  var pre = function(){ if(use3d() && !S3.fail) load3d(); }; aiBtn.addEventListener('pointerdown', pre, { passive: true }); aiBtn.addEventListener('mouseenter', pre, { passive: true });
+}
+$('#p-x', pan).addEventListener('click', shut); veil.addEventListener('click', shut);
+$('#p-go', pan).addEventListener('click', function(){ ask(inp.value); });
 inp.addEventListener('keydown', function(e){ if(e.key === 'Enter') ask(inp.value); });
 D.addEventListener('keydown', function(e){ if(e.key === 'Escape') shut(); });
+/* pages sans événement zauth : on observe le DOM (connexion, prénom, points) */
+if(!HOME && window.MutationObserver){
+  var zt = 0, fire = function(){ clearTimeout(zt); zt = setTimeout(function(){ try{ D.dispatchEvent(new CustomEvent('zauth')); }catch(e){} }, 60); };
+  var mo = new MutationObserver(fire);
+  ['#who-btn', '#who-pt', '#who-nm', '#a-st'].forEach(function(sel){ var el = $(sel); if(el) mo.observe(el, { attributes: true, childList: true, characterData: true, subtree: true }); });
+}
 /* quand la connexion change, le panneau se remet à zéro pour reparler au bon interlocuteur */
 var lastKey = null;
 D.addEventListener('zauth', function(){
@@ -498,5 +681,5 @@ D.addEventListener('zauth', function(){
 /* Au cas où l'événement est déjà passé, ou si l'authentification ne répond pas */
 setTimeout(function(){ if(authState() !== undefined) onAuth(); }, 1500);
 
-window.ZNat = { explain: function(q){ var qn = norm(q), tk = qn.split(' ').filter(Boolean); return INTENTS.map(function(it){ return [it.id, +(score(qn, tk, it.kwn || (it.kwn = it.kw.map(normKw))) * (it.w || 1)).toFixed(2)]; }).sort(function(a, b){ return b[1] - a[1]; }).slice(0, 4); }, ask: ask, open: openPanel, reply: reply, start: function(){ sss('zt-nat-off', ''); lss('zt-nat-ts', '0'); dead = false; launched = true; startGuest(); } };
+window.ZNat = { s3: S3, pg: PG, explain: function(q){ var qn = norm(q), tk = qn.split(' ').filter(Boolean); return INTENTS.map(function(it){ return [it.id, +(score(qn, tk, it.kwn || (it.kwn = it.kw.map(normKw))) * (it.w || 1)).toFixed(2)]; }).sort(function(a, b){ return b[1] - a[1]; }).slice(0, 4); }, ask: ask, open: openPanel, reply: reply, start: function(){ sss('zt-nat-off', ''); lss('zt-nat-ts', '0'); dead = false; launched = true; startGuest(); } };
 })();

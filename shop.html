@@ -1682,6 +1682,7 @@ header.hero{background:transparent!important}
 <script src="zsit.js" defer></script>
 <script src="zrapport.js" defer></script>
 <script src="zpush.js" defer></script>
+<script src="nateka.js" defer></script>
 <style id="mande-css">
 .mande{padding:6px 0 84px}
 .mande-card{display:flex;gap:22px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:30px clamp(20px,4vw,42px);border:1px solid var(--line);border-radius:18px;background:var(--surface)}
@@ -4521,6 +4522,9 @@ function answer(q){
   if(best && bs>=0.25) return best.a();
   return "Padon — mwen konnen sèlman sa ki gen rapò ak Zetwal Shop, kidonk mwen p ap eseye reponn sa pou m pa ba w yon move enfòmasyon.\n\nMen sa mwen ka esplike w :\n• Ki pwodwi ki disponib\n• Kijan pou w kòmande\n• Pri, dola, peso ak pwen\n• Kontak nou";
 }
+window.ZPageKB = { id:'shop', KB:KB, W:KW_W, norm:norm, sugg:SUGG, hello:"Mwen ka di w sa ki nan katalòg la, kijan pou w kòmande, pri yo ak konbyen pwen ou genyen.", open:function(){ return !!STORE.open; }, count:function(){ try{ return PRODUCTS.length; }catch(e){ return 0; } }, find:function(q){ try{ var t = norm(q).split(' ').filter(function(w){ return w.length > 2; }); if(!t.length) return []; return PRODUCTS.filter(function(p){ var h = norm([p.name, p.description, p.category, p.colors].join(' ')); return t.every(function(w){ return h.indexOf(w) >= 0; }); }).slice(0, 5).map(function(p){ return { name:p.name, price:p.price, st:stateOf(p), cat:p.category }; }); }catch(e){ return []; } }, cats:function(){ try{ return CATS.map(function(c){ return c.name; }); }catch(e){ return []; } } };
+window.zOpenAuth = function(tab){ openAuth(); if(tab){ var b = document.querySelector('.tabs button[data-tab="'+tab+'"]'); if(b) b.click(); } };
+
 (function(){
   var pan=$('#panel'), veil=$('#veil'), body=$('#p-body'), chips=$('#p-chips'), inp=$('#p-in');
   var started=false;
@@ -4547,10 +4551,6 @@ function answer(q){
     setTimeout(function(){ inp.focus(); },320);
   }
   function shut(){ pan.classList.remove('open'); veil.classList.remove('open'); pan.setAttribute('aria-hidden','true'); }
-  $('#ai-btn').addEventListener('click', open);
-  $('#p-x').addEventListener('click', shut);
-  $('#p-go').addEventListener('click', function(){ ask(inp.value); });
-  inp.addEventListener('keydown', function(e){ if(e.key==='Enter') ask(inp.value); });
   addEventListener('keydown', function(e){ if(e.key==='Escape') shut(); });
 })();
 
