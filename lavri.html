@@ -1274,6 +1274,7 @@ header.hero{background:transparent!important}
 <script src="zsit.js" defer></script>
 <script src="zrapport.js" defer></script>
 <script src="zpush.js" defer></script>
+<script src="nateka.js" defer></script>
 </head>
 <body data-scene="lavri">
 <canvas id="zt-scene" aria-hidden="true"></canvas>
@@ -2869,6 +2870,9 @@ function answer(q){
   return "Padon — mwen konnen sèlman sa ki gen rapò ak Lavri Zetwal, kidonk mwen p ap eseye reponn sa pou m pa ba w yon move enfòmasyon.\n\nMen sa mwen ka esplike w :\n• Tarif ak opsyon yo\n• Ki machin ki lib kounye a\n• Konbyen tan sa pran\n• Kijan pou w kontakte nou";
 }
 
+window.ZPageKB = { id:'lavri', KB:KB, W:KW_W, norm:norm, sugg:SUGG, hello:"Mwen ka reponn sou tarif yo, machin ki lib, delè yo, epi kalkile pri rad ou.", open:function(){ return !!STORE.open; }, quote:function(kg){ var r = planFor(kg), t = r.base + r.extra, ex = {}; PRICES.options.forEach(function(o){ ex[o.id] = optPrice(o, kg); }); return { kg:kg, plan:r.plan.name, total:t, opts:ex, over:!!r.over }; }, setKg:function(kg){ var el = $('#kg'); if(!el) return false; el.value = Math.max(+el.min, Math.min(+el.max, kg)); onKg(); return true; } };
+window.zOpenAuth = function(tab){ openAuth(); if(tab){ var b = document.querySelector('.tabs button[data-tab="'+tab+'"]'); if(b) b.click(); } };
+
 (function(){
   var pan = $('#panel'), veil = $('#veil'), body = $('#p-body'), chips = $('#p-chips'), inp = $('#p-in');
   var started = false;
@@ -2898,11 +2902,7 @@ function answer(q){
     setTimeout(function(){ inp.focus(); }, 320);
   }
   function shut(){ pan.classList.remove('open'); veil.classList.remove('open'); pan.setAttribute('aria-hidden','true'); }
-  $('#ai-btn').addEventListener('click', open);
-  $('#p-x').addEventListener('click', shut);
   veil.addEventListener('click', shut);
-  $('#p-go').addEventListener('click', function(){ ask(inp.value); });
-  inp.addEventListener('keydown', function(e){ if(e.key === 'Enter') ask(inp.value); });
   addEventListener('keydown', function(e){
     if(e.key !== 'Escape') return;
     shut(); shutAuth();
