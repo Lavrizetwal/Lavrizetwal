@@ -7,6 +7,9 @@ export const SPEC_FILLE1 = {
   sh: [.17, .78], wr: [.43, .71], hand: [.485, .69], neck: .86, head: .905, toe: .1
 };
 
+/* Nateka (modèles Blender exportés en A-pose, couleurs de sommets) : mesures prises sur le squelette MakeHuman */
+export const SPEC_NATEKA = {"H": 1.72, "hip": 0.5134, "knee": 0.2859, "ankle": 0.0417, "chest": 0.6557, "legx": 0.0644, "crotch": 0.454, "sh": [0.0965, 0.7873], "wr": [0.2633, 0.605], "hand": [0.2929, 0.5477], "neck": 0.84, "head": 0.9027, "toe": 0.0663};
+
 export function rigFromMesh(mesh, spec){
   const S = spec, H = S.H;
   const g = mesh.geometry.clone(); g.computeBoundingBox(); const bb = g.boundingBox, sc = H / (bb.max.y - bb.min.y);
@@ -55,7 +58,8 @@ export function rigFromMesh(mesh, spec){
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(wt, 4));
   const skel = new T.Skeleton(bones);
   const mat = mesh.material.clone();
-  mat.emissiveMap = mat.map; mat.emissive = new T.Color(0xffffff); mat.emissiveIntensity = .32; mat.roughness = .7; mat.metalness = 0;
+  if(mat.map){ mat.emissiveMap = mat.map; mat.emissive = new T.Color(0xffffff); mat.emissiveIntensity = .32; } else { mat.emissive = new T.Color(0x2a2a2a); mat.emissiveIntensity = .5; mat.vertexColors = !!g.attributes.color; }
+  mat.roughness = .7; mat.metalness = 0; mat.side = T.DoubleSide;
   const sm = new T.SkinnedMesh(g, mat); root.add(sm); sm.bind(skel); sm.frustumCulled = false;
   pivots.forEach(pv => { pv.rotation.z = 0; });
   return { root, hips, spine, chest, neck, head, legs, arms, face: [], club: null, M: { skin: mat }, mat, k: { th0: .02, L1, L2 } };

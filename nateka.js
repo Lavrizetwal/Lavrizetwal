@@ -651,7 +651,7 @@ function use3d(){
 function load3d(){
   if(window.ZNat3D) return Promise.resolve();
   if(S3.loading) return S3.loading;
-  S3.loading = new Promise(function(ok, ko){ var sc = D.createElement('script'); sc.src = '/nateka3d.js?v=191'; sc.onload = ok; sc.onerror = ko; D.head.appendChild(sc); });
+  S3.loading = new Promise(function(ok, ko){ var sc = D.createElement('script'); sc.src = '/nateka3d.js?v=192'; sc.onload = ok; sc.onerror = ko; D.head.appendChild(sc); });
   S3.loading.catch(function(){ S3.loading = null; });
   return S3.loading;
 }
@@ -701,7 +701,7 @@ function open3(){
   if(S3.fail || !use3d()){ S3.host.className = 'nt3-h fb wv'; setTimeout(function(){ if(S3.host) S3.host.classList.remove('wv'); }, 2600); return; }
   S3.host.className = 'nt3-h fb ld';
   load3d().then(function(){
-    return ZNat3D.mount(S3.host, { frame: frameName(), still: CALM, url: '/models/fille1.glb?v=3', onLost: function(){ S3.fail = true; S3.ctl = null; if(S3.host){ S3.host.innerHTML = ''; S3.host.className = 'nt3-h fb'; } } });
+    return ZNat3D.mount(S3.host, { frame: frameName(), still: CALM, outfit: 'assistante', onLost: function(){ S3.fail = true; S3.ctl = null; if(S3.host){ S3.host.innerHTML = ''; S3.host.className = 'nt3-h fb'; } } });
   }).then(function(c){
     S3.ctl = c; S3.host.className = 'nt3-h';
     if(!S3.open){ c.pause(); return; }
