@@ -1,12 +1,12 @@
 /* Nateka en 3D, en direct : modèle models/fille1.glb, squelette du jeu (rig.js), poses de human.js.
    Chargé à la demande par nateka.js quand on appuie sur elle. Fond transparent, caméra orthographique.
    Build : voir LISEZMOI.md (section Nateka). Sortie : /nateka3d.js (IIFE, définit window.ZNat3D).
-   API : ZNat3D.mount(hostEl, { url, frame:'full'|'bust', still:boolean, fps }) → Promise<ctrl>
+   API : ZNat3D.mount(hostEl, { outfit:'assistante'|'coureuse'|'glacial' (ou url), frame:'full'|'bust', still:boolean, fps }) → Promise<ctrl>
          ctrl.play(nom, { loop }) · ctrl.say(true|false) · ctrl.look(x01, y01) · ctrl.setFrame(f) · ctrl.resize() · ctrl.pause() · ctrl.resume() · ctrl.destroy()
    Gestes : hello, talk, think, point, offer, cheer, shrug, bow, nod, twirl, bye, idle */
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { rigFromMesh, SPEC_FILLE1 } from './rig.js';
+import { rigFromMesh, SPEC_FILLE1, SPEC_NATEKA } from './rig.js';
 import { applyPose, P, KEYS } from './human.js';
 
 const BASE = { hL: .03, hR: .03, kL: .05, kR: .05, pL: 0, pR: 0, sL: .06, sR: .06, eL: .28, eR: .28, lean: .02, tw: 0, ctw: 0, hp: 0, hy: 0, roll: 0, ab: .07, bnk: 0 };
@@ -38,19 +38,21 @@ const FRAMES = {                /* [gauche, droite, haut, bas] en mètres */
 };
 
 function webgl(){ try{ const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }catch(e){ return false; } }
-let SHARED = null;               /* geometrie + texture chargées une seule fois */
+const SHARED = {};               /* géométries chargées une seule fois par fichier */
+const OUTFITS = { assistante: '/models/nateka_assistante.glb?v=1', coureuse: '/models/nateka_coureuse.glb?v=1', glacial: '/models/nateka_glacial.glb?v=1' };
 function loadModel(url){
-  if(SHARED) return SHARED;
-  SHARED = new Promise((ok, ko) => new GLTFLoader().load(url, (g) => { let mesh; g.scene.traverse((n) => { if(n.isMesh && !mesh) mesh = n; }); mesh ? ok(mesh) : ko(new Error('mesh')); }, undefined, ko));
-  SHARED.catch(() => { SHARED = null; });
-  return SHARED;
+  if(SHARED[url]) return SHARED[url];
+  const p = SHARED[url] = new Promise((ok, ko) => new GLTFLoader().load(url, (g) => { let mesh; g.scene.traverse((n) => { if(n.isMesh && !mesh) mesh = n; }); mesh ? ok(mesh) : ko(new Error('mesh')); }, undefined, ko));
+  p.catch(() => { delete SHARED[url]; });
+  return p;
 }
 
 async function mount(host, opts){
   opts = opts || {};
   if(!webgl()) throw new Error('nowebgl');
-  const mesh = await loadModel(opts.url || '/models/fille1.glb?v=3');
-  const h = rigFromMesh(mesh, SPEC_FILLE1);
+  const url = opts.url || OUTFITS[opts.outfit || 'assistante'];
+  const mesh = await loadModel(url);
+  const h = rigFromMesh(mesh, /fille1/.test(url) ? SPEC_FILLE1 : SPEC_NATEKA);
   const scene = new T.Scene(); scene.add(h.root);
   scene.add(new T.HemisphereLight(0xffffff, 0x886644, 1.7));
   const d = new T.DirectionalLight(0xffffff, 2.2); d.position.set(2, 3, 4); scene.add(d);
@@ -134,4 +136,4 @@ async function mount(host, opts){
     _h: h, _R: R, _scene: scene, _cam: cam, _draw: () => { dirty = true; draw(); }, _update: update
   };
 }
-window.ZNat3D = { mount, gestures: Object.keys(G), webgl };
+window.ZNat3D = { mount, gestures: Object.keys(G), webgl, outfits: Object.keys(OUTFITS) };
