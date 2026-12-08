@@ -39,7 +39,7 @@ const FRAMES = {                /* [gauche, droite, haut, bas] en mètres */
 
 function webgl(){ try{ const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }catch(e){ return false; } }
 const SHARED = {};               /* géométries chargées une seule fois par fichier */
-const OUTFITS = { assistante: '/models/nateka_assistante.glb?v=1', coureuse: '/models/nateka_coureuse.glb?v=1', glacial: '/models/nateka_glacial.glb?v=1' };
+const OUTFITS = { assistante: '/models/nateka_assistante.glb?v=2', coureuse: '/models/nateka_coureuse.glb?v=2', glacial: '/models/nateka_glacial.glb?v=2' };
 function loadModel(url){
   if(SHARED[url]) return SHARED[url];
   const p = SHARED[url] = new Promise((ok, ko) => new GLTFLoader().load(url, (g) => { let mesh; g.scene.traverse((n) => { if(n.isMesh && !mesh) mesh = n; }); mesh ? ok(mesh) : ko(new Error('mesh')); }, undefined, ko));
