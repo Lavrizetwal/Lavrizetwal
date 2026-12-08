@@ -651,7 +651,7 @@ function use3d(){
 function load3d(){
   if(window.ZNat3D) return Promise.resolve();
   if(S3.loading) return S3.loading;
-  S3.loading = new Promise(function(ok, ko){ var sc = D.createElement('script'); sc.src = '/nateka3d.js?v=192'; sc.onload = ok; sc.onerror = ko; D.head.appendChild(sc); });
+  S3.loading = new Promise(function(ok, ko){ var sc = D.createElement('script'); sc.src = '/nateka3d.js?v=195'; sc.onload = ok; sc.onerror = ko; D.head.appendChild(sc); });
   S3.loading.catch(function(){ S3.loading = null; });
   return S3.loading;
 }
