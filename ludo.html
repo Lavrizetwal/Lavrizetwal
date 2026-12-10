@@ -1501,6 +1501,27 @@ body.gm{background:var(--bg)}
 #ld-board .tk{pointer-events:none}
 #ld-board .tk.can{pointer-events:auto}
 
+.ld-opts{display:grid;gap:10px;margin:0 0 18px;max-width:760px}
+.ld-opts .ld-chk{display:flex;gap:10px;align-items:flex-start;line-height:1.5}
+.ld-odds{margin:0 0 12px;display:grid;gap:6px}
+.ld-odds-t{font-size:.78rem;opacity:.75}
+.ld-od{display:grid;grid-template-columns:92px 1fr 62px;gap:8px;align-items:center;font-size:.85rem}
+.ld-od .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ld-od .bar{height:9px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
+.ld-od .bar i{display:block;height:100%;border-radius:6px;transition:width .5s}
+.ld-od b{text-align:right;font-variant-numeric:tabular-nums}
+.ld-qd{font-size:.85rem;opacity:.8}
+.ld-item{display:grid;grid-template-columns:34px 1fr;gap:6px 10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.1)}
+.ld-item .ic{font-size:1.3rem;line-height:1.2}
+.ld-item .tx small{display:block;opacity:.7;font-size:.78rem;line-height:1.45;margin-top:2px}
+.ld-item .tag{font-size:.7rem;background:#2E9E4F;color:#fff;border-radius:6px;padding:1px 6px}
+.ld-item .bt{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ld-item .bt .own{font-weight:700;min-width:28px}
+.ld-item .gm-btn{padding:6px 10px;font-size:.82rem}
+.ld-pick{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.ld-pick span{min-width:48px;opacity:.8;font-size:.85rem}
+.ld-pick .gm-btn.on{outline:2px solid #F2B81C}
+
 </style>
 <script src="noel.js" defer></script>
 <script src="zenigme.js" defer data-mode="pill"></script>
@@ -1606,6 +1627,7 @@ body.gm{background:var(--bg)}
       </div>
       <div id="ld-p-ia">
         <h2>Choisissez votre niveau</h2>
+        <div class="ld-opts" id="ld-opts"></div>
         <p class="sub">La mise est prélevée au départ. Si vous gagnez, vous recevez le double de la mise (mise comprise). Le premier qui ramène ses quatre pions à la maison gagne.</p>
         <div class="gm-lvls" id="ld-lvls"></div>
         <p class="ld-fine"><b>Le hasard n’est pas le même à tous les niveaux.</b> Au niveau 1, les dés sont équitables pour les deux camps. À partir du niveau 2, les dés favorisent de plus en plus l’ordinateur, et les deux derniers niveaux sont déconseillés. Les pourcentages de victoire sont des objectifs de conception estimés pour un joueur moyen, pas des garanties.</p>
@@ -1629,15 +1651,18 @@ body.gm{background:var(--bg)}
             <div class="ld-turn" id="ld-turn" aria-live="polite"></div>
             <div class="ld-clock" id="ld-clock" role="timer" aria-live="off"></div>
           </div>
+          <div class="ld-odds" id="ld-odds" aria-live="off"></div>
           <div class="ld-boardbox"><svg id="ld-board" viewBox="0 0 15 15" role="img" aria-label="Plateau de Ludo"></svg></div>
           <div class="ld-dicebar">
             <button class="ld-die" type="button" id="ld-die" aria-label="Lancer le dé"><span class="pips" aria-hidden="true"></span></button>
             <div class="ld-msg" id="ld-msg" aria-live="polite"></div>
+            <div class="ld-qd" id="ld-qd"></div>
             <button class="gm-tool" type="button" id="ld-quit">Abandonner</button>
           </div>
         </div>
         <aside class="ld-side">
           <div class="sd-card" id="ld-info"></div>
+          <div class="sd-card" id="ld-items" hidden></div>
           <div class="sd-card"><h3>Comment jouer</h3><p class="muted" style="font-size:.9rem;line-height:1.65">Touchez le dé pour le lancer, puis touchez un pion qui brille pour l’avancer. Il faut un <b>6</b> pour sortir un pion de sa base. Un 6, une capture ou un pion arrivé à la maison vous fait rejouer ; trois 6 de suite annulent le tour. Tombez sur un pion adverse (hors case étoile ou case de départ) pour le renvoyer à sa base. Pour arriver à la maison, il faut le nombre exact. Clavier : Espace pour lancer le dé, Tab puis Entrée pour choisir un pion.</p></div>
         </aside>
       </div>
@@ -1999,8 +2024,8 @@ addEventListener('zmfa:changed',function(e){ try{
 'use strict';
 var STAKES=[0,10,100,500,1000], MOVES=[15,30,60,120];
 var COL=['#E53935','#2E9E4F','#F2B81C','#2F6FE0'], CNAME=['Rouge','Vert','Jaune','Bleu'], CFEM=['rouge','verte','jaune','bleue'];
-var hb=Date.now(), INFO=null, S=null, tab='ia', busy=false, chain=Promise.resolve(), lobT=0, pollT=0, clkT=0, lastSeq=0, pvpStake=0, pvpMax=4, pvpMove=30, pvpPriv=false, pvpAgain=false, pending=0, view=null, dieT=0, LOB=null, drawn='';
-Object.assign(ERRS,{ reseau:'Connexion lente : vérification de la partie…',
+var OPT=(function(){ try{ return JSON.parse(localStorage.getItem('ld_opt')||'{}')||{}; }catch(e){ return {}; } })(), hb=Date.now(), INFO=null, S=null, tab='ia', busy=false, chain=Promise.resolve(), lobT=0, pollT=0, clkT=0, lastSeq=0, pvpStake=0, pvpMax=4, pvpMove=30, pvpPriv=false, pvpAgain=false, pending=0, view=null, dieT=0, LOB=null, drawn='';
+Object.assign(ERRS,{ objet:'Objet indisponible dans ce mode.', objet_manquant:'Vous n’avez plus cet objet : achetez-en un.', valeur:'Valeur de dé invalide.', limite_objet:'Limite atteinte : 5 achats par objet et par partie.', deja_actif:'Déjà actif.', avant_lancer:'À utiliser avant de lancer le dé.', reseau:'Connexion lente : vérification de la partie…',
   limite_jour:'Ce niveau est limité à une partie par jour. Revenez demain.', confirmation:'Confirmation requise avant de jouer.', pvp_en_cours:'Vous avez déjà une partie en ligne en cours.',
   indisponible:'Cette partie n’est plus disponible.', complet:'Cette partie est complète.', seul:'Il faut au moins deux joueurs pour commencer.', mise:'Mise non autorisée.',
   joueurs:'Nombre de joueurs non autorisé.', delai:'Délai non autorisé.', introuvable:'Partie introuvable.', pas_ton_tour:'Ce n’est pas votre tour.', pas_de_de:'Lancez d’abord le dé.', coup:'Ce pion ne peut pas bouger.'
@@ -2074,7 +2099,7 @@ function renderTokens(){
   }
   Object.keys(groups).forEach(function(k){ var g=groups[k], n=g.length, off=n===1?[[0,0]]:n===2?[[-.2,0],[.2,0]]:[[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2]];
     g.forEach(function(o,j){ el=tkEl(o.s,o.t); if(!el) return; var sc=n>1?.78:1; el.style.transform='translate('+(o.c[0]+off[j][0])+'px,'+(o.c[1]+off[j][1])+'px) scale('+sc+')'; }); });
-  markLegal();
+  markLegal(); if(typeof renderOdds==='function') renderOdds();
 }
 function markLegal(){
   $$('#ld-tokens .tk').forEach(function(el){
@@ -2108,7 +2133,11 @@ function playEvent(e){ hb=Date.now();
   var s, pr=Promise.resolve();
   if(e.out!=null){ s=e.s; return pr.then(function(){ view.out=view.out||{}; view.out[s]=true; var q=$('#ld-q'+s); if(q) q.classList.add('off'); setMsg(who(s)+(e.out==='timeout'?' est éliminé(e) : trop d’inactivité.':' a abandonné.')); ZS.play('ko'); return sleep(700); }).then(function(){ for(var t=0;t<4;t++) view.pos[s*4+t]=-1; renderTokens(); }); }
   s=evSlot(e);
-  return pr.then(function(){ setMsg(who(s)+' : '+e.d); return rollAnim(e.d,s); }).then(function(){
+  return pr.then(function(){
+    if(e.nx){ setMsg(who(s)+' : deuxième dé '+e.d); setFace(e.d); return sleep(view.fast?120:300); }
+    if(e.sk){ setMsg(who(s)==='Vous'?'Le '+e.d+' ne peut être joué par aucun pion.':who(s)+' ne peut pas jouer le '+e.d+'.'); setFace(e.d); return sleep(view.fast?200:550); }
+    setMsg(who(s)+' : '+(e.ds&&e.ds.length>1?e.ds.join(' et '):e.d)+(e.dbl?' (lancer doublé !)':'')+(e.pk?' (dé choisi)':'')); return rollAnim(e.d,s); }).then(function(){
+    if(e.nx||e.sk) return;
     if(e.void){ setMsg('Trois 6 de suite : le tour de '+(who(s)==='Vous'?'vous':who(s))+' est annulé.'); ZS.play('wrong'); return sleep(900); }
     if(e.roll){ return; }
     if(e.t===-1){ setMsg(who(s)==='Vous'?'Aucun pion ne peut bouger.':who(s)+' ne peut pas bouger.'); return sleep(view.fast?250:550); }
@@ -2163,6 +2192,9 @@ function process(r,opts){ hb=Date.now();
     if(S.mode==='ia'){
       view.canRoll=!r.over&&r.need==='roll'; view.canMove=!r.over&&r.need==='move';
       if(r.ms_left!=null) S.end=Date.now()+r.ms_left;
+      if(r.d2!=null){ var wasSh=S.shield; S.d2=!!r.d2; S.adv=!!r.adv; S.items=r.items||null; S.shield=!!r.shield; S.dbl=!!r.dbl; S.dq=r.dq||[];
+        if(wasSh&&!r.shield&&!r.over){ if(r.blk>0) toast('🛡️ Le bouclier a protégé '+r.blk+' pion'+(r.blk>1?'s':'')+' !'); else toast('🛡️ Le bouclier est épuisé.'); }
+        renderItems(); renderQueue(); }
       S.pos=view.pos;
     } else {
       S.turn=r.turn; S.status=r.status; view.players=r.players||view.players; view.my=r.my_slot!=null?r.my_slot:view.my;
@@ -2173,7 +2205,7 @@ function process(r,opts){ hb=Date.now();
       infoPvp();
     }
     renderTokens();
-    if(!r.over&&r.need==='move'&&view.canMove) setMsg('Vous avez fait '+r.dice+'. Touchez un pion qui brille.'); else if(view.canRoll) setMsg('');
+    if(!r.over&&r.need==='move'&&view.canMove) setMsg('Vous jouez le '+r.dice+(r.dq&&r.dq.length?' (ensuite : '+r.dq.join(', ')+')':'')+'. Touchez un pion qui brille.'); else if(view.canRoll) setMsg('');
     if(S.mode==='ia'&&r.over) return finishIA(r);
     if(S.mode==='pvp'&&r.status&&r.status!=='playing'&&r.status!=='open') return finishPvp(r);
   });
@@ -2185,10 +2217,10 @@ function openGame(){ show('#ld-menu',false); show('#ld-game',true); showNote(nul
 function stopAll(){ clearInterval(clkT); clearInterval(pollT); }
 function enterIA(r,resumed){
   var lv=lvInfo(r.level)||{name:r.name,entry:r.entry,pay:r.pay};
-  S={mode:'ia',sid:r.sid,level:r.level,name:r.name||lv.name,entry:r.entry,pay:r.pay||lv.pay,over:false,end:Date.now()+(r.ms_left!=null?r.ms_left:21000)};
+  S={mode:'ia',sid:r.sid,level:r.level,name:r.name||lv.name,entry:r.entry,pay:r.pay||lv.pay,over:false,end:Date.now()+(r.ms_left!=null?r.ms_left:21000),d2:!!r.d2,adv:!!r.adv,items:r.items||null,shield:!!r.shield,dbl:!!r.dbl,dq:r.dq||[]};
   stopAll(); busy=false; pending=0; chain=Promise.resolve();
   newView([true,false,true,false],0,resumed?r.pos:new Array(16).fill(-1));
-  openGame(); infoIA(); setFace(1); clkT=setInterval(clock,500); clock();
+  openGame(); infoIA(); renderItems(); renderQueue(); setFace(1); clkT=setInterval(clock,500); clock();
   if(!resumed) ZS.play('start'); else toast('Partie reprise.');
   if(resumed){ view.pos=r.pos.slice(); renderTokens(); }
   feed(r,{silent:resumed});
@@ -2197,6 +2229,7 @@ function dnote(l){ return l===1?'Dés équitables pour les deux camps. L’ordin
 function infoIA(){
   $('#ld-info').innerHTML='<h3>Niveau '+S.level+' · '+esc(S.name)+'</h3>'+
    '<div class="ld-pl">'+colorPill(0)+'<span><b>Vous</b> · pions rouges</span></div><div class="ld-pl">'+colorPill(2)+'<span>L’ordinateur · pions jaunes</span></div>'+
+   '<p class="muted" style="font-size:.85rem;margin:8px 0 0">'+(S.d2?'Deux dés':'Un seul dé')+' · '+(S.adv?'Avec avantages (objets)':'Sans objets')+'</p>'+
    '<div class="sd-stat" style="margin-top:10px"><span>Mise (déjà prélevée)</span><b class="bad">−'+fmt(S.entry)+'</b></div>'+
    '<div class="sd-stat"><span>Vous recevez si vous gagnez</span><b class="g">+'+fmt(S.pay)+'</b></div>'+
    '<div class="sd-stat"><span>Net si vous gagnez</span><b class="good">+'+fmt(S.pay-S.entry)+'</b></div>'+
@@ -2274,6 +2307,7 @@ function backToMenu(){
 
 /* ── Niveaux ── */
 function renderLevels(){
+  renderOpts();
   var bal=GM.st?GM.st.balance:0, h='', ex=INFO.exempt, today=INFO.today||{};
   INFO.levels.forEach(function(l){
     var used=(today[l.level]||0), daily=l.daily&&!ex&&used>=l.daily, lack=bal<l.entry, off=daily||lack;
@@ -2342,7 +2376,7 @@ function hiModal(l){
 }
 function doStart(n,conf){
   if(busy) return; busy=true; ZS.wake();
-  rpc('zl_start',{p_level:n,p_confirm:!!conf}).then(function(r){
+  rpc('zl_start',{p_level:n,p_confirm:!!conf,p_dice2:!!OPT.d2,p_adv:!!OPT.adv}).then(function(r){
     busy=false;
     if(r&&r.error==='consentement'){ INFO.consent=false; return startLevel(n,conf); }
     if(r&&r.error==='confirmation'){ var l=lvInfo(n); return l&&hiModal(l); }
@@ -2533,6 +2567,68 @@ setInterval(function(){
 },2000);
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&S&&!S.over) resync(); });
 
+
+/* ═════════ Options, objets, chances ═════════ */
+var ITEMS={pick:{ic:'🎯',nm:'Dé choisi',ds:'Vous choisissez vous-même le résultat de votre prochain lancer (chaque dé s’il y en a deux).'},
+  shield:{ic:'🛡️',nm:'Bouclier',ds:'Aucun de vos pions ne peut être renvoyé à la base pendant le prochain tour de l’ordinateur.'},
+  dbl:{ic:'🎲🎲',nm:'Double lancer',ds:'Votre prochain lancer compte deux fois : vous jouez chaque dé deux fois.'}};
+function saveOpt(){ try{ localStorage.setItem('ld_opt',JSON.stringify(OPT)); }catch(e){} }
+function renderOpts(){
+  var e=$('#ld-opts'); if(!e) return;
+  e.innerHTML='<label class="ld-chk"><input type="checkbox" id="o-d2"'+(OPT.d2?' checked':'')+'><span><b>Deux dés</b> — vous lancez deux dés et jouez chacun l’un après l’autre. L’ordinateur joue toujours avec un seul dé.</span></label>'+
+    '<label class="ld-chk"><input type="checkbox" id="o-adv"'+(OPT.adv?' checked':'')+'><span><b>Mode avec avantages</b> — vous pouvez acheter des objets en jetons, même pendant la partie : 🎯 dé choisi (60 % de la mise), 🛡️ bouclier (30 %), 🎲🎲 double lancer (50 %). Cinq achats maximum par objet et par partie.</span></label>';
+  $('#o-d2').addEventListener('change',function(){ OPT.d2=this.checked; saveOpt(); });
+  $('#o-adv').addEventListener('change',function(){ OPT.adv=this.checked; saveOpt(); });
+}
+function renderQueue(){
+  var q=$('#ld-qd'); if(!q) return; if(!S||S.mode!=='ia'||S.over){ q.textContent=''; return; }
+  var dq=S.dq||[]; q.textContent=dq.length?'Ensuite : '+dq.join(' · '):'';
+}
+function renderItems(){
+  var box=$('#ld-items'); if(!box) return;
+  if(!S||S.mode!=='ia'||!S.adv||!S.items){ box.hidden=true; box.innerHTML=''; return; }
+  box.hidden=false;
+  var h='<h3>Objets</h3><p class="muted" style="font-size:.82rem;line-height:1.5;margin:0 0 8px">Achetez avec vos jetons, utilisez quand vous voulez.</p>';
+  S.items.forEach(function(it){
+    var m=ITEMS[it.id]; if(!m) return;
+    var canUse=!S.over&&!busy&&(it.own>0)&&(it.id==='shield'?!S.shield:(view.canRoll&&(it.id!=='dbl'||!S.dbl)));
+    h+='<div class="ld-item"><div class="ic" aria-hidden="true">'+m.ic+'</div><div class="tx"><b>'+esc(m.nm)+'</b>'+(it.id==='shield'&&S.shield?' <span class="tag">actif</span>':'')+(it.id==='dbl'&&S.dbl?' <span class="tag">armé</span>':'')+'<small>'+esc(m.ds)+'</small></div>'+
+      '<div class="bt"><span class="own">×'+it.own+'</span><button class="gm-btn q" type="button" data-buy="'+it.id+'"'+(it.left<=0?' disabled':'')+'>Acheter '+fmt(it.price)+'</button><button class="gm-btn" type="button" data-use="'+it.id+'"'+(canUse?'':' disabled')+'>Utiliser</button></div></div>';
+  });
+  box.innerHTML=h;
+}
+$('#ld-items').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b||b.disabled||!S||S.over||S.mode!=='ia') return;
+  if(b.dataset.buy){ ZS.play('tap'); iaCall('zl_buy',{p_sid:S.sid,p_item:b.dataset.buy}); }
+  else if(b.dataset.use==='pick'){ pickModal(); }
+  else if(b.dataset.use){ ZS.play('tap'); iaCall('zl_use',{p_sid:S.sid,p_item:b.dataset.use}); }
+});
+function pickModal(){
+  var n=S.d2?2:1, vals=[], h='<h3>🎯 Choisissez votre lancer</h3><p class="muted">'+(n>1?'Choisissez la valeur de chaque dé.':'Choisissez la valeur de votre dé.')+(S.dbl?' Le lancer sera joué deux fois.':'')+'</p>', i, k;
+  for(i=0;i<n;i++){ h+='<div class="ld-pick" data-i="'+i+'">'+(n>1?'<span>Dé '+(i+1)+'</span>':'')+[1,2,3,4,5,6].map(function(v){ return '<button type="button" class="gm-btn q" data-v="'+v+'">'+v+'</button>'; }).join('')+'</div>'; vals.push(0); }
+  h+='<div class="row"><button class="gm-btn" type="button" id="pk-ok" disabled>Lancer avec ce choix</button><button class="gm-btn q" type="button" data-close>Annuler</button></div>';
+  openModal(h,'gm-consent');
+  $$('.ld-pick').forEach(function(row){ row.addEventListener('click',function(ev){ var b=ev.target.closest('[data-v]'); if(!b) return; vals[+row.dataset.i]=+b.dataset.v; $$('[data-v]',row).forEach(function(x){ x.classList.toggle('on',x===b); }); $('#pk-ok').disabled=vals.some(function(v){ return !v; }); }); });
+  $('#pk-ok').addEventListener('click',function(){ var v=vals.slice(); closeModal(); view.canRoll=false; iaCall('zl_use',{p_sid:S.sid,p_item:'pick',p_vals:v}); });
+}
+var P0=[.5,.3,.15,.05,.003];
+function progOf(slot){ var t=0,i,p; for(i=0;i<4;i++){ p=view.pos[slot*4+i]; t+=(p<0?0:p+1); } return t; }
+function renderOdds(){
+  var el=$('#ld-odds'); if(!el||!S||!view||S.over) { if(el&&(!S||S.over)) el.innerHTML=''; return; }
+  var rows=[], k=0.06, h='';
+  if(S.mode==='ia'){
+    var p0=P0[S.level-1]||.5, z=Math.log(p0/(1-p0))+k*(progOf(0)-progOf(2)), a=1/(1+Math.exp(-z));
+    rows=[{n:'Vous',c:COL[0],p:a},{n:'Ordinateur',c:COL[2],p:1-a}];
+  } else {
+    var act=(view.players||[]).filter(function(p){ return p.active!==false&&!(view.out&&view.out[p.slot]); }); if(!act.length) return;
+    var ws=act.map(function(p){ return Math.exp(k*progOf(p.slot)); }), sum=ws.reduce(function(a,b){ return a+b; },0);
+    rows=act.map(function(p,i){ return {n:p.you?'Vous':p.name,c:COL[p.slot],p:ws[i]/sum}; });
+  }
+  h='<div class="ld-odds-t">Chances de victoire</div>';
+  rows.forEach(function(r){ var pc=Math.min(99.9,Math.max(0.1,r.p*100)); h+='<div class="ld-od"><span class="nm">'+esc(r.n)+'</span><span class="bar"><i style="width:'+pc.toFixed(1)+'%;background:'+r.c+'"></i></span><b>'+pc.toFixed(1).replace('.',',')+' %</b></div>'; });
+  if(el._h!==h){ el._h=h; el.innerHTML=h; }
+}
+
 /* ── Règles ── */
 $('#ld-help').addEventListener('click',function(){
   openModal('<h2>Règles du Ludo</h2><p>Chaque joueur a quatre pions dans sa base. Le but : ramener ses quatre pions au centre (la « maison ») avant les autres.</p>'+
@@ -2541,7 +2637,7 @@ $('#ld-help').addEventListener('click',function(){
    '<li>Un <b>6</b>, une <b>capture</b> ou l’<b>arrivée d’un pion</b> à la maison donne un nouveau lancer. <b>Trois 6 de suite</b> annulent le tour.</li>'+
    '<li>Tomber sur un pion adverse le <b>renvoie à sa base</b>, sauf sur une <b>case étoile</b> ou une <b>case de départ</b> : ces cases sont sûres. Les pions se superposent sans se bloquer.</li>'+
    '<li>Si aucun pion ne peut bouger, le tour passe.</li></ul>'+
-   '<h3>Contre l’ordinateur</h3><p>Cinq niveaux, mise de 5 à 5 000 jetons. Victoire : le double de la mise. Défaite, abandon ou plus de 15 secondes sans jouer : mise perdue. <b>Niveau 1 : dés équitables. À partir du niveau 2, les dés favorisent l’ordinateur, de plus en plus nettement</b> ; les niveaux 4 et 5 sont déconseillés (le niveau 5 est limité à une partie par jour). Les pourcentages de victoire sont des objectifs estimés, pas des garanties.</p>'+
+   '<h3>Contre l’ordinateur</h3><p>Cinq niveaux, mise de 5 à 5 000 jetons. Victoire : le double de la mise. Défaite, abandon ou plus de 15 secondes sans jouer : mise perdue. Avec le mode « deux dés », vous jouez chaque dé l’un après l’autre ; en mode avantages, des objets s’achètent en jetons (🎯 dé choisi, 🛡️ bouclier, 🎲🎲 double lancer). <b>Niveau 1 : dés équitables. À partir du niveau 2, les dés favorisent l’ordinateur, de plus en plus nettement</b> ; les niveaux 4 et 5 sont déconseillés (le niveau 5 est limité à une partie par jour). Les pourcentages de victoire sont des objectifs estimés, pas des garanties.</p>'+
    '<h3>En ligne et entre amis</h3><p>De 2 à 4 joueurs, dés équitables. Parties gratuites ou avec mise égale (10, 100, 500, 1 000). Zetwal retient 5 % de la mise de chaque joueur. Partie privée avec code pour jouer entre amis. Temps par coup choisi par le créateur ; après 3 dépassements de suite, un joueur est éliminé ; le dernier joueur restant gagne.</p>'+
    '<div class="row"><button class="gm-btn" type="button" data-close>Compris</button></div>');
 });
