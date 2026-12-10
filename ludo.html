@@ -1498,6 +1498,9 @@ body.gm{background:var(--bg)}
 .ld-chk input{margin-top:3px}
 .gm-lv .dn{font-size:.8rem;color:var(--on-band-2);line-height:1.45}
 
+#ld-board .tk{pointer-events:none}
+#ld-board .tk.can{pointer-events:auto}
+
 </style>
 <script src="noel.js" defer></script>
 <script src="zenigme.js" defer data-mode="pill"></script>
@@ -2076,7 +2079,7 @@ function renderTokens(){
 function markLegal(){
   $$('#ld-tokens .tk').forEach(function(el){
     var s=+el.dataset.s, t=+el.dataset.t, can=!!(view.legal&&s===view.my&&view.legal.indexOf(t)>=0&&view.canMove&&!busy&&!pending);
-    el.classList.toggle('can',can);
+    el.classList.toggle('can',can); if(can&&el.parentNode) el.parentNode.appendChild(el);
     if(can){ el.setAttribute('tabindex','0'); el.setAttribute('role','button'); el.setAttribute('aria-label','Pion '+CFEM[s]+' '+(t+1)+' : avancer de '+view.dice); }
     else { el.removeAttribute('tabindex'); el.removeAttribute('role'); el.removeAttribute('aria-label'); }
   });
@@ -2566,7 +2569,7 @@ function boot(){
   },function(){ showNote({k:'err',t:'Ludo indisponible',m:'Impossible de joindre le serveur. Réessayez dans un instant.'}); });
 }
 onUser.push(function(){ refreshStatus().then(boot,function(){ boot(); }); });
-window.__ld={freeze:function(){ pending=5; busy=false; hb=Date.now()-5000; },S:function(){return S;},V:function(){return view;},INFO:function(){return INFO;},P:function(){return {pending:pending,busy:busy};}};
+window.__ld={render:function(){ renderTokens(); markLegal(); },freeze:function(){ pending=5; busy=false; hb=Date.now()-5000; },S:function(){return S;},V:function(){return view;},INFO:function(){return INFO;},P:function(){return {pending:pending,busy:busy};}};
 })();
 </script>
 
