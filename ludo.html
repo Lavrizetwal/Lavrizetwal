@@ -1996,7 +1996,7 @@ addEventListener('zmfa:changed',function(e){ try{
 'use strict';
 var STAKES=[0,10,100,500,1000], MOVES=[15,30,60,120];
 var COL=['#E53935','#2E9E4F','#F2B81C','#2F6FE0'], CNAME=['Rouge','Vert','Jaune','Bleu'], CFEM=['rouge','verte','jaune','bleue'];
-var INFO=null, S=null, tab='ia', busy=false, chain=Promise.resolve(), lobT=0, pollT=0, clkT=0, lastSeq=0, pvpStake=0, pvpMax=4, pvpMove=30, pvpPriv=false, pvpAgain=false, pending=0, view=null, dieT=0, LOB=null, drawn='';
+var hb=Date.now(), INFO=null, S=null, tab='ia', busy=false, chain=Promise.resolve(), lobT=0, pollT=0, clkT=0, lastSeq=0, pvpStake=0, pvpMax=4, pvpMove=30, pvpPriv=false, pvpAgain=false, pending=0, view=null, dieT=0, LOB=null, drawn='';
 Object.assign(ERRS,{ reseau:'Connexion lente : vérification de la partie…',
   limite_jour:'Ce niveau est limité à une partie par jour. Revenez demain.', confirmation:'Confirmation requise avant de jouer.', pvp_en_cours:'Vous avez déjà une partie en ligne en cours.',
   indisponible:'Cette partie n’est plus disponible.', complet:'Cette partie est complète.', seul:'Il faut au moins deux joueurs pour commencer.', mise:'Mise non autorisée.',
@@ -2088,7 +2088,7 @@ function setFace(n){ var p=$('#ld-die .pips'), h='', k; for(k=0;k<9;k++) h+='<i'
 function rollAnim(d,slot){
   var die=$('#ld-die'); die.style.setProperty('--dc',COL[slot]); die.classList.add('roll'); ZS.play('whoosh');
   return new Promise(function(res){
-    var n=0, tm=setInterval(function(){ n++; setFace(1+Math.floor(Math.random()*6)); ZS.play('sel'); if(n>=(REDUCE?1:6)){ clearInterval(tm); die.classList.remove('roll'); setFace(d); ZS.play('pip'); setTimeout(res,view.fast?180:330); } },view.fast?55:85);
+    var n=0, tm=setInterval(function(){ n++; hb=Date.now(); setFace(1+Math.floor(Math.random()*6)); ZS.play('sel'); if(n>=(REDUCE?1:6)){ clearInterval(tm); die.classList.remove('roll'); setFace(d); ZS.play('pip'); setTimeout(res,view.fast?180:330); } },view.fast?55:85);
   });
 }
 
@@ -2096,12 +2096,12 @@ function rollAnim(d,slot){
 function evSlot(e){ return S.mode==='ia'?(e.w===0?0:2):e.s; }
 function who(slot){ if(S.mode==='ia') return slot===0?'Vous':'L’ordinateur'; var p=view.players&&view.players.filter(function(x){ return x.slot===slot; })[0]; return p?(p.you?'Vous':p.name):CNAME[slot]; }
 function setMsg(t){ var m=$('#ld-msg'); if(m) m.textContent=t||''; }
-function stepMove(s,t,f,to){
+function stepMove(s,t,f,to){ hb=Date.now();
   var path=[], p; if(f===-1) path=[0]; else for(p=f+1;p<=to;p++) path.push(p);
   var el=tkEl(s,t); if(el){ el.classList.remove('slow'); }
-  return path.reduce(function(pr,p){ return pr.then(function(){ view.pos[s*4+t]=p; renderTokens(); ZS.play('place',(p%8)); return sleep(view.fast?90:135); }); },Promise.resolve());
+  return path.reduce(function(pr,p){ return pr.then(function(){ hb=Date.now(); view.pos[s*4+t]=p; renderTokens(); ZS.play('place',(p%8)); return sleep(view.fast?90:135); }); },Promise.resolve());
 }
-function playEvent(e){
+function playEvent(e){ hb=Date.now();
   var s, pr=Promise.resolve();
   if(e.out!=null){ s=e.s; return pr.then(function(){ view.out=view.out||{}; view.out[s]=true; var q=$('#ld-q'+s); if(q) q.classList.add('off'); setMsg(who(s)+(e.out==='timeout'?' est éliminé(e) : trop d’inactivité.':' a abandonné.')); ZS.play('ko'); return sleep(700); }).then(function(){ for(var t=0;t<4;t++) view.pos[s*4+t]=-1; renderTokens(); }); }
   s=evSlot(e);
@@ -2142,10 +2142,10 @@ function applyControls(){
 /* Traitement d'une réponse serveur (IA ou en ligne), toujours en file */
 function feed(r,opts){
   opts=opts||{}; pending++; turnText(); markLegal();
-  chain=chain.then(function(){ return process(r,opts); }).catch(function(e){ console.error(e); }).then(function(){ pending--; if(!pending&&S&&!S.over) applyControls(); });
+  chain=chain.then(function(){ return process(r,opts); }).catch(function(e){ console.error(e); }).then(function(){ pending=Math.max(0,pending-1); if(!pending&&S&&!S.over) applyControls(); });
   return chain;
 }
-function process(r,opts){
+function process(r,opts){ hb=Date.now();
   if(!S) return Promise.resolve();
   var evs=(r.ev||[]).filter(function(e){ return S.mode==='ia'?true:(e.n>lastSeq); });
   if(S.mode==='pvp'){ if(r.seq!=null&&r.seq<lastSeq&&r.status==='playing') return Promise.resolve(); }
@@ -2226,7 +2226,7 @@ function endFromStatus(){
 }
 function rpcT(fn,args){ return Promise.race([rpc(fn,args),new Promise(function(_,rej){ setTimeout(function(){ rej({error:'reseau'}); },12000); })]); }
 function iaCall(fn,args){
-  if(busy||!S||S.over) return; busy=true; turnText(); markLegal();
+  if(busy||!S||S.over) return; busy=true; hb=Date.now(); turnText(); markLegal();
   rpcT(fn,args).then(function(r){
     busy=false;
     if(!r||r.ok===false){ toast(errMsg(r)); if(r&&(r.error==='terminee'||r.error==='session')) endFromStatus(); else rpc('zl_resume').then(function(x){ if(x&&x.ok&&!x.none) feed(x,{silent:true}); else if(x&&x.none) endFromStatus(); },function(){}); return; }
@@ -2234,10 +2234,12 @@ function iaCall(fn,args){
   },function(e){ busy=false; toast(errMsg(e)); resync(); });
 }
 function doRoll(){
+  if(S&&!S.over&&(busy||pending)&&Date.now()-hb>2500){ toast('Synchronisation…'); resync(); return; }
   if(!S||S.over||busy||pending||!view.canRoll) return; ZS.wake(); ZS.play('tap'); view.canRoll=false; turnText();
   if(S.mode==='ia') iaCall('zl_roll',{p_sid:S.sid}); else pvpCall2('zl_pvp_roll',{p_mid:S.mid});
 }
 function doMove(t){
+  if(S&&!S.over&&(busy||pending)&&Date.now()-hb>2500){ toast('Synchronisation…'); resync(); return; }
   if(!S||S.over||busy||pending||!view.canMove) return; view.canMove=false; view.legal=[]; markLegal();
   if(S.mode==='ia') iaCall('zl_move',{p_sid:S.sid,p_tok:t}); else pvpCall2('zl_pvp_move',{p_mid:S.mid,p_tok:t});
 }
@@ -2481,7 +2483,7 @@ function pollPvp(){
   rpc('zl_pvp_state',{p_mid:S.mid}).then(function(r){ if(r&&r.ok&&S&&!S.over&&!busy) feed(r); },function(){});
 }
 function pvpCall2(fn,args){
-  if(busy||!S||S.over) return; busy=true; turnText(); markLegal();
+  if(busy||!S||S.over) return; busy=true; hb=Date.now(); turnText(); markLegal();
   rpcT(fn,args).then(function(r){
     busy=false;
     if(!r||r.ok===false&&!r.pos){ toast(errMsg(r)); applyControls(); return; }
@@ -2511,7 +2513,7 @@ function finishPvp(p){
 /* ── Anti-blocage : resynchronisation avec le serveur ── */
 var wdSince=0, idleN=0, rsBusy=false;
 function resync(){
-  if(!S||S.over||rsBusy) return; rsBusy=true; pending=0; busy=false; chain=Promise.resolve();
+  if(!S||S.over||rsBusy) return; rsBusy=true; hb=Date.now(); pending=0; busy=false; chain=Promise.resolve();
   var done=function(){ rsBusy=false; wdSince=0; idleN=0; };
   if(S.mode==='ia'){
     rpc('zl_resume').then(function(r){ done(); if(!S||S.over) return; if(r&&r.ok&&!r.none&&r.sid===S.sid) feed(r,{silent:true}); else endFromStatus(); },function(){ done(); });
@@ -2521,9 +2523,9 @@ function resync(){
 }
 setInterval(function(){
   if(!S||S.over||!view){ wdSince=0; idleN=0; return; }
-  if(pending||busy){ if(!wdSince) wdSince=Date.now(); else if(Date.now()-wdSince>14000){ wdSince=0; resync(); } return; }
+  if(pending||busy){ if(Date.now()-hb>7000){ wdSince=0; resync(); } return; }
   wdSince=0;
-  if(!view.canRoll&&!view.canMove&&(S.mode==='ia'||S.myTurn)){ idleN++; if(idleN>=3){ idleN=0; resync(); } } else idleN=0;
+  if(!view.canRoll&&!view.canMove&&(S.mode==='ia'||S.myTurn)){ idleN++; if(idleN>=2){ idleN=0; resync(); } } else idleN=0;
   if(view.canMove&&view.legal&&view.legal.length===1) doMove(view.legal[0]);
 },2000);
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&S&&!S.over) resync(); });
@@ -2564,7 +2566,7 @@ function boot(){
   },function(){ showNote({k:'err',t:'Ludo indisponible',m:'Impossible de joindre le serveur. Réessayez dans un instant.'}); });
 }
 onUser.push(function(){ refreshStatus().then(boot,function(){ boot(); }); });
-window.__ld={S:function(){return S;},V:function(){return view;},INFO:function(){return INFO;},P:function(){return {pending:pending,busy:busy};}};
+window.__ld={freeze:function(){ pending=5; busy=false; hb=Date.now()-5000; },S:function(){return S;},V:function(){return view;},INFO:function(){return INFO;},P:function(){return {pending:pending,busy:busy};}};
 })();
 </script>
 
