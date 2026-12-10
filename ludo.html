@@ -1997,7 +1997,7 @@ addEventListener('zmfa:changed',function(e){ try{
 var STAKES=[0,10,100,500,1000], MOVES=[15,30,60,120];
 var COL=['#E53935','#2E9E4F','#F2B81C','#2F6FE0'], CNAME=['Rouge','Vert','Jaune','Bleu'], CFEM=['rouge','verte','jaune','bleue'];
 var INFO=null, S=null, tab='ia', busy=false, chain=Promise.resolve(), lobT=0, pollT=0, clkT=0, lastSeq=0, pvpStake=0, pvpMax=4, pvpMove=30, pvpPriv=false, pvpAgain=false, pending=0, view=null, dieT=0, LOB=null, drawn='';
-Object.assign(ERRS,{
+Object.assign(ERRS,{ reseau:'Connexion lente : vérification de la partie…',
   limite_jour:'Ce niveau est limité à une partie par jour. Revenez demain.', confirmation:'Confirmation requise avant de jouer.', pvp_en_cours:'Vous avez déjà une partie en ligne en cours.',
   indisponible:'Cette partie n’est plus disponible.', complet:'Cette partie est complète.', seul:'Il faut au moins deux joueurs pour commencer.', mise:'Mise non autorisée.',
   joueurs:'Nombre de joueurs non autorisé.', delai:'Délai non autorisé.', introuvable:'Partie introuvable.', pas_ton_tour:'Ce n’est pas votre tour.', pas_de_de:'Lancez d’abord le dé.', coup:'Ce pion ne peut pas bouger.'
@@ -2182,7 +2182,7 @@ function openGame(){ show('#ld-menu',false); show('#ld-game',true); showNote(nul
 function stopAll(){ clearInterval(clkT); clearInterval(pollT); }
 function enterIA(r,resumed){
   var lv=lvInfo(r.level)||{name:r.name,entry:r.entry,pay:r.pay};
-  S={mode:'ia',sid:r.sid,level:r.level,name:r.name||lv.name,entry:r.entry,pay:r.pay||lv.pay,over:false,end:Date.now()+(r.ms_left!=null?r.ms_left:180000)};
+  S={mode:'ia',sid:r.sid,level:r.level,name:r.name||lv.name,entry:r.entry,pay:r.pay||lv.pay,over:false,end:Date.now()+(r.ms_left!=null?r.ms_left:21000)};
   stopAll(); busy=false; pending=0; chain=Promise.resolve();
   newView([true,false,true,false],0,resumed?r.pos:new Array(16).fill(-1));
   openGame(); infoIA(); setFace(1); clkT=setInterval(clock,500); clock();
@@ -2204,7 +2204,7 @@ function clock(){
   if(!S.end){ e.textContent=''; return; }
   var left=S.end-Date.now();
   if(S.mode==='ia'){
-    e.textContent='Inactivité '+mmss(Math.max(0,left)); e.classList.toggle('urg',left<=30000);
+    e.textContent='Temps '+mmss(Math.min(15000,Math.max(0,left))); e.classList.toggle('urg',left<=6000);
     if(left<=-1500&&!S._exp){ S._exp=true; expired(); }
   } else {
     e.textContent=(S.myTurn?'Votre temps ':'Son temps ')+mmss(Math.max(0,left)); e.classList.toggle('urg',left<=Math.min(8000,S.moveS*250));
@@ -2224,13 +2224,14 @@ function endFromStatus(){
     refreshStatus().then(function(){ feed({over:true,ok:true,status:(l&&l.status)||'timeout',won:!!(l&&l.won),entry:S.entry,gain:l?l.gain:0,net:l?l.net:-S.entry,balance:GM.st&&GM.st.balance,level:S.level,name:S.name}); });
   },function(){ feed({over:true,ok:true,status:'timeout',won:false,entry:S.entry,net:-S.entry,level:S.level,name:S.name}); });
 }
+function rpcT(fn,args){ return Promise.race([rpc(fn,args),new Promise(function(_,rej){ setTimeout(function(){ rej({error:'reseau'}); },12000); })]); }
 function iaCall(fn,args){
   if(busy||!S||S.over) return; busy=true; turnText(); markLegal();
-  rpc(fn,args).then(function(r){
+  rpcT(fn,args).then(function(r){
     busy=false;
     if(!r||r.ok===false){ toast(errMsg(r)); if(r&&(r.error==='terminee'||r.error==='session')) endFromStatus(); else rpc('zl_resume').then(function(x){ if(x&&x.ok&&!x.none) feed(x,{silent:true}); else if(x&&x.none) endFromStatus(); },function(){}); return; }
     feed(r);
-  },function(e){ busy=false; toast(errMsg(e)); applyControls(); });
+  },function(e){ busy=false; toast(errMsg(e)); resync(); });
 }
 function doRoll(){
   if(!S||S.over||busy||pending||!view.canRoll) return; ZS.wake(); ZS.play('tap'); view.canRoll=false; turnText();
@@ -2249,7 +2250,7 @@ function finishIA(r){
   S.over=true; stopAll(); busy=false; setMsg(''); clock(); turnText(); if(r.balance!=null) setBal(r.balance);
   var st=r.status, won=st==='won', net=r.net||0, ic, title, sub, cls=won?'':'l';
   if(won){ ic='<path d="M12 2.5l2.6 6.1 6.4.6-4.9 4.2 1.5 6.3L12 16.4 6.4 19.7l1.5-6.3L3 9.2l6.4-.6z"/>'; title=S.level>=4?'Exploit !':'Victoire'; sub='Vos quatre pions sont à la maison. Vous recevez '+fmt(r.gain!=null?r.gain:S.pay)+' jetons.'; }
-  else if(st==='timeout'){ ic='<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'; title='Partie perdue par inactivité'; sub='Vous n’avez pas joué pendant 3 minutes : la partie est perdue et la mise est perdue.'; }
+  else if(st==='timeout'){ ic='<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'; title='Partie perdue par inactivité'; sub='Vous n’avez pas joué dans les 15 secondes : la partie est perdue et la mise est perdue.'; }
   else if(st==='forfeit'){ ic='<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'; title='Partie abandonnée'; sub='Vous avez quitté la partie : la mise est perdue.'; }
   else { ic='<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>'; title='Partie perdue'; sub='L’ordinateur a ramené ses quatre pions en premier. Votre mise est perdue.'; }
   var card=$('#ov-card'); card.className='gm-card '+cls;
@@ -2302,7 +2303,7 @@ function consentModal(game,rules,okLabel,go){
 function iaRules(){
   return '<p>Lisez bien : vous pouvez <b>perdre</b> des jetons.</p><ul class="cs-rules">'+
    '<li>Chaque partie contre l’ordinateur a une <b>mise</b> (de 5 à 5 000 jetons selon le niveau), prélevée dès le départ.</li>'+
-   '<li><b>Victoire</b> : vous recevez le double de la mise. <b>Défaite, abandon ou inactivité</b> (3 minutes sans jouer) : la mise est perdue.</li>'+
+   '<li><b>Victoire</b> : vous recevez le double de la mise. <b>Défaite, abandon ou inactivité</b> (plus de 15 secondes sans jouer) : la mise est perdue.</li>'+
    '<li><b>Les dés ne sont pas équilibrés à tous les niveaux.</b> Niveau 1 : dés équitables pour les deux camps. À partir du niveau 2, le hasard favorise l’ordinateur : légèrement au niveau 2, nettement aux niveaux 3 à 5, et très largement au niveau 5. C’est le principe de ces niveaux et il vous est annoncé ici.</li>'+
    '<li>Les pourcentages de victoire affichés sont des <b>objectifs de conception estimés</b> pour un joueur moyen, pas des garanties.</li>'+
    '<li>Les niveaux 4 et 5 sont <b>déconseillés</b> : une confirmation vous sera demandée avant chaque partie. Le niveau 5 est limité à <b>une partie par jour</b>.</li></ul>';
@@ -2481,12 +2482,12 @@ function pollPvp(){
 }
 function pvpCall2(fn,args){
   if(busy||!S||S.over) return; busy=true; turnText(); markLegal();
-  rpc(fn,args).then(function(r){
+  rpcT(fn,args).then(function(r){
     busy=false;
     if(!r||r.ok===false&&!r.pos){ toast(errMsg(r)); applyControls(); return; }
     if(r.ok===false) toast(errMsg(r));
     feed(r);
-  },function(e){ busy=false; toast(errMsg(e)); applyControls(); });
+  },function(e){ busy=false; toast(errMsg(e)); resync(); });
 }
 function finishPvp(p){
   S.over=true; stopAll(); busy=false; setMsg(''); clock(); turnText();
@@ -2506,6 +2507,27 @@ function finishPvp(p){
   $('#ov-again').addEventListener('click',function(){ pvpAgain=true; backToMenu(); }); $('#ov-again').focus({preventScroll:true});
 }
 
+
+/* ── Anti-blocage : resynchronisation avec le serveur ── */
+var wdSince=0, idleN=0, rsBusy=false;
+function resync(){
+  if(!S||S.over||rsBusy) return; rsBusy=true; pending=0; busy=false; chain=Promise.resolve();
+  var done=function(){ rsBusy=false; wdSince=0; idleN=0; };
+  if(S.mode==='ia'){
+    rpc('zl_resume').then(function(r){ done(); if(!S||S.over) return; if(r&&r.ok&&!r.none&&r.sid===S.sid) feed(r,{silent:true}); else endFromStatus(); },function(){ done(); });
+  } else {
+    rpc('zl_pvp_state',{p_mid:S.mid}).then(function(r){ done(); if(r&&r.ok&&S&&!S.over) feed(r,{silent:true}); },function(){ done(); });
+  }
+}
+setInterval(function(){
+  if(!S||S.over||!view){ wdSince=0; idleN=0; return; }
+  if(pending||busy){ if(!wdSince) wdSince=Date.now(); else if(Date.now()-wdSince>14000){ wdSince=0; resync(); } return; }
+  wdSince=0;
+  if(!view.canRoll&&!view.canMove&&(S.mode==='ia'||S.myTurn)){ idleN++; if(idleN>=3){ idleN=0; resync(); } } else idleN=0;
+  if(view.canMove&&view.legal&&view.legal.length===1) doMove(view.legal[0]);
+},2000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden&&S&&!S.over) resync(); });
+
 /* ── Règles ── */
 $('#ld-help').addEventListener('click',function(){
   openModal('<h2>Règles du Ludo</h2><p>Chaque joueur a quatre pions dans sa base. Le but : ramener ses quatre pions au centre (la « maison ») avant les autres.</p>'+
@@ -2514,7 +2536,7 @@ $('#ld-help').addEventListener('click',function(){
    '<li>Un <b>6</b>, une <b>capture</b> ou l’<b>arrivée d’un pion</b> à la maison donne un nouveau lancer. <b>Trois 6 de suite</b> annulent le tour.</li>'+
    '<li>Tomber sur un pion adverse le <b>renvoie à sa base</b>, sauf sur une <b>case étoile</b> ou une <b>case de départ</b> : ces cases sont sûres. Les pions se superposent sans se bloquer.</li>'+
    '<li>Si aucun pion ne peut bouger, le tour passe.</li></ul>'+
-   '<h3>Contre l’ordinateur</h3><p>Cinq niveaux, mise de 5 à 5 000 jetons. Victoire : le double de la mise. Défaite, abandon ou 3 minutes d’inactivité : mise perdue. <b>Niveau 1 : dés équitables. À partir du niveau 2, les dés favorisent l’ordinateur, de plus en plus nettement</b> ; les niveaux 4 et 5 sont déconseillés (le niveau 5 est limité à une partie par jour). Les pourcentages de victoire sont des objectifs estimés, pas des garanties.</p>'+
+   '<h3>Contre l’ordinateur</h3><p>Cinq niveaux, mise de 5 à 5 000 jetons. Victoire : le double de la mise. Défaite, abandon ou plus de 15 secondes sans jouer : mise perdue. <b>Niveau 1 : dés équitables. À partir du niveau 2, les dés favorisent l’ordinateur, de plus en plus nettement</b> ; les niveaux 4 et 5 sont déconseillés (le niveau 5 est limité à une partie par jour). Les pourcentages de victoire sont des objectifs estimés, pas des garanties.</p>'+
    '<h3>En ligne et entre amis</h3><p>De 2 à 4 joueurs, dés équitables. Parties gratuites ou avec mise égale (10, 100, 500, 1 000). Zetwal retient 5 % de la mise de chaque joueur. Partie privée avec code pour jouer entre amis. Temps par coup choisi par le créateur ; après 3 dépassements de suite, un joueur est éliminé ; le dernier joueur restant gagne.</p>'+
    '<div class="row"><button class="gm-btn" type="button" data-close>Compris</button></div>');
 });
