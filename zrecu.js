@@ -34,10 +34,28 @@ function fmt(v, max){ var n = num(v); if(n == null) return '—'; return n.toLoc
 function when(t){ try{ return new Date(t).toLocaleString('fr-FR', { timeZone:'America/Port-au-Prince', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }); }catch(e){ return String(t || ''); } }
 function shortRef(s){ s = String(s || ''); return s.length > 13 ? s.slice(0, 8).toUpperCase() : s.toUpperCase(); }
 function okUrl(u){ return typeof u === 'string' && /^(https?:\/\/|\/|[\w-]+\/)/i.test(u) && !/^javascript:/i.test(u); }
-function client(){
+var OWN = null, ALT = 0;
+var SB_URL = 'https://mzwibzvdcwapqrtbhxox.supabase.co', SB_KEY = 'sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85';
+function globalClient(){
   try{ if(typeof sb !== 'undefined' && sb && typeof sb.rpc === 'function') return sb; }catch(e){}
   try{ if(typeof db !== 'undefined' && db && typeof db.rpc === 'function') return db; }catch(e){}
   return null;
+}
+/* Beaucoup de pages gardent leur client dans une fonction privée : on crée donc notre propre client.
+   Le pont d'identité (zb-bridge) enveloppe createClient et ajoute le jeton de la personne connectée. */
+function ownClient(){
+  if(OWN) return OWN;
+  try{
+    if(window.supabase && typeof window.supabase.createClient === 'function'){
+      OWN = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:false, autoRefreshToken:false, detectSessionInUrl:false } });
+    }
+  }catch(e){ OWN = null; }
+  return OWN;
+}
+function client(){
+  var g = globalClient(), o = ownClient();
+  if(ALT % 2 === 0) return o || g;
+  return g || o;
 }
 function store(k, v){ try{ if(v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return null; }
 
@@ -332,7 +350,7 @@ function tick(force){
   try{ p = c.rpc('z_recent_tx', { p_since:since }); }catch(e){ busy = false; return; }
   Promise.resolve(p).then(function(r){
     busy = false;
-    if(!r || r.error){ var m = String((r && r.error && r.error.message) || ''); if(/auth|login|jwt|permission/i.test(m)) backoff = Date.now() + 30000; return; }
+    if(!r || r.error){ var m = String((r && r.error && r.error.message) || ''); if(/auth|login|jwt|permission/i.test(m)){ backoff = Date.now() + 8000; ALT++; } return; }
     var d = r.data; if(!d || !d.now) return;
     var nxt = new Date(Date.parse(d.now) - 12000).toISOString();
     if(!state || state.u !== d.u){ state = { u:d.u, t:nxt }; store('zr-state', state); return; }   /* première fois / autre compte : on repart de maintenant */
