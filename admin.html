@@ -5633,7 +5633,7 @@ window.orderJournal=async(id)=>{
   const {data}=await db.rpc('order_log',{p_order:id});
   if(!data||!data.ok){ v.innerHTML='<p style="color:var(--muted)">Journal indisponible.</p>'; return; }
   v.innerHTML='<h4 style="margin:0 0 var(--s2)">Journal de la commande</h4>'+(data.rows.length?data.rows.map(r=>{ const s=r.snapshot||{}; const its=(s.items||[]).map(x=>escH((x.q||x.qty||1)+' × '+(x.name||'?')+(x.price!=null?' ('+x.price+' G)':''))).join(', ');
-    return '<div class="card" style="padding:var(--s2);margin-bottom:var(--s2)"><b>'+escH(r.event)+'</b> · '+escH(wdWhen(r.at))+'<br><span class="card-sub">Statut : '+escH(String(s.status||'—'))+(s.total!=null?' · total '+escH(String(s.total))+' G':'')+(its?'<br>Articles : '+its:'')+(s.address?'<br>Adresse : '+escH(String(s.address)):'')+(s.note?'<br>Note : '+escH(String(s.note)):'')+'</span></div>'; }).join(''):'<p style="color:var(--muted)">Aucune entrée (commande antérieure au journal).</p>');
+    return '<div class="card" style="padding:var(--s2);margin-bottom:var(--s2)"><b>'+escH(({commande:'Commande passée',partenaire_confirme:'Le partenaire a confirmé',chauffeur_a_pris:'Le chauffeur a pris la commande',partenaire_a_remis:'Le partenaire a remis la commande',statut_accepted:'Acceptée',statut_ready:'Prête',statut_on_way:'En route',statut_arrived:'Chauffeur arrivé',statut_picked:'Prise en charge',statut_done:'Terminée',statut_cancelled:'Annulée',statut_absent:'Client absent',statut_refused:'Refusée'})[r.event]||r.event)+'</b> · '+escH(wdWhen(r.at))+'<br><span class="card-sub">Statut : '+escH(String(s.status||'—'))+(s.total!=null?' · total '+escH(String(s.total))+' G':'')+(its?'<br>Articles : '+its:'')+(s.address?'<br>Adresse : '+escH(String(s.address)):'')+(s.note?'<br>Note : '+escH(String(s.note)):'')+'</span></div>'; }).join(''):'<p style="color:var(--muted)">Aucune entrée (commande antérieure au journal).</p>');
 };
 /* ── Rapports de 22 h (vue admin) ── */
 window.loadReports=async(day)=>{
@@ -9846,5 +9846,6 @@ initAuth();
 <script src="zlink.js" defer></script>
 <script src="zpush.js" defer></script>
 <script src="zrapport.js" defer></script>
+<script src="zrecu.js" defer></script>
 </body>
 </html>
