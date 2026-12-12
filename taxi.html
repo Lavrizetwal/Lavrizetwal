@@ -5435,7 +5435,7 @@ $('#cart-go').addEventListener('click', async function(){
     var okPts = await chargePoints(ptsNeeded);
     if(!okPts){ toast((window.ZB&&ZB.cancelled&&ZB.cancelled())?'Operasyon an anile — pa gen pwen ki retire.':'Ou pa gen ase pwen — dekoche pou peye kach'); btn.disabled=false; return; }
   }
-  var saved = false;
+  var saved = false, savedOrd = null;
   var row = {
     kind: svc, partner_id: t.v.id, partner_name: t.v.name,
     paid_with: usePts ? 'pwen' : 'cash', points_used: usePts ? ptsNeeded : null,
@@ -5450,7 +5450,7 @@ $('#cart-go').addEventListener('click', async function(){
   if(ack){ row.terms_ack = ack.terms_ack; row.scheduled_for = ack.scheduled_for; row.late_ack = ack.late_ack; }
   var srvMsg = '';
   if(sb){
-    try{ var r = await sb.from('move_orders').insert(row); if(!r.error) saved = true; else srvMsg = r.error.message || ''; }catch(e){}
+    try{ var r = await sb.from('move_orders').insert(row).select().single(); if(!r.error){ saved = true; savedOrd = r.data; } else srvMsg = r.error.message || ''; }catch(e){}
   }
   if(!saved && srvMsg && /23514|Magasin|Partage|règles|Prestation|indisponible|Choisis|Date de|partenaire/i.test(srvMsg)){
     if(usePts) await chargePoints(-ptsNeeded);
@@ -5469,6 +5469,8 @@ $('#cart-go').addEventListener('click', async function(){
   cart = []; cartVenue = null; orderMode = 'delivery'; paintCart();
   $('#cart').classList.remove('open'); $('#veil').classList.remove('open');
   if(window._me) loadMine();
+  /* suivi en direct, comme pour les courses et shop */
+  try{ if(savedOrd){ ridesOpen(); trackOpen(Object.assign({ _t:'order' }, savedOrd)); } }catch(e){}
 });
 
 /* ══ 15. KÒMAND MWEN YO ═══════════════════════════════════════ */
