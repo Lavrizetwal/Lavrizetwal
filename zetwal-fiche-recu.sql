@@ -13,3 +13,6 @@
 
 -- 12 déc. 2026 — fiches_completes_legacy_orders (déjà appliquée) :
 -- z_tx_order couvre aussi l'ancienne table orders (par e-mail) et renvoie client/téléphone/chauffeur/date prévue ; z_recent_tx inclut ces commandes.
+
+-- 12 déc. 2026 — historique_fiches_list_get (déjà appliquée) :
+-- z_tx_list(p_src 'points'|'jetons'|'orders', p_before, p_limit) : historique paginé ; z_tx_get(p_src 'points'|'jetons'|'order'|'ride', p_id) : une fiche complète (partenaire/admin peuvent ouvrir les commandes reçues).

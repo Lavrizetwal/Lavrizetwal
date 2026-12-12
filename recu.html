@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08102a">
+<title>Reçu — ZETWAL</title>
+<link rel="icon" type="image/png" href="logo-s.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="minor.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js" integrity="sha384-BWcjm9OdFth9TbhCxZPdm+gAOUMAzQy9nmTs12ioXdCcbVnJaPMn+fMUoQCLt60R" crossorigin="anonymous"></script>
+<script id="zb-bridge">
+/* Zetwal — pont d'identité (Firebase → Supabase) + points sécurisés.
+   Placé juste après supabase-js : il enveloppe createClient pour que
+   chaque requête REST/Storage porte le jeton « pont » de la personne
+   connectée (RLS), et il expose ZB pour les opérations de points. */
+(function(){
+  if(window.ZB) return;
+  var ORIG = window.fetch.bind(window);
+  var SB = null, KEY = null, FN = null, clients = [];
+  /* Clé PUBLIQUE (publishable) exigée par Supabase pour appeler les fonctions Edge. Faite pour être visible. */
+  var FNKEY = 'sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85';
+  var cache = null, inflight = null, failUntil = 0;
+
+  function fbUser(){
+    try{ return (window.firebase && firebase.apps && firebase.apps.length && firebase.auth().currentUser) || null; }
+    catch(e){ return null; }
+  }
+
+  var lastReload = 0;
+  /* Jeton Firebase à jour : si l'e-mail n'est pas encore vérifié, on recharge
+     le compte (au plus 1 fois / 30 s) pour voir si la personne a cliqué le lien. */
+  async function fbToken(u){
+    try{
+      if(u.email && !u.emailVerified && typeof u.reload === 'function' && Date.now() - lastReload > 30000){
+        lastReload = Date.now();
+        await u.reload();
+        if(u.emailVerified) return await u.getIdToken(true);
+      }
+    }catch(e){}
+    return u.getIdToken();
+  }
+
+  async function bridgeToken(){
+    var u = fbUser();
+    if(!u || !FN) return null;
+    if(cache && cache.uid === u.uid && cache.ver === !!u.emailVerified && cache.exp - Date.now() > 120000) return cache.tok;
+    if(Date.now() < failUntil) return null;
+    if(inflight && inflight.uid === u.uid) return inflight.p;
+    var p = (async function(){
+      try{
+        var idt = await fbToken(u);
+        var r = await ORIG(FN + '/fb-exchange', { method:'POST',
+          headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idt, 'apikey':FNKEY }, body:'{}' });
+        if(r.status === 403){ try{ window.dispatchEvent(new Event('zmfa:required')); }catch(e){} }
+        if(!r.ok) throw new Error('exchange ' + r.status);
+        var j = await r.json();
+        if(!j || !j.token) throw new Error('exchange vide');
+        cache = { uid:u.uid, ver:!!u.emailVerified, tok:j.token, exp:Date.now() + (j.expires_in || 3600) * 1000 };
+        clients.forEach(function(c){ try{ c.realtime.setAuth(j.token); }catch(e){} });
+        return j.token;
+      }catch(e){ failUntil = Date.now() + 30000; return null; }
+      finally{ inflight = null; }
+    })();
+    inflight = { uid:u.uid, p:p };
+    return p;
+  }
+
+  function wrapFetch(base){
+    return async function(input, init){
+      try{
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        if(SB && (url.indexOf(SB + '/rest/v1') === 0 || url.indexOf(SB + '/storage/v1') === 0)){
+          var t = await bridgeToken();
+          if(t){
+            if(typeof input === 'string' || !(input instanceof Request)){
+              var h = new Headers((init && init.headers) || {});
+              h.set('Authorization', 'Bearer ' + t);
+              init = Object.assign({}, init, { headers:h });
+            } else {
+              var h2 = new Headers(input.headers); h2.set('Authorization', 'Bearer ' + t);
+              input = new Request(input, { headers:h2 });
+            }
+          }
+        }
+      }catch(e){}
+      return base(input, init);
+    };
+  }
+
+  function patch(){
+    var S = window.supabase;
+    if(!S || !S.createClient || S.__zb) return;
+    var orig = S.createClient;
+    S.createClient = function(url, key, opts){
+      SB = SB || String(url).replace(/\/+$/, ''); KEY = KEY || key; FN = SB + '/functions/v1';
+      opts = opts || {}; opts.global = opts.global || {};
+      opts.global.fetch = wrapFetch(opts.global.fetch || ORIG);
+      var c = orig.call(this, url, key, opts);
+      clients.push(c);
+      return c;
+    };
+    S.__zb = 1;
+  }
+  patch();
+
+  /* ── Appels aux fonctions serveur ── */
+  async function call(fn, body){
+    var u = fbUser();
+    if(!u || !FN) return { ok:false, error:'login' };
+    var idt; try{ idt = await fbToken(u); }catch(e){ return { ok:false, error:'login' }; }
+    var r;
+    try{
+      r = await ORIG(FN + '/' + fn, { method:'POST',
+        headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idt, 'apikey':FNKEY },
+        body:JSON.stringify(body || {}) });
+    }catch(e){ return { ok:false, error:'network', unknown:true }; }
+    var j = {}; try{ j = await r.json(); }catch(e){}
+    if(r.status === 404) return { unavailable:true };
+    if(r.status === 403 && j && j.error === 'mfa_required'){ try{ window.dispatchEvent(new Event('zmfa:required')); }catch(e){} return { ok:false, error:'mfa_required', status:403 }; }
+    if(r.status === 429) return { ok:false, error:'rate' };
+    if(!r.ok) return { ok:false, error:(j && j.error) || 'server', status:r.status };
+    return j;
+  }
+
+  /* La fonction zpoints est-elle déployée ? (une seule vérification par page) */
+  var probe = null;
+  function available(){
+    if(!fbUser()) return Promise.resolve(false);
+    if(probe) return probe;
+    probe = call('zpoints', { op:'ping' }).then(function(r){
+      if(r && r.ok) return true;
+      if(r && (r.error === 'login' || r.error === 'network')) probe = null;   /* on réessaiera */
+      return false;
+    });
+    return probe;
+  }
+
+  /* pts(op, args) → réponse du serveur, ou null si le serveur de points
+     n'est pas disponible (déploiement pas encore fait) → l'appelant
+     retombe sur l'ancien comportement. */
+  /* Consentement obligatoire avant toute dépense de points (paiement, don à un proche) — avis juridique */
+  var cancelled = false;
+  var SPEND = { charge:1, transfer_qr:1, transfer_to:1, transfer_email:1 };
+  function askSpend(op, args){
+    return new Promise(function(resolve){
+      var a = Math.round((Number(args && args.amount) || 0) * 100) / 100;
+      var amt = a.toLocaleString('fr-FR', { maximumFractionDigits:2 }).replace(/[\u202f\u00a0]/g, ' ');
+      var give = op !== 'charge';
+      var reason = args && (args.reason || args.note) ? String(args.reason || args.note).slice(0, 80) : '';
+      var prev = document.activeElement;
+      var ov = document.createElement('div'); ov.id = 'zc-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'zc-t');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,16,32,.62);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);font-family:var(--sans,Montserrat,system-ui,sans-serif)';
+      var box = document.createElement('div');
+      box.style.cssText = 'width:100%;max-width:420px;max-height:92vh;overflow:auto;background:var(--surface,#fff);color:var(--ink,#13203f);border:1px solid var(--line,#ddd);border-top:2px solid var(--gold,#D4AF37);border-radius:14px;padding:24px 22px;box-shadow:0 24px 70px rgba(0,0,0,.35)';
+      function el(t, css, txt){ var e = document.createElement(t); if(css) e.style.cssText = css; if(txt != null) e.textContent = txt; return e; }
+      var h = el('h2', 'font-family:var(--serif,Georgia,serif);font-weight:600;font-size:1.5rem;margin:0 0 8px', give ? 'Konfime don an' : 'Konfime depans lan'); h.id = 'zc-t';
+      var p1 = el('p', 'margin:6px 0;font-size:.95rem;line-height:1.6', give ? 'Ou pral bay ' + amt + ' pwen bay yon lòt moun. Pwen sa yo ap soti nan kont ou.' : 'Ou pral depanse ' + amt + ' pwen' + (reason ? ' pou : ' + reason : '') + '. Pwen sa yo ap soti nan kont ou.');
+      var p2 = el('p', 'margin:6px 0;font-size:.8rem;line-height:1.55;color:var(--ink-3,#667)', 'Yon fwa konfime, ou pa ka anile l poukont ou.' + (give ? ' Pwen yo ale dirèkteman nan kont moun nan.' : ''));
+      var lab = el('label', 'display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;padding:12px;border:1px solid var(--line-2,#ccc);border-radius:12px;cursor:pointer;font-size:.86rem;line-height:1.5;font-weight:500');
+      var cb = el('input', 'margin-top:2px;width:20px;height:20px;flex:none;accent-color:#B8912A;position:static;opacity:1'); cb.type = 'checkbox';
+      lab.appendChild(cb); lab.appendChild(el('span', '', 'Mwen konprann ' + (give ? 'don sa a' : 'depans sa a') + ' epi mwen konsanti pou pwen yo retire nan kont mwen.'));
+      var ok = el('button', 'display:block;width:100%;margin-top:14px;padding:14px 16px;border-radius:99px;border:1px solid var(--gold,#D4AF37);background:var(--gold,#D4AF37);color:var(--on-gold,#13203f);font:600 .8rem var(--sans,Montserrat,system-ui,sans-serif);letter-spacing:1px;cursor:pointer;opacity:.45', give ? 'Konfime ak bay' : 'Konfime ak depanse'); ok.type = 'button'; ok.disabled = true;
+      var no = el('button', 'display:block;width:100%;margin-top:10px;padding:14px 16px;border-radius:99px;border:1px solid var(--line-2,#ccc);background:transparent;color:var(--ink,#13203f);font:600 .8rem var(--sans,Montserrat,system-ui,sans-serif);letter-spacing:1px;cursor:pointer', 'Anile'); no.type = 'button';
+      box.appendChild(h); box.appendChild(p1); box.appendChild(p2); box.appendChild(lab); box.appendChild(ok); box.appendChild(no); ov.appendChild(box);
+      function done(v){ document.removeEventListener('keydown', key, true); if(ov.parentNode) ov.parentNode.removeChild(ov); try{ if(prev && prev.focus) prev.focus(); }catch(e){} resolve(v); }
+      function key(e){ if(e.key === 'Escape'){ e.stopPropagation(); done(false); } }
+      cb.addEventListener('change', function(){ ok.disabled = !cb.checked; ok.style.opacity = cb.checked ? '1' : '.45'; });
+      ok.addEventListener('click', function(){ if(cb.checked) done(true); });
+      no.addEventListener('click', function(){ done(false); });
+      ov.addEventListener('click', function(e){ if(e.target === ov) done(false); });
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(ov); try{ cb.focus(); }catch(e){}
+    });
+  }
+  async function pts(op, args){
+    cancelled = false;
+    if(SPEND[op] && !(await askSpend(op, args))){ cancelled = true; return { ok:false, error:'annule' }; }
+    if(!(await available())) return null;
+    var body = Object.assign({}, args || {}, { op:op });
+    if(SPEND[op]) body.consent = { ack:true, v:1, at:new Date().toISOString(), via:'web' };   /* preuve du consentement donné dans la fenêtre ci-dessus */
+    return call('zpoints', body);
+  }
+
+  /* spend(montant, raison) : compatible avec l'ancien chargePoints.
+       montant > 0  → débite (true/false)
+       montant < 0  → rembourse le dernier débit de ce montant (true/false)
+     Renvoie null si le serveur de points n'est pas disponible. */
+  var recent = [];
+  async function spend(amount, reason){
+    amount = Number(amount);
+    if(!isFinite(amount) || amount === 0) return false;
+    if(amount > 0){
+      var r = await pts('charge', { amount:amount, reason:reason || 'achat' });
+      if(r === null) return null;
+      if(r.ok && r.txn){ recent.push({ txn:r.txn, amount:amount, t:Date.now() }); if(recent.length > 20) recent.shift(); return true; }
+      return false;
+    }
+    var need = Math.round(-amount * 100) / 100;
+    for(var i = recent.length - 1; i >= 0; i--){
+      if(recent[i].amount === need){
+        var tx = recent.splice(i, 1)[0];
+        var rr = await pts('refund', { txn:tx.txn });
+        if(rr === null) return null;
+        return !!rr.ok;
+      }
+    }
+    return false;
+  }
+
+  /* notice(args) : demande au serveur d'envoyer une notification (e-mail ou SMS) pour un événement
+     (linge prêt, commande acceptée…). Le serveur revérifie tout ; renvoie null si indisponible. */
+  async function notice(args){
+    try{ if(!(await available())) return null; return await call('zpoints', Object.assign({ op:'notice' }, args || {})); }
+    catch(e){ return null; }
+  }
+
+  /* drop() : oublie le jeton en mémoire (verrouillage / déverrouillage de la seconde sécurité) */
+  function drop(){ cache = null; inflight = null; failUntil = 0; probe = null; }
+
+  window.ZB = { cancelled:function(){ return cancelled; }, drop:drop, token:bridgeToken, call:call, pts:pts, spend:spend, available:available, notice:notice,
+    fnUrl:function(){ return FN; }, fnKey:function(){ return FNKEY; }, key:function(){ return KEY; } };
+})();
+</script>
+<script id="zb-mfa">
+/* Zetwal — seconde sécurité (clé d'accès WebAuthn : empreinte ou visage de l'appareil).
+   · L'empreinte / le visage restent sur l'appareil. Zetwal ne reçoit qu'une clé publique.
+   · Compte protégé = écran de verrouillage après chaque connexion et après 5 min sans activité.
+   · Rien ne change pour les comptes qui n'ont pas activé cette option. */
+(function(){
+  if(window.ZMFA) return;
+  var IDLE = 300000, TOUCH_EVERY = 60000, ACT_KEY = 'zt_act', ENR_KEY = 'zt_mfa_enr';
+  var st = { available:true, enrolled:null, valid:null, methods:[], uid:null };
+  var uiLocked = false, lastTouch = 0, lastAct = Date.now(), timer = null, ready = false, supported = null;
+
+  function $(s, r){ return (r || document).querySelector(s); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+
+  /* ── conversions WebAuthn ── */
+  function u8(s){ s = String(s).replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4); var b = atob(s), a = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; }
+  function b64(buf){ var a = new Uint8Array(buf), s = ''; for(var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function toCreate(o){
+    var p = { challenge:u8(o.challenge), rp:o.rp, user:{ id:null, name:o.user.name, displayName:o.user.displayName },
+      pubKeyCredParams:o.pubKeyCredParams, timeout:o.timeout, attestation:o.attestation, authenticatorSelection:o.authenticatorSelection };
+    p.user.id = u8(o.user.id);
+    p.excludeCredentials = (o.excludeCredentials || []).map(function(c){ return { id:u8(c.id), type:'public-key', transports:c.transports }; });
+    return p;
+  }
+  function toGet(o){
+    return { challenge:u8(o.challenge), rpId:o.rpId, timeout:o.timeout, userVerification:o.userVerification,
+      allowCredentials:(o.allowCredentials || []).map(function(c){ return { id:u8(c.id), type:'public-key', transports:c.transports }; }) };
+  }
+  function attJson(c){
+    var r = c.response;
+    return { id:c.id, rawId:b64(c.rawId), type:c.type, clientExtensionResults:(c.getClientExtensionResults ? c.getClientExtensionResults() : {}),
+      authenticatorAttachment:c.authenticatorAttachment || undefined,
+      response:{ clientDataJSON:b64(r.clientDataJSON), attestationObject:b64(r.attestationObject), transports:(r.getTransports ? r.getTransports() : []) } };
+  }
+  function assJson(c){
+    var r = c.response;
+    return { id:c.id, rawId:b64(c.rawId), type:c.type, clientExtensionResults:(c.getClientExtensionResults ? c.getClientExtensionResults() : {}),
+      authenticatorAttachment:c.authenticatorAttachment || undefined,
+      response:{ clientDataJSON:b64(r.clientDataJSON), authenticatorData:b64(r.authenticatorData), signature:b64(r.signature), userHandle:r.userHandle ? b64(r.userHandle) : null } };
+  }
+
+  async function isSupported(){
+    if(supported !== null) return supported;
+    try{ supported = !!(window.PublicKeyCredential && window.isSecureContext !== false && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())); }
+    catch(e){ supported = false; }
+    return supported;
+  }
+
+  async function api(body){
+    if(!window.ZB) return { unavailable:true };
+    return ZB.call('zmfa', body);
+  }
+  function fbUser(){ try{ return (window.firebase && firebase.apps && firebase.apps.length && firebase.auth().currentUser) || null; }catch(e){ return null; } }
+
+  /* ── styles ── */
+  function css(){
+    if($('#zm-css')) return;
+    var s = document.createElement('style'); s.id = 'zm-css';
+    s.textContent =
+'html.zm-lock body{overflow:hidden!important}html.zm-lock body>*:not(#zm-ov):not(#zm-md):not(script):not(style){visibility:hidden!important}' +
+'#zm-ov,#zm-md{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;' +
+'background:var(--bg);color:var(--ink);font-family:var(--sans,Montserrat,system-ui,sans-serif)}' +
+'#zm-md{background:var(--scrim);backdrop-filter:blur(6px)}' +
+'.zm-card{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:14px;padding:28px 24px;box-shadow:var(--shadow-lg);text-align:center}' +
+'.zm-ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.35)}' +
+'.zm-ic svg{width:30px;height:30px;stroke:var(--gold-ic);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}' +
+'.zm-card h2{font-family:var(--serif,"Cormorant Garamond",Georgia,serif);font-weight:600;font-size:1.6rem;line-height:1.2;margin-bottom:8px}' +
+'.zm-card p{color:var(--ink-2);font-size:.86rem;line-height:1.65;margin:8px 0}' +
+'.zm-btn{display:block;width:100%;margin-top:12px;padding:15px 18px;border-radius:99px;border:1px solid var(--gold);background:var(--gold);color:var(--on-gold);font:600 .74rem var(--sans,Montserrat,system-ui,sans-serif);letter-spacing:1.4px;text-transform:uppercase;cursor:pointer;min-height:48px}' +
+'.zm-btn:disabled{opacity:.4;cursor:not-allowed}.zm-btn.o{background:transparent;color:var(--ink);border-color:var(--line-2)}' +
+'.zm-btn:focus-visible,.zm-opt:focus-within,.zm-chk:focus-within{outline:2px solid var(--gold-ic);outline-offset:2px}' +
+'.zm-err{color:var(--bad);font-size:.8rem;min-height:1.2em;margin-top:10px}.zm-ok{color:var(--ok)}' +
+'.zm-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;text-align:left}' +
+'.zm-opt{display:block;border:1px solid var(--line-2);border-radius:14px;padding:14px 12px;cursor:pointer;font-size:.8rem;line-height:1.4}' +
+'.zm-opt input{position:absolute;opacity:0}.zm-opt b{display:block;font-size:.84rem;margin-bottom:2px}' +
+'.zm-opt:has(input:checked){border-color:var(--gold-dp);background:var(--g-08)}' +
+'.zm-chk{display:flex;gap:10px;align-items:flex-start;text-align:left;font-size:.78rem;line-height:1.55;color:var(--ink-2);margin:12px 0;padding:12px;border:1px solid var(--line-2);border-radius:12px;cursor:pointer}' +
+'.zm-chk input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:#B8912A}.zm-chk a{color:var(--gold-ink)}' +
+'.zm-small{font-size:.7rem!important;color:var(--ink-3)!important}' +
+'#zt-sec-banner{width:min(560px,92vw);margin:18px auto 0}' +
+'.zm-ban{display:flex;gap:14px;align-items:center;text-align:left;border:1px solid var(--g-24);border-left:3px solid var(--gold);background:var(--surface);border-radius:10px;padding:14px 16px}' +
+'.zm-ban .zm-ic{width:44px;height:44px;margin:0;flex:none}.zm-ban .zm-ic svg{width:22px;height:22px}' +
+'.zm-ban b{display:block;font-size:.84rem;color:var(--ink)}.zm-ban span{display:block;font-size:.72rem;color:var(--ink-2);line-height:1.45}' +
+'.zm-ban .zm-btn{width:auto;margin:0 0 0 auto;padding:11px 16px;font-size:.62rem;white-space:nowrap;min-height:40px}' +
+'@media(max-width:520px){.zm-ban{flex-wrap:wrap}.zm-ban .zm-btn{width:100%;margin:6px 0 0}.zm-opts{grid-template-columns:1fr}}';
+    document.head.appendChild(s);
+  }
+  var LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2"/></svg>';
+  var FP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v3a6 6 0 0 1-.9 3.1M8 13a4 4 0 0 1 8 0v1.5a9 9 0 0 1-1.2 4.5M5 12a7 7 0 0 1 14 0M4 15.5A12 12 0 0 0 5.5 20M19 12.5c0 2-.3 3.7-.9 5.3"/></svg>';
+
+  /* ── écran de verrouillage ── */
+  function removeEl(id){ var e = document.getElementById(id); if(e && e.parentNode) e.parentNode.removeChild(e); }
+  function showLock(mode, reason){
+    css(); uiLocked = true;
+    document.documentElement.classList.add('zm-lock');
+    removeEl('zm-ov');
+    var o = document.createElement('div'); o.id = 'zm-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'zm-t');
+    var msg = reason === 'idle' ? 'Ou pa t aktif pandan plis pase 5 minit. Pou pwoteje pwen ou yo, verifye idantite w ankò.' : 'Pou pwoteje pwen ou yo ak kont ou, verifye idantite w ak anprent dwèt oswa vizaj ou.';
+    if(mode === 'check'){
+      o.innerHTML = '<div class="zm-card"><div class="zm-ic">' + LOCK_SVG + '</div><h2 id="zm-t">Sekirite Zetwal</h2><p>Verifikasyon an kou…</p></div>';
+    } else {
+      o.innerHTML = '<div class="zm-card"><div class="zm-ic">' + LOCK_SVG + '</div><h2 id="zm-t">Kont ou an sekirite</h2><p>' + msg + '</p>' +
+        '<button type="button" class="zm-btn" id="zm-go">Debloke ak anprent / vizaj</button>' +
+        '<button type="button" class="zm-btn o" id="zm-out">Dekonekte</button>' +
+        '<div class="zm-err" id="zm-e" role="alert"></div>' +
+        '<p class="zm-small">Telefòn ou a mande anprent dwèt ou oswa vizaj ou. Zetwal pa wè yo. Ou pa ka itilize aparèy sa a ? Kontakte Zetwal pou reyinisyalize sekirite a.</p></div>';
+    }
+    document.body.appendChild(o);
+    var go = $('#zm-go'); if(go){ go.addEventListener('click', unlock); try{ go.focus(); }catch(e){} }
+    var out = $('#zm-out'); if(out) out.addEventListener('click', signOut);
+  }
+  function hideLock(){ uiLocked = false; document.documentElement.classList.remove('zm-lock'); removeEl('zm-ov'); }
+  function setErr(id, m, ok){ var e = $(id); if(e){ e.textContent = m || ''; e.className = 'zm-err' + (ok ? ' zm-ok' : ''); } }
+
+  var ERR = { consent:'Ou dwe koche kazye konsantman an.', too_many:'Ou gen twòp kle anrejistre (maksimòm 5).', already_registered:'Kle sa a deja anrejistre.',
+    verification:'Verifikasyon an echwe. Eseye ankò.', challenge:'Sesyon verifikasyon an ekspire. Eseye ankò.', not_enrolled:'Ou poko aktive sekirite sa a.',
+    mfa_required:'Ou dwe debloke kont ou anvan.', network:'Pa gen koneksyon. Eseye ankò.', server:'Pwoblèm sèvè. Eseye ankò.' };
+  function domMsg(e){
+    var n = e && e.name;
+    if(n === 'NotAllowedError') return 'Ou anile oswa telefòn nan pa t aksepte verifikasyon an. Eseye ankò.';
+    if(n === 'InvalidStateError') return 'Aparèy sa a deja anrejistre.';
+    if(n === 'NotSupportedError' || n === 'SecurityError') return 'Aparèy oswa navigatè sa a pa sipòte sekirite sa a.';
+    return 'Verifikasyon an pa mache. Eseye ankò.';
+  }
+
+  async function unlock(){
+    var btn = $('#zm-go'); if(btn) btn.disabled = true; setErr('#zm-e', '');
+    try{
+      var r = await api({ op:'auth_options' });
+      if(!r || !r.ok){ setErr('#zm-e', ERR[(r && r.error)] || 'Eseye ankò.'); if(btn) btn.disabled = false; return; }
+      var cred = await navigator.credentials.get({ publicKey:toGet(r.options) });
+      var v = await api({ op:'auth_verify', response:assJson(cred) });
+      if(!v || !v.ok){ setErr('#zm-e', ERR[(v && v.error)] || 'Verifikasyon an echwe.'); if(btn) btn.disabled = false; return; }
+      st.valid = true; lastTouch = Date.now(); lastAct = Date.now(); lsSet(ACT_KEY, String(lastAct));
+      if(window.ZB && ZB.drop) ZB.drop();
+      setErr('#zm-e', 'Kont ou debloke.', true);
+      setTimeout(function(){ try{ location.reload(); }catch(e){ hideLock(); } }, 250);
+    }catch(e){ setErr('#zm-e', domMsg(e)); if(btn) btn.disabled = false; }
+  }
+  async function signOut(){
+    try{ await api({ op:'lock' }); }catch(e){}
+    try{ lsDel(ENR_KEY); await firebase.auth().signOut(); }catch(e){}
+    try{ location.reload(); }catch(e){}
+  }
+
+  /* ── état serveur ── */
+  async function refresh(){
+    var u = fbUser();
+    if(!u){ st.enrolled = null; st.valid = null; return st; }
+    var r = await api({ op:'status' });
+    if(!r || r.unavailable){ st.available = false; return st; }
+    if(!r.ok){ return st; }
+    st.available = true; st.uid = u.uid; st.enrolled = !!r.enrolled; st.valid = !!r.valid; st.methods = r.methods || [];
+    if(st.enrolled) lsSet(ENR_KEY, u.uid); else lsDel(ENR_KEY);
+    return st;
+  }
+  async function evaluate(reason){
+    await refresh();
+    if(st.enrolled && !st.valid){ if(window.ZB && ZB.drop) ZB.drop(); showLock('ask', reason); }
+    else if(uiLocked && (!st.enrolled || st.valid)) hideLock();
+    renderBanner(); emitChange();
+  }
+  function emitChange(){ try{ window.dispatchEvent(new CustomEvent('zmfa:changed', { detail:{ enrolled:st.enrolled, valid:st.valid } })); }catch(e){} }
+
+  /* ── activité et délai de 5 minutes ── */
+  function getAct(){ var s = Number(lsGet(ACT_KEY)) || 0; return Math.max(lastAct, s); }
+  function onAct(){ lastAct = Date.now(); if(lastAct - (Number(lsGet(ACT_KEY)) || 0) > 5000) lsSet(ACT_KEY, String(lastAct)); }
+  async function tick(){
+    if(!fbUser() || st.enrolled !== true || uiLocked) return;
+    var now = Date.now();
+    if(now - getAct() > IDLE){ if(window.ZB && ZB.drop) ZB.drop(); showLock('ask', 'idle'); return; }
+    if(now - lastTouch > TOUCH_EVERY && getAct() > lastTouch){
+      lastTouch = now;
+      var r = await api({ op:'touch' });
+      if(r && r.ok && r.enrolled && !r.valid){ if(window.ZB && ZB.drop) ZB.drop(); showLock('ask', r.reason === 'idle' ? 'idle' : ''); }
+    }
+  }
+
+  /* ── activation ── */
+  var PRIV = 'legal.html#confidentialite';
+  async function openEnroll(){
+    css(); removeEl('zm-md');
+    var ok = await isSupported();
+    var m = document.createElement('div'); m.id = 'zm-md'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'zm-mt');
+    m.innerHTML = '<div class="zm-card"><div class="zm-ic">' + FP_SVG + '</div><h2 id="zm-mt">Ranfòse sekirite kont mwen</h2>' +
+      '<p>Apre ou konekte, w ap oblije verifye idantite w yon dezyèm fwa ak anprent dwèt oswa vizaj ou, epi chak fwa ou pa aktif pandan 5 minit.</p>' +
+      '<div class="zm-opts" role="radiogroup" aria-label="Chwa verifikasyon"><label class="zm-opt"><input type="radio" name="zm-pref" value="fingerprint" checked><b>Anprent dwèt</b>Mwen pito anprent dwèt</label>' +
+      '<label class="zm-opt"><input type="radio" name="zm-pref" value="face"><b>Rekonesans vizaj</b>Mwen pito vizaj mwen</label></div>' +
+      '<p class="zm-small">Se telefòn (oswa òdinatè) ou ki fè verifikasyon an ak sa li sipòte. Si aparèy ou a pa gen opsyon ou chwazi a, l ap mande w sa li genyen an.</p>' +
+      '<label class="zm-chk"><input type="checkbox" id="zm-cons"><span>Mwen konprann ke <b>anprent dwèt oswa vizaj mwen pa janm kite aparèy mwen</b>: Zetwal sere sèlman yon kle piblik, dat ak vèsyon konsantman mwen. Mwen dakò pou done sa yo trete jan sa eksplike nan <a href="' + PRIV + '" target="_blank" rel="noopener">Politik konfidansyalite</a> a. Mwen ka dezaktive sa nenpòt ki lè.</span></label>' +
+      '<button type="button" class="zm-btn" id="zm-act" disabled>Aktive sekirite a</button>' +
+      '<button type="button" class="zm-btn o" id="zm-cancel">Pita</button><div class="zm-err" id="zm-me" role="alert"></div></div>';
+    document.body.appendChild(m);
+    var cons = $('#zm-cons'), act = $('#zm-act');
+    if(!ok){ setErr('#zm-me', 'Aparèy oswa navigatè sa a pa sipòte anprent/vizaj. Eseye ak yon telefòn ki gen yon kwochè ekran oswa biyometri.'); cons.disabled = true; }
+    cons.addEventListener('change', function(){ act.disabled = !cons.checked || !ok; });
+    $('#zm-cancel').addEventListener('click', function(){ removeEl('zm-md'); });
+    act.addEventListener('click', async function(){
+      act.disabled = true; setErr('#zm-me', '');
+      var pref = ($('input[name="zm-pref"]:checked') || {}).value || 'fingerprint';
+      try{
+        var r = await api({ op:'reg_options', consent:true, pref:pref });
+        if(!r || !r.ok){ setErr('#zm-me', r && r.error === 'mfa_required' ? ERR.mfa_required : (ERR[r && r.error] || 'Eseye ankò.')); act.disabled = false; return; }
+        var cred = await navigator.credentials.create({ publicKey:toCreate(r.options) });
+        var label = (navigator.userAgentData && navigator.userAgentData.platform) || (/Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone/iPad' : 'Òdinatè');
+        var v = await api({ op:'reg_verify', response:attJson(cred), label:label });
+        if(!v || !v.ok){ setErr('#zm-me', ERR[v && v.error] || 'Verifikasyon an echwe.'); act.disabled = false; return; }
+        lastTouch = Date.now(); lastAct = Date.now(); lsSet(ACT_KEY, String(lastAct));
+        await refresh(); renderBanner(); emitChange();
+        m.querySelector('.zm-card').innerHTML = '<div class="zm-ic">' + LOCK_SVG + '</div><h2>Sekirite aktive</h2><p>Kont ou pwoteje kounye a. Ou pral verifye idantite w chak fwa ou konekte ak apre 5 minit san aktivite.</p><button type="button" class="zm-btn" id="zm-done">Byen konprann</button>';
+        $('#zm-done').addEventListener('click', function(){ removeEl('zm-md'); });
+      }catch(e){ setErr('#zm-me', domMsg(e)); act.disabled = !cons.checked; }
+    });
+    try{ cons.focus(); }catch(e){}
+  }
+
+  async function removeKey(id){
+    var r = await api({ op:'remove', id:id });
+    if(r && r.ok){ await refresh(); renderBanner(); emitChange(); return { ok:true }; }
+    if(r && r.error === 'mfa_required'){ await evaluate(); }
+    return { ok:false, error:(r && r.error) || 'server' };
+  }
+
+  /* ── bannière d'accueil ── */
+  async function renderBanner(){
+    var host = document.getElementById('zt-sec-banner'); if(!host) return;
+    var show = st.available && st.enrolled === false && !!fbUser() && (await isSupported());
+    if(!show){ host.innerHTML = ''; host.style.display = 'none'; return; }
+    css(); host.style.display = '';
+    host.innerHTML = '<div class="zm-ban"><div class="zm-ic">' + FP_SVG + '</div><div><b>Ranfòse sekirite kont mwen</b><span>Pwoteje pwen ou yo ak anprent dwèt oswa vizaj ou.</span></div><button type="button" class="zm-btn" id="zm-ban-go">Ranfòse sekirite kont mwen</button></div>';
+    var b = document.getElementById('zm-ban-go'); if(b) b.addEventListener('click', openEnroll);
+  }
+
+  /* ── section « Sekirite » du profil ── */
+  function mountProfile(el){
+    if(!el) return;
+    async function draw(){
+      await refresh();
+      if(!st.available){ el.innerHTML = ''; return; }
+      var sup = await isSupported();
+      var h = '<div class="zp-k" style="margin-top:14px">Sekirite kont mwen</div>';
+      if(st.enrolled){
+        h += '<p style="font-size:.8rem;opacity:.8;margin:6px 0 10px">Dezyèm liy sekirite aktive. Verifikasyon obligatwa apre chak koneksyon ak apre 5 minit san aktivite.</p>';
+        h += st.methods.map(function(k){ return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.08);font-size:.78rem"><span>' + esc(k.label || 'Aparèy') + ' · ' + (k.pref === 'face' ? 'vizaj' : 'anprent') + '</span><button type="button" class="zp-btn" data-zm-rm="' + esc(k.id) + '" style="padding:6px 12px">Retire</button></div>'; }).join('');
+        h += '<button type="button" class="zp-btn" id="zm-add" style="width:100%;margin-top:10px">Ajoute yon lòt aparèy</button><div class="zm-err" id="zm-pe"></div>';
+      } else if(sup){
+        h += '<p style="font-size:.8rem;opacity:.8;margin:6px 0 10px">Ajoute yon dezyèm liy sekirite ak anprent dwèt oswa vizaj ou.</p><button type="button" class="zp-btn" id="zm-add" style="width:100%">Ranfòse sekirite kont mwen</button>';
+      } else {
+        h += '<p style="font-size:.8rem;opacity:.7;margin:6px 0">Aparèy sa a pa sipòte anprent/vizaj.</p>';
+      }
+      el.innerHTML = h;
+      var a = el.querySelector('#zm-add'); if(a) a.addEventListener('click', openEnroll);
+      el.querySelectorAll('[data-zm-rm]').forEach(function(b){ b.addEventListener('click', async function(){
+        if(!confirm('Retire sekirite sa a sou aparèy sa a ?')) return;
+        b.disabled = true; var r = await removeKey(b.getAttribute('data-zm-rm'));
+        if(!r.ok){ var e = el.querySelector('#zm-pe'); if(e) e.textContent = ERR[r.error] || 'Pa t posib.'; b.disabled = false; } else draw();
+      }); });
+    }
+    draw();
+    window.addEventListener('zmfa:changed', function(){ if(document.body.contains(el)) draw(); });
+  }
+
+  /* ── démarrage ── */
+  function boot(){
+    if(ready) return; ready = true; css();
+    ['pointerdown','keydown','touchstart','wheel','scroll'].forEach(function(ev){ document.addEventListener(ev, onAct, { passive:true, capture:true }); });
+    window.addEventListener('storage', function(e){ if(e.key === ACT_KEY) lastAct = Math.max(lastAct, Number(e.newValue) || 0); });
+    document.addEventListener('visibilitychange', function(){ if(!document.hidden && fbUser() && st.enrolled === true && !uiLocked) evaluate(); });
+    window.addEventListener('zmfa:required', function(){ if(fbUser()) evaluate(); });
+    var a = firebase.auth();
+    a.onAuthStateChanged(function(u){
+      if(!u){ st = { available:st.available, enrolled:null, valid:null, methods:[], uid:null }; hideLock(); lsDel(ENR_KEY); renderBanner(); return; }
+      if(lsGet(ENR_KEY) === u.uid && !uiLocked) showLock('check');       /* pas de flash du contenu */
+      evaluate();
+    });
+    timer = setInterval(tick, 10000);
+  }
+  var tries = 0, w = setInterval(function(){
+    tries++;
+    if(window.firebase && firebase.apps && firebase.apps.length){ clearInterval(w); try{ boot(); }catch(e){} }
+    else if(tries > 200){ clearInterval(w); }
+  }, 100);
+
+  window.ZMFA = { state:function(){ return st; }, open:openEnroll, mountProfile:mountProfile, refresh:evaluate, supported:isSupported };
+})();
+</script>
+
+<script src="zpage.js"></script>
+<script src="zrecu.js" defer></script>
+<style>
+:root{--bg:#08102a;--bg2:#0d1a42;--ink:#f4f1e8;--ink2:#cdd3e8;--ink3:#9aa4c6;--gold:#F0D98A;--gold2:#D4AF37;--line:rgba(240,217,138,.22);--ok:#5fd39a;--bad:#ff8a80}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(900px 420px at 80% -10%,rgba(212,175,55,.14),transparent 60%),var(--bg);color:var(--ink);font:400 15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:0 max(16px,env(safe-area-inset-left,0px)) calc(40px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:760px;margin:0 auto}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(14px + env(safe-area-inset-top,0px)) 0 10px}
+.bar a.bk,.lg button{color:var(--gold);text-decoration:none;font:600 .9rem Inter,sans-serif;background:none;border:1px solid var(--line);border-radius:99px;padding:8px 14px;cursor:pointer}
+.lg{display:flex;gap:6px}.lg button[aria-pressed=true]{background:rgba(212,175,55,.2);border-color:var(--gold2)}
+h1{font:600 clamp(1.9rem,6vw,2.7rem)/1.05 "Cormorant Garamond",Georgia,serif;margin:8px 0 4px;color:#fff}
+.lead{color:var(--ink2);margin:0 0 18px;max-width:60ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.tabs button{font:600 .88rem Inter,sans-serif;color:var(--ink2);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:99px;padding:9px 16px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--gold2);color:#1a1405;border-color:var(--gold2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 .92rem Inter,sans-serif;background:var(--gold2);color:#1a1405;border:1px solid var(--gold2);border-radius:99px;padding:12px 20px;cursor:pointer;text-decoration:none}
+.btn.q{background:transparent;color:var(--ink);border-color:rgba(244,241,232,.35);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.msg{padding:26px 20px;border:1px dashed var(--line);border-radius:14px;color:var(--ink3);text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,30px);opacity:0;transition:.3s;background:#15130d;border:1px solid var(--gold2);color:var(--ink);padding:11px 18px;border-radius:99px;z-index:50;max-width:92vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+.paper{background:#fbf8ef;color:#1b1a16;border-radius:6px;padding:26px 22px;box-shadow:0 18px 50px rgba(0,0,0,.45);position:relative}
+.paper::before,.paper::after{content:"";position:absolute;left:0;right:0;height:10px;background:radial-gradient(circle at 8px 0,transparent 6px,#fbf8ef 6.5px) 0 0/16px 10px repeat-x}
+.paper::after{bottom:-10px;transform:scaleY(-1)}.paper::before{top:-10px;transform:scaleY(1) rotate(180deg)}
+.brand{display:flex;align-items:center;gap:12px;border-bottom:2px solid #c9a84c;padding-bottom:14px;margin-bottom:16px}
+.brand img{width:46px;height:46px;border-radius:10px}
+.brand b{font:700 1.15rem "Cormorant Garamond",Georgia,serif;letter-spacing:.04em;display:block}.brand span{font-size:.75rem;color:#6b665a}
+.pt{font:700 1.45rem/1.15 "Cormorant Garamond",Georgia,serif;margin:0}.ps{color:#6b665a;font-size:.88rem;margin:2px 0 0;overflow-wrap:anywhere}
+.big{font:800 2.2rem/1 Inter,sans-serif;margin:14px 0 4px;color:#8a6a10;letter-spacing:-.01em}.big.cr{color:#1f8a57}.big small{font:600 .9rem Inter;color:#6b665a;margin-left:6px}
+.chip{display:inline-block;font:700 .74rem Inter;padding:4px 11px;border-radius:99px;background:#efe6c4;color:#5c4708;margin:6px 0 2px}
+h3.sec{font:700 .74rem Inter;letter-spacing:.08em;text-transform:uppercase;color:#6b665a;margin:20px 0 6px}
+.it{display:grid;grid-template-columns:60px 1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #e6dfc9}
+.it.np{grid-template-columns:1fr auto}.it img{width:60px;height:60px;border-radius:10px;object-fit:cover;background:#eee}
+.it b{display:block;font-size:.95rem;overflow-wrap:anywhere}.it small{color:#6b665a}.it .pr{font-weight:700;white-space:nowrap}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid #e6dfc9;font-size:.9rem}
+.kv span:first-child{color:#6b665a;flex:none}.kv span:last-child{text-align:right;font-weight:600;overflow-wrap:anywhere}
+.kv.tot{font-size:1.02rem}.kv.tot span:last-child{color:#8a6a10;font-weight:800}
+.ph{display:flex;gap:12px;flex-wrap:wrap}.ph figure{margin:0;text-align:center;font-size:.78rem;color:#6b665a}.ph img{width:110px;height:110px;object-fit:cover;border-radius:12px;display:block;margin-bottom:4px}
+.foot{margin-top:22px;padding-top:12px;border-top:1px dashed #b9b192;font-size:.74rem;color:#6b665a;text-align:center;line-height:1.6}
+.fullref{font:500 .7rem ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:#6b665a}
+@media print{body{background:#fff!important;padding:0}.bar,.actions,.toast,#zr-root{display:none!important}.paper{box-shadow:none;border-radius:0}.paper::before,.paper::after{display:none}}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="bar"><a class="bk" id="bk" href="historique.html"></a><div class="lg"><button type="button" data-l="fr">FR</button><button type="button" data-l="ht">KR</button></div></div>
+<div class="actions" id="act" hidden>
+ <button class="btn" id="b-pdf" type="button"></button><button class="btn q" id="b-print" type="button"></button><button class="btn q" id="b-copy" type="button"></button>
+</div>
+<div id="out"><div class="msg" id="msg"></div></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+var T=ZP.T, $=function(s){return document.querySelector(s)}, q=new URLSearchParams(location.search), S=q.get('s'), ID=q.get('id'), MODEL=null, EV=null;
+function toast(t){ var e=$('#toast'); e.textContent=t; e.classList.add('on'); clearTimeout(e._h); e._h=setTimeout(function(){e.classList.remove('on')},2600); }
+function msg(t,btn){ var o=$('#out'); o.innerHTML=''; var m=document.createElement('div'); m.className='msg'; m.textContent=t; if(btn){ m.appendChild(document.createElement('br')); m.appendChild(btn); } o.appendChild(m); $('#act').hidden=true; }
+$('#bk').textContent='← '+T.hist; $('#bk').href='historique.html?tab='+(S==='points'?'points':(S==='jetons'?'jetons':'orders'))+'&l='+ZP.lang;
+Array.prototype.forEach.call(document.querySelectorAll('.lg button'),function(b){ b.setAttribute('aria-pressed',b.dataset.l===ZP.lang); b.onclick=function(){ZP.setLang(b.dataset.l)}; });
+$('#b-pdf').textContent='⬇ '+T.pdf; $('#b-print').textContent=T.print; $('#b-copy').textContent=T.copy;
+function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
+function render(m){
+  var o=$('#out'); o.innerHTML=''; var p=el('article','paper'); p.id='paper';
+  var br=el('div','brand'); var lg=el('img'); lg.src='logo-s.png'; lg.alt=''; br.appendChild(lg); var bt=el('div'); bt.appendChild(el('b','','ZETWAL ORGANISATION')); bt.appendChild(el('span','',T.receipt+' · '+T.site.split(' — ')[0])); br.appendChild(bt); p.appendChild(br);
+  p.appendChild(el('h2','pt',m.icon+' '+m.title)); if(m.sub) p.appendChild(el('p','ps',m.sub));
+  if(m.amount!=null){ var bg=el('div','big'+(m.credit?' cr':''),m.amount); bg.appendChild(el('small','',m.unit)); p.appendChild(bg); }
+  if(m.status) p.appendChild(el('span','chip',m.status));
+  if(m.items.length){ p.appendChild(el('h3','sec',T.items)); m.items.forEach(function(it){ var li=el('div','it'+(it.img?'':' np')); if(it.img){ var im=el('img'); im.alt=''; im.loading='lazy'; im.referrerPolicy='no-referrer'; im.src=it.img; im.onerror=function(){ li.classList.add('np'); im.remove(); }; li.appendChild(im); } var tx=el('div'); tx.appendChild(el('b','',it.name)); tx.appendChild(el('small','',T.qty+' '+it.q+(it.price!=null?' × '+ZP.fmt(it.price)+' HTG':''))); li.appendChild(tx); li.appendChild(el('div','pr',it.total!=null?ZP.fmt(it.total)+' HTG':'')); p.appendChild(li); }); }
+  if(m.photos.length){ var ph=el('div','ph'); m.photos.forEach(function(x){ var f=el('figure'); var im=el('img'); im.alt=x.label; im.referrerPolicy='no-referrer'; im.src=x.url; im.onerror=function(){f.remove()}; f.appendChild(im); f.appendChild(el('figcaption','',x.label)); ph.appendChild(f); }); p.appendChild(ph); }
+  p.appendChild(el('h3','sec',T.receipt));
+  var kv=function(k,v,c){ var r=el('div','kv'+(c?' '+c:'')); r.appendChild(el('span','',k)); r.appendChild(el('span','',v)); p.appendChild(r); };
+  kv(T.date,m.date); kv(T.ref,m.ref); m.rows.forEach(function(x){ kv(x[0],x[1],x[2]); }); m.bal.forEach(function(x,i){ kv(x[0],x[1],i===m.bal.length-1?'tot':''); });
+  p.appendChild(el('div','fullref',m.fullRef));
+  p.appendChild(el('div','foot',T.gen+' '+ZP.when(new Date().toISOString())+'\n'+T.site));
+  p.lastChild.style.whiteSpace='pre-line';
+  o.appendChild(p); $('#act').hidden=false; document.title=m.title+' · '+m.ref+' — ZETWAL';
+}
+function sane(s){ return String(s==null?'':s).replace(/[\u2212\u2013\u2014]/g,'-').replace(/\u2192/g,'->').replace(/[\u202f\u00a0]/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2026/g,'...').replace(/[^\x20-\x7E\u00A1-\u00FF]/g,'').trim(); }
+function loadScript(u){ return new Promise(function(res,rej){ if(window.jspdf) return res(); var s=document.createElement('script'); s.src=u; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
+function toData(url){ return new Promise(function(res){ if(!url) return res(null); var im=new Image(); im.crossOrigin='anonymous'; im.onload=function(){ try{ var c=document.createElement('canvas'); var w=Math.min(im.naturalWidth,360), h=Math.round(im.naturalHeight*w/im.naturalWidth); c.width=w; c.height=h; var x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(im,0,0,w,h); res({d:c.toDataURL('image/jpeg',.85),w:w,h:h}); }catch(e){ res(null); } }; im.onerror=function(){res(null)}; im.src=url; setTimeout(function(){res(null)},9000); }); }
+async function pdf(){
+  var b=$('#b-pdf'); b.disabled=true; var old=b.textContent; b.textContent='…';
+  try{
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    var m=MODEL, J=window.jspdf.jsPDF, d=new J({unit:'pt',format:'a4'}), W=595, H=842, M=44, y=50, cw=W-2*M;
+    var logo=await toData('logo-s.png');
+    function need(h){ if(y+h>H-60){ d.addPage(); y=50; } }
+    if(logo) d.addImage(logo.d,'JPEG',M,y-8,40,40);
+    d.setFont('helvetica','bold'); d.setFontSize(15); d.setTextColor(27,26,22); d.text('ZETWAL ORGANISATION',M+52,y+8);
+    d.setFont('helvetica','normal'); d.setFontSize(9); d.setTextColor(107,102,90); d.text(sane(T.receipt+' - zetwal.org'),M+52,y+22);
+    y+=46; d.setDrawColor(201,168,76); d.setLineWidth(1.5); d.line(M,y,W-M,y); y+=24;
+    d.setFont('helvetica','bold'); d.setFontSize(17); d.setTextColor(27,26,22); d.splitTextToSize(sane(m.title),cw).forEach(function(l){ d.text(l,M,y); y+=21; });
+    if(m.sub){ d.setFont('helvetica','normal'); d.setFontSize(10); d.setTextColor(107,102,90); d.splitTextToSize(sane(m.sub),cw).forEach(function(l){ d.text(l,M,y); y+=14; }); }
+    if(m.amount!=null){ y+=8; d.setFont('helvetica','bold'); d.setFontSize(26); d.setTextColor(m.credit?31:138,m.credit?138:106,m.credit?87:16); var at=sane(m.amount); d.text(at,M,y+18); var tw=d.getTextWidth(at); d.setFontSize(11); d.setTextColor(107,102,90); d.text(sane(m.unit),M+tw+8,y+18); y+=34; }
+    if(m.status){ d.setFont('helvetica','bold'); d.setFontSize(9); d.setTextColor(92,71,8); d.text(sane(m.status).toUpperCase(),M,y+8); y+=20; }
+    if(m.items.length){ need(40); y+=6; d.setFont('helvetica','bold'); d.setFontSize(8.5); d.setTextColor(107,102,90); d.text(sane(T.items).toUpperCase(),M,y); y+=10;
+      for(var i=0;i<m.items.length;i++){ var it=m.items[i]; need(58); var im=it.img?await toData(it.img):null; var x0=M;
+        if(im){ var sz=46, r=Math.min(sz/im.w,sz/im.h); try{ d.addImage(im.d,'JPEG',M,y,im.w*r,im.h*r); }catch(e){} x0=M+56; }
+        d.setFont('helvetica','bold'); d.setFontSize(10.5); d.setTextColor(27,26,22); var nl=d.splitTextToSize(sane(it.name),cw-(x0-M)-90); d.text(nl,x0,y+12);
+        d.setFont('helvetica','normal'); d.setFontSize(9); d.setTextColor(107,102,90); d.text(sane(T.qty+' '+it.q+(it.price!=null?' x '+ZP.fmt(it.price)+' HTG':'')),x0,y+12+nl.length*12);
+        d.setFont('helvetica','bold'); d.setFontSize(10.5); d.setTextColor(27,26,22); if(it.total!=null) d.text(sane(ZP.fmt(it.total)+' HTG'),W-M,y+12,{align:'right'});
+        y+=Math.max(im?52:0,16+nl.length*12+12); d.setDrawColor(230,223,201); d.setLineWidth(.5); d.line(M,y,W-M,y); y+=8; } }
+    if(m.photos.length){ need(130); y+=6; var px=M; for(var k=0;k<m.photos.length;k++){ var ph=await toData(m.photos[k].url); if(!ph) continue; var rr=Math.min(100/ph.w,100/ph.h); try{ d.addImage(ph.d,'JPEG',px,y,ph.w*rr,ph.h*rr); }catch(e){} d.setFont('helvetica','normal'); d.setFontSize(8); d.setTextColor(107,102,90); d.text(sane(m.photos[k].label),px,y+ph.h*rr+10); px+=116; } y+=122; }
+    need(40); y+=10; d.setFont('helvetica','bold'); d.setFontSize(8.5); d.setTextColor(107,102,90); d.text(sane(T.receipt).toUpperCase(),M,y); y+=8;
+    var rows=[[T.date,m.date],[T.ref,m.ref]].concat(m.rows.map(function(x){return [x[0],x[1],x[2]]})).concat(m.bal.map(function(x,i){return [x[0],x[1],i===m.bal.length-1?'tot':'']}));
+    rows.forEach(function(rw){ var vl=d.splitTextToSize(sane(rw[1]),cw*.62); need(16+vl.length*12); y+=14; d.setFont('helvetica','normal'); d.setFontSize(9.5); d.setTextColor(107,102,90); d.text(sane(rw[0]),M,y);
+      d.setFont('helvetica','bold'); d.setTextColor(rw[2]==='tot'?138:27,rw[2]==='tot'?106:26,rw[2]==='tot'?16:22); vl.forEach(function(l,ix){ d.text(l,W-M,y+ix*12,{align:'right'}); }); y+=(vl.length-1)*12+4; d.setDrawColor(230,223,201); d.setLineWidth(.5); d.line(M,y,W-M,y); });
+    need(50); y+=22; d.setFont('courier','normal'); d.setFontSize(7.5); d.setTextColor(107,102,90); d.text(sane(m.fullRef),M,y); y+=16;
+    d.setFont('helvetica','normal'); d.setFontSize(8); d.text(sane(T.gen+' '+ZP.when(new Date().toISOString())),W/2,y,{align:'center'}); y+=11; d.text(sane(T.site),W/2,y,{align:'center'});
+    d.save('Zetwal-recu-'+(m.ref||'fiche')+'.pdf');
+  }catch(e){ console.error(e); toast(T.err); }
+  b.disabled=false; b.textContent=old;
+}
+$('#b-pdf').onclick=pdf; $('#b-print').onclick=function(){ window.print(); };
+$('#b-copy').onclick=function(){ var t=(MODEL&&MODEL.fullRef)||ID; try{ navigator.clipboard.writeText(t).then(function(){toast(T.copied)},function(){}); }catch(e){} };
+function go(){
+  if(!S||!ID){ msg(T.notfound); return; }
+  ZP.rpc('z_tx_get',{p_src:S,p_id:ID}).then(function(ev){
+    if(!ev){ msg(T.notfound); return; }
+    EV=ev; MODEL=ZP.model(ev); render(MODEL);
+  },function(e){ if(e&&e.error==='login'){ var b=document.createElement('button'); b.className='btn'; b.textContent=T.loginBtn; b.onclick=ZP.goLogin; msg(T.login,b); } else msg(T.err); });
+}
+ZP.onUser(function(u){ if(!u){ var b=document.createElement('button'); b.className='btn'; b.textContent=T.loginBtn; b.onclick=ZP.goLogin; msg(T.login,b); return; } go(); });
+ZP.onChange=go;
+})();
+</script>
+</body></html>
