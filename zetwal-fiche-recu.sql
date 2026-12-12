@@ -1,3 +1,8 @@
 -- Fiche de reçu automatique : fonctions z_tx_order (interne) et z_recent_tx (authenticated).
 -- Déjà appliquées en base via les migrations fiche_recu_z_recent_tx et fiche_recu_user_hash.
 -- z_recent_tx(p_since) renvoie {now,u,points[],jetons[],orders[],rides[]} créés après p_since pour l'utilisateur connecté.
+
+-- 12 déc. 2026 — migration commande_notifs_admin_partenaire (déjà appliquée) :
+--  * z_tx_incoming(id) interne ; z_recent_tx renvoie aussi 'incoming' (commandes reçues par le partenaire connecté, ou toutes si admin) et 'adm'
+--  * z_order_log_write journalise aussi accepted/ready/on_way/refused + nom client/partenaire
+--  * z_push_t_mo : à chaque nouvelle commande, push admin « <partenaire> reçoit une commande » ; push admin aussi à l'annulation

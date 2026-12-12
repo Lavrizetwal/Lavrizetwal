@@ -5456,21 +5456,19 @@ $('#cart-go').addEventListener('click', async function(){
     if(usePts) await chargePoints(-ptsNeeded);
     btn.disabled = false; toast(srvMsg.slice(0, 140)); return;
   }
-  if(!saved && usePts) await chargePoints(-ptsNeeded);
+  if(!saved){
+    if(usePts) await chargePoints(-ptsNeeded);
+    btn.disabled = false;
+    toast('Kòmand lan pa pase kounye a — pa gen pwen ki retire. Eseye ankò.');
+    return;
+  }
   btn.disabled = false;
-  var m = 'Bonjou Zetwal Kòmand !\n\nKòmand ' + (svc === 'manje' ? 'manje' : 'pake') + '\n'
-    + 'Patnè : ' + t.v.name + '\n\n'
-    + cart.map(function(l){ return '• ' + l.name + ' × ' + l.q + ' = ' + fmt(l.price*l.q) + ' HTG'; }).join('\n')
-    + '\n\nAtik : ' + fmt(t.sub) + ' HTG\nLivrezon : ' + fmt(t.deliv) + ' HTG\nTOTAL : ' + fmt(t.total) + ' HTG\n\n'
-    + 'Non : ' + name + '\nTelefòn : ' + tel + '\nAdrès : ' + addr
-    + (note ? '\nNòt : ' + note : '')
-    + '\nMòd : ' + (orderMode==='pickup' ? 'Vin chèche l' : 'Livrezon') + '\n'
-    + (usePts ? 'PEYE AK PWEN : ' + ptsNeeded.toFixed(1) + ' pwen ✓' : '') + '\n\nMèsi !';
-  window.open('https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(m), '_blank');
-  toast(saved ? (usePts ? 'Kòmand ou peye ak pwen — nou anrejistre li.' : 'Kòmand ou a anrejistre') : 'Kòmand la ale sou WhatsApp');
+  /* Tout pase sou sit la : biznis la resevwa kòmand lan, admin an wè tout deroulman li. Pa gen WhatsApp ankò. */
+  toast(usePts ? 'Kòmand ou peye ak pwen — biznis la resevwa l.' : 'Kòmand ou anrejistre — biznis la resevwa l.');
+  try{ if(window.ZRecu && ZRecu.check){ setTimeout(ZRecu.check, 400); setTimeout(ZRecu.check, 2600); } }catch(e){}
   cart = []; cartVenue = null; orderMode = 'delivery'; paintCart();
   $('#cart').classList.remove('open'); $('#veil').classList.remove('open');
-  if(saved && window._me) loadMine();
+  if(window._me) loadMine();
 });
 
 /* ══ 15. KÒMAND MWEN YO ═══════════════════════════════════════ */
@@ -6017,11 +6015,12 @@ try{
         if(n && TL.rid && n.id === TL.rid && n.status === TL.st) return;   /* seule la position a changé : tlTick s'en occupe */
         if(window._me) loadMine();
       })
-      .on('postgres_changes', { event:'*', schema:'public', table:'move_orders' }, function(){ if(window._me) loadMine(); })
+      .on('postgres_changes', { event:'*', schema:'public', table:'move_orders' }, function(){ if(window._me) loadMine(); try{ if(spPartner) loadPartnerOrders(); }catch(e){} })
       .subscribe();
   }
 }catch(e){}
 setInterval(function(){ if(!document.hidden && window._me) loadMine(); }, 50000);
+setInterval(function(){ try{ if(!document.hidden && spPartner) loadPartnerOrders(); }catch(e){} }, 20000);
 setInterval(function(){ if(!document.hidden && ROLE.driver) loadJobs(); }, 25000);
 /* ══ DEMANN PWEN — kòd konfimasyon kliyan an ══════════════════ */
 var PQ = { row:null, sub:null };
