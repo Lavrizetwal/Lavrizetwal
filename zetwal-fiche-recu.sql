@@ -1,0 +1,3 @@
+-- Fiche de reçu automatique : fonctions z_tx_order (interne) et z_recent_tx (authenticated).
+-- Déjà appliquées en base via les migrations fiche_recu_z_recent_tx et fiche_recu_user_hash.
+-- z_recent_tx(p_since) renvoie {now,u,points[],jetons[],orders[],rides[]} créés après p_since pour l'utilisateur connecté.
