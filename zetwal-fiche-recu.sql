@@ -6,3 +6,7 @@
 --  * z_tx_incoming(id) interne ; z_recent_tx renvoie aussi 'incoming' (commandes reçues par le partenaire connecté, ou toutes si admin) et 'adm'
 --  * z_order_log_write journalise aussi accepted/ready/on_way/refused + nom client/partenaire
 --  * z_push_t_mo : à chaque nouvelle commande, push admin « <partenaire> reçoit une commande » ; push admin aussi à l'annulation
+
+-- 12 déc. 2026 — fix_mo_insert_pickup_auto_accept (déjà appliquée) :
+-- z_mo_confirm passe une commande « retrait » de partenaire auto-confirmé en 'accepted' AVANT la vérification RLS → 42501.
+-- La policy zs_mo_ins accepte maintenant status 'accepted' si confirm_mode='auto' et order_mode='pickup' (valeurs imposées par le trigger).
