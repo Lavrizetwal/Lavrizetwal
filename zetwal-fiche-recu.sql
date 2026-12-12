@@ -10,3 +10,6 @@
 -- 12 déc. 2026 — fix_mo_insert_pickup_auto_accept (déjà appliquée) :
 -- z_mo_confirm passe une commande « retrait » de partenaire auto-confirmé en 'accepted' AVANT la vérification RLS → 42501.
 -- La policy zs_mo_ins accepte maintenant status 'accepted' si confirm_mode='auto' et order_mode='pickup' (valeurs imposées par le trigger).
+
+-- 12 déc. 2026 — fiches_completes_legacy_orders (déjà appliquée) :
+-- z_tx_order couvre aussi l'ancienne table orders (par e-mail) et renvoie client/téléphone/chauffeur/date prévue ; z_recent_tx inclut ces commandes.

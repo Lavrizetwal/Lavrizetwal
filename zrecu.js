@@ -15,13 +15,13 @@ var TX = {
   fr:{ close:'Fermer', copy:'Copier la référence', copied:'Référence copiée', sound:'Son', soundOn:'Son activé', soundOff:'Son coupé', date:'Date', ref:'Référence', status:'Statut', total:'Total', subtotal:'Sous-total', service:'Frais de service', delivery:'Livraison',
     paidWith:'Payé avec', before:'Solde avant', after:'Solde après', address:'Adresse', partner:'Boutique / partenaire', mode:'Mode', pickup:'Retrait sur place', deliv:'Livraison à domicile', counter:'Avec', note:'Note', from:'Départ', to:'Arrivée', dist:'Distance', dur:'Durée', driver:'Chauffeur', vehicle:'Véhicule', qty:'Quantité', items:'Articles',
     points:'points', jetons:'jetons', pointsOne:'point', jetonOne:'jeton', cash:'Espèces', pts:'Points', toPay:'À payer', unpaid:'Paiement en attente', paid:'Payé',
-    tOrder:'Commande enregistrée', tIncoming:'Nouvelle commande reçue', client:'Client', phone:'Téléphone', prep:'À préparer', tOrderPaid:'Achat payé', tRide:'Course commandée', tShop:'Achat à la boutique Zetwal', tTransferOut:'Transfert envoyé', tTransferIn:'Transfert reçu', tCredit:'Points ajoutés', tDebit:'Paiement', tRefund:'Remboursement', tPayout:'Paiement reçu', tWithdraw:'Retrait', tReward:'Récompense',
+    tOrder:'Commande enregistrée', tManje:'Commande de repas', tPake:'Commande de colis', tShopO:'Achat à la boutique Zetwal', sched:'Livraison / retrait prévu', nbItems:'Articles',  tIncoming:'Nouvelle commande reçue', client:'Client', phone:'Téléphone', prep:'À préparer', tOrderPaid:'Achat payé', tRide:'Course commandée', tShop:'Achat à la boutique Zetwal', tTransferOut:'Transfert envoyé', tTransferIn:'Transfert reçu', tCredit:'Points ajoutés', tDebit:'Paiement', tRefund:'Remboursement', tPayout:'Paiement reçu', tWithdraw:'Retrait', tReward:'Récompense',
     gEntry:'Mise prélevée', gWin:'Gain reçu', gBuy:'Achat dans la boutique de jeux', gItem:'Objet acheté', gFee:'Pénalité', gCredit:'Jetons reçus', gDebit:'Jetons dépensés', gDaily:'Récompense du jour', gGeneric:'Mouvement de jetons',
     st:{ done:'Terminé', pending:'En attente', paid:'Payé', accepted:'Accepté', new:'Nouvelle', open:'Ouverte', cancelled:'Annulée', refused:'Refusée', assigned:'Chauffeur assigné', ongoing:'En cours', delivered:'Livré' } },
   ht:{ close:'Fèmen', copy:'Kopye referans lan', copied:'Referans kopye', sound:'Son', soundOn:'Son limen', soundOff:'Son koupe', date:'Dat', ref:'Referans', status:'Estati', total:'Total', subtotal:'Sou-total', service:'Frè sèvis', delivery:'Livrezon',
     paidWith:'Peye ak', before:'Balans anvan', after:'Balans apre', address:'Adrès', partner:'Boutik / patnè', mode:'Mòd', pickup:'Pran nan boutik la', deliv:'Livrezon lakay', counter:'Ak', note:'Nòt', from:'Depa', to:'Destinasyon', dist:'Distans', dur:'Dire', driver:'Chofè', vehicle:'Veyikil', qty:'Kantite', items:'Atik',
     points:'pwen', jetons:'jeton', pointsOne:'pwen', jetonOne:'jeton', cash:'Kach', pts:'Pwen', toPay:'Pou peye', unpaid:'Peman annatant', paid:'Peye',
-    tOrder:'Kòmand anrejistre', tIncoming:'Nouvo kòmand resevwa', client:'Kliyan', phone:'Telefòn', prep:'Pou prepare', tOrderPaid:'Acha peye', tRide:'Kous kòmande', tShop:'Acha nan Zetwal Shop', tTransferOut:'Transfè voye', tTransferIn:'Transfè resevwa', tCredit:'Pwen ajoute', tDebit:'Peman', tRefund:'Ranbousman', tPayout:'Peman resevwa', tWithdraw:'Retrè', tReward:'Rekonpans',
+    tOrder:'Kòmand anrejistre', tManje:'Kòmand manje', tPake:'Kòmand pake', tShopO:'Acha nan Zetwal Shop', sched:'Livrezon / retrè prevwa', nbItems:'Atik',  tIncoming:'Nouvo kòmand resevwa', client:'Kliyan', phone:'Telefòn', prep:'Pou prepare', tOrderPaid:'Acha peye', tRide:'Kous kòmande', tShop:'Acha nan Zetwal Shop', tTransferOut:'Transfè voye', tTransferIn:'Transfè resevwa', tCredit:'Pwen ajoute', tDebit:'Peman', tRefund:'Ranbousman', tPayout:'Peman resevwa', tWithdraw:'Retrè', tReward:'Rekonpans',
     gEntry:'Mize pran', gWin:'Genyen resevwa', gBuy:'Acha nan boutik jwèt yo', gItem:'Objè achte', gFee:'Penalite', gCredit:'Jeton resevwa', gDebit:'Jeton depanse', gDaily:'Rekonpans jou a', gGeneric:'Mouvman jeton',
     st:{ done:'Fini', pending:'Annatant', paid:'Peye', accepted:'Aksepte', new:'Nouvo', open:'Ouvè', cancelled:'Anile', refused:'Refize', assigned:'Chofè asiyen', ongoing:'Ap fèt', delivered:'Livre' } }
 }[LANG];
@@ -35,7 +35,7 @@ function when(t){ try{ return new Date(t).toLocaleString('fr-FR', { timeZone:'Am
 function shortRef(s){ s = String(s || ''); return s.length > 13 ? s.slice(0, 8).toUpperCase() : s.toUpperCase(); }
 function okUrl(u){ return typeof u === 'string' && /^(https?:\/\/|\/|[\w-]+\/)/i.test(u) && !/^javascript:/i.test(u); }
 var OWN = null, ALT = 0;
-var SB_URL = 'https://mzwibzvdcwapqrtbhxox.supabase.co', SB_KEY = 'sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85';
+var SB_URL = 'https://mzwibzvdcwapqrtbhxox.supabase.co', SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im16d2lienZkY3dhcHFydGJoeG94Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNzcxNTIsImV4cCI6MjA5MTc1MzE1Mn0.utazGnMswFOiArB66kfok7n2ds1Zr2wyVBRYVOFRT6c';
 function globalClient(){
   try{ if(typeof sb !== 'undefined' && sb && typeof sb.rpc === 'function') return sb; }catch(e){}
   try{ if(typeof db !== 'undefined' && db && typeof db.rpc === 'function') return db; }catch(e){}
@@ -143,13 +143,21 @@ function ensureRoot(){
 /* ── libellés ── */
 var GAME_RX = /(_entry|_win|_gain|_settle|_error|_serie|_streak|^enigme|^daily|^sitiyasyon|^reward)/;
 function unitOf(src, n){ var one = Math.abs(n) === 1; return src === 'jetons' ? (one ? TX.jetonOne : TX.jetons) : (one ? TX.pointsOne : TX.points); }
+function orderTitle(o){
+  if(!o) return TX.tOrder;
+  if(o.type === 'ride') return TX.tRide;
+  if(o.kind === 'manje') return TX.tManje;
+  if(o.kind === 'pake') return TX.tPake;
+  if(o.kind === 'shop') return TX.tShopO;
+  return TX.tOrder;
+}
 function titleFor(ev){
   var k = String(ev.kind || '');
-  if(ev.src === 'incoming') return TX.tIncoming;
-  if(ev.src === 'order') return ev.order && ev.order.paid_with && /pwen|point/i.test(ev.order.paid_with) ? TX.tOrderPaid : TX.tOrder;
+  if(ev.src === 'incoming') return TX.tIncoming + (ev.order && ev.order.kind === 'manje' ? ' · ' + TX.tManje.toLowerCase() : '');
+  if(ev.src === 'order') return orderTitle(ev.order);
   if(ev.src === 'ride') return TX.tRide;
   if(ev.src === 'points'){
-    if(ev.order) return ev.order.type === 'ride' ? TX.tRide : TX.tOrderPaid;
+    if(ev.order) return orderTitle(ev.order);
     if(k === 'charge') return /shop/i.test(ev.reason || '') ? TX.tShop : TX.tDebit;
     if(k === 'transfer_out') return TX.tTransferOut;
     if(k === 'transfer_in') return TX.tTransferIn;
@@ -205,8 +213,11 @@ function buildBody(ev, box){
   if(o && o.type === 'order'){
     if(o.incoming){ row(rows, TX.client, o.client_name); row(rows, TX.phone, o.client_phone); }
     row(rows, TX.partner, o.partner);
+    if(o.items && o.items.length) row(rows, TX.nbItems, String(o.items.reduce(function(a, it){ return a + (num(it.q || it.qty) || 1); }, 0)));
     row(rows, TX.mode, o.mode === 'pickup' ? TX.pickup : (o.mode === 'delivery' ? TX.deliv : o.mode));
     row(rows, TX.address, o.address);
+    if(o.scheduled_for) row(rows, TX.sched, when(o.scheduled_for));
+    row(rows, TX.driver, o.driver);
     if(num(o.subtotal)) row(rows, TX.subtotal, money(o.subtotal));
     if(num(o.service_fee)) row(rows, TX.service, money(o.service_fee));
     if(num(o.delivery_fee)) row(rows, TX.delivery, money(o.delivery_fee));
