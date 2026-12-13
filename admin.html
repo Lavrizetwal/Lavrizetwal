@@ -1191,6 +1191,12 @@ tbody tr:last-child td{border-bottom:none}
 .drop .ic{color:var(--gold);margin:0 auto 10px}
 .drop p{font-size:.82rem;color:var(--text-3)}
 .drop small{font-size:.7rem;color:var(--muted-2)}
+.pgrid{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.pgrid .pg{position:relative;width:84px;height:84px;border-radius:var(--r-sm);overflow:hidden;border:2px solid var(--line-strong);background:var(--bg-deep)}
+.pgrid .pg.cover{border-color:var(--gold)}
+.pgrid .pg img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
+.pgrid .pg .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:15px;line-height:22px;cursor:pointer;padding:0}
+.pgrid .pg .c{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;font-size:.6rem;text-align:center;padding:2px 0}
 .drop-preview{width:100%;max-height:220px;object-fit:cover;border-radius:var(--r-sm);display:none;margin-top:12px}
 
 /* Modals */
@@ -1641,12 +1647,12 @@ tbody tr:last-child td{border-bottom:none}
           <div class="field">
             <label for="product-img-file">Photo</label>
             <div class="drop" id="upload-area">
-              <input type="file" id="product-img-file" accept="image/*" onchange="handleImageSelect(event)" aria-label="Choisir une photo">
+              <input type="file" id="product-img-file" accept="image/*" multiple onchange="handleImageSelect(event)" aria-label="Choisir une ou plusieurs photos">
               <span data-icon="camera" data-size="lg"></span>
-              <p>Prendre une photo ou déposer un fichier</p>
-              <small>JPG, PNG ou WebP — 5 Mo maximum</small>
+              <p>Prendre des photos ou déposer des fichiers</p>
+              <small>JPG, PNG ou WebP — jusqu'à 8 photos, 5 Mo chacune. La première est la couverture.</small>
             </div>
-            <img id="img-preview" class="drop-preview" alt="Aperçu du produit">
+            <img id="img-preview" class="drop-preview" alt="Aperçu du produit" style="display:none!important"><div id="img-grid" class="pgrid"></div>
           </div>
           <div class="field"><label for="product-name">Nom du produit</label><input type="text" id="product-name" placeholder="Chemise blanche homme, taille L"></div>
           <div class="field"><label for="product-price">Prix en gourdes</label><input type="number" id="product-price" placeholder="1500" min="0" step="0.01" inputmode="decimal" oninput="updatePricePreview()"></div>
@@ -2854,7 +2860,7 @@ const ADMIN_EMAILS = ['mikenestorlive@gmail.com', 'schnaydernaderice1@gmail.com'
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let currentUser=null, allProducts=[], allWashRecords=[], currentImageFile=null;
+let currentUser=null, allProducts=[], allWashRecords=[], currentImageFile=null, currentImages=[];
 let scannedProductId=null, qrScanner=null, lastSavedProduct=null;
 let allSales=[], allOrders=[], allNotifications=[];
 let auth = null;
@@ -3571,18 +3577,31 @@ window.toggleAvailFields = ()=>{
   updatePricePreview();
 };
 window.handleImageSelect = (e)=>{
-  const file=e.target.files[0]; if(!file) return;
-  if(file.size>5*1024*1024){toast('Image trop lourde : 5 Mo maximum','error');return;}
-  currentImageFile=file;
-  const reader=new FileReader();
-  reader.onload=ev=>{
-    const p=document.getElementById('img-preview'); p.src=ev.target.result; p.style.display='block';
-    document.querySelector('#upload-area .ic')?.style.setProperty('display','none');
-    document.querySelector('#upload-area p')?.style.setProperty('display','none');
-    document.querySelector('#upload-area small')?.style.setProperty('display','none');
-  };
-  reader.readAsDataURL(file);
+  let files=Array.from((e.target&&e.target.files)||[]).filter(f=>/^image\//.test(f.type));
+  if(!files.length) return;
+  const room=8-currentImages.length;
+  if(files.length>room){ toast('8 photos maximum par produit','error'); files=files.slice(0,Math.max(room,0)); }
+  files.forEach(file=>{
+    if(file.size>5*1024*1024){toast('« '+file.name+' » est trop lourde : 5 Mo maximum','error');return;}
+    currentImages.push({file, url:URL.createObjectURL(file)});
+  });
+  currentImageFile=currentImages[0]?currentImages[0].file:null;
+  try{ if(e.target&&e.target.tagName==='INPUT') e.target.value=''; }catch(_){}
+  renderImgGrid();
 };
+function renderImgGrid(){
+  const g=document.getElementById('img-grid'); if(!g) return;
+  g.innerHTML=currentImages.map((x,i)=>'<div class="pg'+(i?'':' cover')+'"><img src="'+x.url+'" alt="Photo '+(i+1)+'" data-mk="'+i+'" title="'+(i?'Mettre en couverture':'Couverture')+'">'
+    +(i?'':'<span class="c">Couverture</span>')+'<button type="button" class="x" data-rm="'+i+'" aria-label="Retirer cette photo">×</button></div>').join('');
+  g.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click',()=>{
+    const i=+b.getAttribute('data-rm'); try{URL.revokeObjectURL(currentImages[i].url);}catch(_){}
+    currentImages.splice(i,1); currentImageFile=currentImages[0]?currentImages[0].file:null; renderImgGrid(); }));
+  g.querySelectorAll('[data-mk]').forEach(im=>im.addEventListener('click',()=>{
+    const i=+im.getAttribute('data-mk'); if(!i) return; const p=currentImages.splice(i,1)[0]; currentImages.unshift(p);
+    currentImageFile=currentImages[0].file; renderImgGrid(); }));
+  const hide=currentImages.length>0;
+  ['.ic','p','small'].forEach(q=>document.querySelector('#upload-area '+q)?.style.setProperty('display',hide?'none':''));
+}
 window.saveProduct = async ()=>{
   const g=id=>document.getElementById(id);
   const name=g('product-name')?.value.trim();
@@ -3605,17 +3624,19 @@ window.saveProduct = async ()=>{
 
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Enregistrement…';
   try{
-    let imageUrl=null;
-    if(currentImageFile){
-      const ext=currentImageFile.name.split('.').pop();
-      const path='products/'+Date.now()+'_'+Math.random().toString(36).slice(2)+'.'+ext;
-      const {error:upErr}=await db.storage.from('product-images').upload(path,currentImageFile,{cacheControl:'3600',upsert:false});
+    let imageUrl=null; const gallery=[];
+    for(let k=0;k<currentImages.length;k++){
+      const f=currentImages[k].file;
+      const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+      const path='products/'+Date.now()+'_'+k+'_'+Math.random().toString(36).slice(2)+'.'+ext;
+      const {error:upErr}=await db.storage.from('product-images').upload(path,f,{cacheControl:'3600',upsert:false});
       if(upErr) throw upErr;
-      imageUrl=db.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+      const u=db.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+      if(k===0) imageUrl=u; else gallery.push(u);
     }
     const status=(avail==='coming'||qty<=0)?'coming':'available';
     const {data,error}=await db.from('products').insert({
-      name, price, description:desc, image_url:imageUrl, status, category,
+      name, price, description:desc, image_url:imageUrl, gallery, status, category,
       stock_quantity:qty, colors, availability:avail,
       delay_days: avail==='coming'?delay:null,
       delivery_available: delivery==='yes',
@@ -3642,10 +3663,7 @@ window.saveProduct = async ()=>{
     if(g('price-preview-block')) g('price-preview-block').style.display='none';
     document.querySelectorAll('#color-checkboxes input').forEach(c=>{c.checked=false;c.closest('.chip').classList.remove('chip-gold');});
     if(g('field-delay')) g('field-delay').style.display='none';
-    const prev=g('img-preview'); if(prev) prev.style.display='none';
-    document.querySelector('#upload-area .ic')?.style.removeProperty('display');
-    document.querySelector('#upload-area p')?.style.removeProperty('display');
-    document.querySelector('#upload-area small')?.style.removeProperty('display');
+    currentImages.forEach(x=>{try{URL.revokeObjectURL(x.url);}catch(_){}}); currentImages=[]; renderImgGrid();
     currentImageFile=null; if(g('product-img-file')) g('product-img-file').value='';
 
     generateQRForProduct(data);
@@ -3773,7 +3791,8 @@ window.openProductModal=(id)=>{
   const qrUrl=SITE_URL+'/shop.html?p='+p.id;
   const row=(l,v)=>'<div><div style="font-size:.72rem;color:var(--muted);margin-bottom:3px">'+l+'</div><div style="font-size:.86rem;font-weight:500">'+v+'</div></div>';
   document.getElementById('modal-product-body').innerHTML=
-    (p.image_url?'<img src="'+escH(p.image_url)+'" alt="'+escH(p.name)+'" style="width:100%;max-height:230px;object-fit:cover;border-radius:var(--r-md);margin-bottom:18px">':'')
+    (p.image_url?'<img src="'+escH(p.image_url)+'" alt="'+escH(p.name)+'" style="width:100%;max-height:230px;object-fit:cover;border-radius:var(--r-md);margin-bottom:'+(Array.isArray(p.gallery)&&p.gallery.length?'8':'18')+'px">':'')
+    +(Array.isArray(p.gallery)&&p.gallery.length?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px">'+p.gallery.map(u=>'<img src="'+escH(u)+'" alt="" loading="lazy" style="width:64px;height:64px;object-fit:cover;border-radius:var(--r-sm)">').join('')+'</div>':'')
     +'<h4 style="font-size:1.05rem;margin-bottom:4px">'+escH(p.name)+'</h4>'
     +'<div class="money" style="font-size:1.6rem">'+fmtP(p.price)+' HTG</div>'
     +'<div style="margin:4px 0 18px">'+altCur(p.price)+'</div>'
@@ -7539,30 +7558,36 @@ function itemForm(x){
     +'<div class="quick-row" style="margin:var(--s4) 0">'
       +'<label class="chip" style="cursor:pointer"><input type="checkbox" id="i-av" '+(cur.available!==false?'checked':'')+'> Disponible</label>'
     +'</div>'
-    +'<div class="field"><label>Photo</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'
-      +'<div class="it-im" style="width:70px;height:70px" id="i-prev">'
-        +(cur.image_url?'<img src="'+escH(cur.image_url)+'" alt="">':'<span data-icon="camera" data-size="sm"></span>')+'</div>'
-      +'<button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'i-file\').click()">'+icon('camera','sm')+' Choisir</button>'
-      +'<input type="file" id="i-file" accept="image/*" hidden onchange="itemPickImg(this)">'
-    +'</div></div>'
+    +'<div class="field"><label>Photos (8 maximum, la première est la couverture)</label><div id="i-prev" class="pgrid"></div>'
+      +'<div style="margin-top:10px"><button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById(\'i-file\').click()">'+icon('camera','sm')+' Ajouter des photos</button>'
+      +'<input type="file" id="i-file" accept="image/*" multiple hidden onchange="itemPickImg(this)"></div>'
+    +'</div>'
     +'<div class="mv-b" style="margin-top:var(--s5)">'
       +'<button class="btn btn-gold btn-sm" onclick="saveItem(\''+escH(cur.id||'')+'\')">'+icon('check','sm')+' Enregistrer</button>'
       +'<button class="btn btn-quiet btn-sm" onclick="renderItems()">Annuler</button>'
     +'</div>';
-  window._itemImg=cur.image_url||null;
+  window._itemImgs=[cur.image_url].concat(Array.isArray(cur.gallery)?cur.gallery:[]).filter(u=>typeof u==='string'&&/^https?:\/\//.test(u));
+  itemImgGrid();
   paintIcons();
 }
+function itemImgGrid(){
+  const g=document.getElementById('i-prev'); if(!g) return;
+  const a=window._itemImgs||[];
+  g.innerHTML=a.map((u,i)=>'<div class="pg'+(i?'':' cover')+'"><img src="'+escH(u)+'" alt="Photo '+(i+1)+'" data-mk="'+i+'">'
+    +(i?'':'<span class="c">Couverture</span>')+'<button type="button" class="x" data-rm="'+i+'" aria-label="Retirer">×</button></div>').join('');
+  g.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click',()=>{ a.splice(+b.getAttribute('data-rm'),1); itemImgGrid(); }));
+  g.querySelectorAll('[data-mk]').forEach(im=>im.addEventListener('click',()=>{ const i=+im.getAttribute('data-mk'); if(!i) return; a.unshift(a.splice(i,1)[0]); itemImgGrid(); }));
+}
 window.itemPickImg=async(inp)=>{
-  const f=inp.files&&inp.files[0]; if(!f) return;
-  try{
-    toast('Compression…','info');
-    const up=await uploadSiteImage(f,'items',900);
-    const url=up.url;                /* uploadSiteImage renvoie {url,size} */
-    window._itemImg=url;
-    document.getElementById('i-prev').innerHTML='<img src="'+escH(url)+'" alt="">';
-    toast('Photo prête','success');
-  }catch(e){ toast('Envoi impossible : '+rlsHint(e),'error'); }
-  inp.value='';
+  let files=Array.from(inp.files||[]); inp.value=''; if(!files.length) return;
+  const a=window._itemImgs=window._itemImgs||[];
+  if(files.length>8-a.length){ toast('8 photos maximum','error'); files=files.slice(0,Math.max(8-a.length,0)); }
+  toast('Compression…','info');
+  for(const f of files){
+    try{ const up=await uploadSiteImage(f,'items',900); a.push(up.url); itemImgGrid(); }
+    catch(e){ toast('Envoi impossible : '+rlsHint(e),'error'); }
+  }
+  if(files.length) toast('Photos prêtes','success');
 };
 window.saveItem=async(id)=>{
   const g=i=>document.getElementById(i);
@@ -7572,7 +7597,7 @@ window.saveItem=async(id)=>{
     category:(g('i-cat').value||'').trim()||null,
     description:(g('i-desc').value||'').trim()||null,
     position:parseInt(g('i-pos').value,10)||0,
-    available:g('i-av').checked, image_url:window._itemImg||null,
+    available:g('i-av').checked, image_url:(window._itemImgs||[])[0]||null, gallery:(window._itemImgs||[]).slice(1),
     status:'approved'
   };
   if(!row.name){ toast('Donnez un nom à l\'article','error'); return; }
@@ -9823,11 +9848,7 @@ if(uploadArea){
   uploadArea.addEventListener('dragleave',()=>uploadArea.classList.remove('over'));
   uploadArea.addEventListener('drop',e=>{
     e.preventDefault(); uploadArea.classList.remove('over');
-    const file=e.dataTransfer.files[0];
-    if(file&&file.type.startsWith('image/')){
-      document.getElementById('product-img-file').files=e.dataTransfer.files;
-      handleImageSelect({target:{files:[file]}});
-    }
+    handleImageSelect({target:{files:e.dataTransfer.files}});
   });
 }
 

@@ -7012,6 +7012,8 @@ function renderMyItems(){
           .map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>'
     + '</div>'
     + '<div class="fld"><label for="sp-d">Ti deskripsyon</label><input type="text" id="sp-d" placeholder="Ak vyann bèf"></div>'
+    + '<div class="fld"><label>Foto yo (8 maksimòm — premye a se kouvèti a)</label><div id="sp-ph" style="display:flex;flex-wrap:wrap;gap:8px"></div>'
+      + '<button type="button" class="btn btn-o" id="sp-addph" style="margin-top:8px">+ Ajoute foto</button><input type="file" id="sp-file" accept="image/*" multiple hidden></div>'
     + '<div class="fld"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="sp-auto" style="margin-top:4px"><span>Aksepte vant atik sa a otomatikman<br><small style="font-weight:400">Si ou pa koche l, ou dwe konfime chak kòmand anvan yon chofè ka pran l.</small></span></label></div>'
     + '<button class="btn btn-g" id="sp-add" style="width:100%">Pwopoze atik sa</button>'
     + '<div class="side-s" style="margin:20px 0 10px">' + spItems.length + ' atik</div>'
@@ -7034,6 +7036,17 @@ function renderMyItems(){
     paintRole(); loadMyItems().then(renderMyItems);
   });
   $('#sp-add').addEventListener('click', addMyItem);
+  spPh = []; spPhotos();
+  $('#sp-addph').addEventListener('click', function(){ $('#sp-file').click(); });
+  $('#sp-file').addEventListener('change', async function(){
+    var files = Array.prototype.slice.call(this.files || []); this.value = '';
+    var room = 8 - spPh.length; if(files.length > room){ toast('8 foto maksimòm'); files = files.slice(0, Math.max(room, 0)); }
+    for(var i = 0; i < files.length; i++){
+      try{ var b = await spCompress(files[i]); spPh.push({ blob:b, url:URL.createObjectURL(b) }); }
+      catch(e){ toast('Yon foto pa t ka li — eseye yon lòt'); }
+    }
+    spPhotos();
+  });
   document.querySelectorAll('[data-sp-av]').forEach(function(b){
     b.addEventListener('click', async function(){
       var id = b.getAttribute('data-sp-av'), x = spItems.filter(function(i){ return i.id === id; })[0]; if(!x) return;
@@ -7113,7 +7126,40 @@ async function paintSpExtra(){
     paintSpExtra();
   });
 }
-var spContracts = [];
+var spContracts = [], spPh = [];
+function spPhotos(){
+  var box = $('#sp-ph'); if(!box) return;
+  box.innerHTML = spPh.map(function(p, i){
+    return '<div style="position:relative;width:76px;height:76px;border-radius:9px;overflow:hidden;border:2px solid ' + (i ? 'rgba(255,255,255,.25)' : '#FFD700') + '">'
+      + '<img src="' + esc(p.url) + '" alt="" data-mk="' + i + '" style="width:100%;height:100%;object-fit:cover;display:block">'
+      + (i ? '' : '<span style="position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;font-size:10px;text-align:center">Kouvèti</span>')
+      + '<button type="button" data-rm="' + i + '" aria-label="Retire" style="position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:15px;line-height:22px;padding:0;cursor:pointer">×</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-rm]').forEach(function(b){ b.addEventListener('click', function(){
+    var i = parseInt(b.getAttribute('data-rm'), 10); try{ URL.revokeObjectURL(spPh[i].url); }catch(e){} spPh.splice(i, 1); spPhotos(); }); });
+  box.querySelectorAll('[data-mk]').forEach(function(im){ im.addEventListener('click', function(){
+    var i = parseInt(im.getAttribute('data-mk'), 10); if(!i) return; spPh.unshift(spPh.splice(i, 1)[0]); spPhotos(); }); });
+  var a = $('#sp-addph'); if(a) a.style.display = spPh.length >= 8 ? 'none' : '';
+}
+function spCompress(file){
+  return new Promise(function(res, rej){
+    if(file.size > 25 * 1024 * 1024) return rej(new Error('big'));
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function(){
+      var w = im.naturalWidth, h = im.naturalHeight; if(!w || !h){ URL.revokeObjectURL(url); return rej(new Error('decode')); }
+      var k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      var cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); cx.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function(b){
+        if(!b) return rej(new Error('blob'));
+        if(b.size > 1500000) c.toBlob(function(b2){ res(b2 || b); }, 'image/jpeg', 0.7); else res(b);
+      }, 'image/jpeg', 0.82);
+    };
+    im.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('decode')); };
+    im.src = url;
+  });
+}
 async function addMyItem(){
   var n = ($('#sp-n').value||'').trim();
   if(!n){ toast('Ekri non atik la'); return; }
@@ -7127,13 +7173,26 @@ async function addMyItem(){
     position: spItems.length + 1
   };
   var btn = $('#sp-add'); btn.disabled = true;
+  var uploaded = [];
   try{
+    if(spPh.length){
+      var urls = [], stamp = Date.now(), uid = (window._me && window._me.uid) || 'x';
+      for(var i = 0; i < spPh.length; i++){
+        var path = uid + '/' + spPartner.id + '/' + stamp + '-' + i + '.jpg';
+        var up = await sb.storage.from('partner-items').upload(path, spPh[i].blob, { contentType:'image/jpeg', cacheControl:'31536000' });
+        if(up.error) throw up.error;
+        uploaded.push(path); urls.push(sb.storage.from('partner-items').getPublicUrl(path).data.publicUrl);
+      }
+      row.image_url = urls[0]; row.gallery = urls.slice(1);
+    }
     var r = await sb.from('partner_items').insert(row).select();
     if(r.error) throw r.error;
+    spPh.forEach(function(p){ try{ URL.revokeObjectURL(p.url); }catch(e){} }); spPh = [];
     spItems.push((r.data && r.data[0]) || row);
     renderMyItems();
     toast('Voye — yon administratè ap gade l');
-  }catch(e){ toast(/contrat_requis/.test(String((e&&e.message)||'')) ? 'Siyen kontra patnè a anvan w pibliye yon atik' : 'Nou pa ka voye l kounye a'); }
+  }catch(e){ if(uploaded.length) try{ await sb.storage.from('partner-items').remove(uploaded); }catch(_){}
+    toast(/contrat_requis/.test(String((e&&e.message)||'')) ? 'Siyen kontra patnè a anvan w pibliye yon atik' : 'Nou pa ka voye l kounye a'); }
   btn.disabled = false;
 }
 

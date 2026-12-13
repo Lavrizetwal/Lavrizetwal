@@ -3317,9 +3317,18 @@ function openDetail(id){
   openId = id; viewedAdd('p:'+p.id);
   var s = stateOf(p), d = s==='coming'?daysLeft(p):null;
   var url = CONFIG.site + '/shop.html?p=' + p.id;
-  $('#d-vis').innerHTML = p.image_url
-    ? '<img src="'+esc(p.image_url)+'" alt="'+esc(p.name||'')+'">'
+  var pimgs = [p.image_url].concat(Array.isArray(p.gallery) ? p.gallery : []).map(function(u){ return /^https:\/\/[^\s"'<>]+$/i.test(u || '') ? u : ''; }).filter(function(u, i, a){ return u && a.indexOf(u) === i; });
+  $('#d-vis').innerHTML = pimgs.length
+    ? '<img id="pg-main" src="'+esc(pimgs[0])+'" alt="'+esc(p.name||'')+'">'
+      + (pimgs.length > 1 ? '<div class="pg-ths">' + pimgs.map(function(u, i){
+          return '<button type="button" class="pg-th' + (i ? '' : ' on') + '" data-i="' + i + '" aria-label="Foto ' + (i + 1) + '"><img src="' + esc(u) + '" alt=""></button>'; }).join('') + '</div>' : '')
     : ICON_BOX.replace('class="none"','class="none" style="width:74px;height:74px"');
+  $$('#d-vis .pg-th').forEach(function(b){
+    b.addEventListener('click', function(){
+      $('#pg-main').src = pimgs[parseInt(b.getAttribute('data-i'), 10)];
+      $$('#d-vis .pg-th').forEach(function(o){ o.classList.toggle('on', o === b); });
+    });
+  });
 
   var badge = s==='ok'? '<span class="pc-st st-ok" style="position:static">Disponib</span>'
             : s==='out'? '<span class="pc-st st-out" style="position:static">Annatant</span>'
