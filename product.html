@@ -54,6 +54,10 @@
       aspect-ratio:1;position:relative;
     }
     .product-img-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+    .pthumbs{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px;overflow-x:auto;z-index:2}
+    .pth{flex:none;width:48px;height:48px;border-radius:8px;border:2px solid rgba(255,255,255,.7);padding:0;overflow:hidden;cursor:pointer;opacity:.8;background:#000}
+    .pth.on{border-color:#FFD700;opacity:1}
+    .pth img{width:100%!important;height:100%!important;object-fit:cover;display:block}
     .product-img-placeholder{
       width:100%;height:100%;display:flex;align-items:center;justify-content:center;
       font-size:5rem;background:var(--surface);
@@ -270,9 +274,11 @@ function renderProduct(p) {
       <!-- IMAGE -->
       <div class="product-img-wrap">
         ${p.image_url
-          ? `<img src="${escHtml(p.image_url)}" alt="${escHtml(p.name)}" loading="eager">`
+          ? `<img id="pmain" src="${escHtml(p.image_url)}" alt="${escHtml(p.name)}" loading="eager">`
           : '<div class="product-img-placeholder">📦</div>'
         }
+        ${(()=>{ const gl=[p.image_url].concat(Array.isArray(p.gallery)?p.gallery:[]).filter((u,i,a)=>typeof u==='string'&&/^https:\/\/[^\s"'<>]+$/i.test(u)&&a.indexOf(u)===i);
+          return gl.length>1 ? '<div class="pthumbs">'+gl.map((u,i)=>`<button type="button" class="pth${i?'':' on'}" data-u="${escHtml(u)}" aria-label="Photo ${i+1}"><img src="${escHtml(u)}" alt=""></button>`).join('')+'</div>' : ''; })()}
         ${isSold ? '<div class="sold-overlay">VENDU</div>' : ''}
       </div>
 
@@ -336,6 +342,10 @@ function renderProduct(p) {
   document.getElementById('skeleton-loader').style.display = 'none';
   const content = document.getElementById('product-content');
   content.innerHTML = html;
+  document.querySelectorAll('.pth').forEach(b=>b.addEventListener('click',()=>{
+    const m=document.getElementById('pmain'); if(m) m.src=b.getAttribute('data-u');
+    document.querySelectorAll('.pth').forEach(o=>o.classList.toggle('on',o===b));
+  }));
   content.style.display = 'block';
 }
 
