@@ -2026,6 +2026,7 @@ header.hero{background:transparent!important}
       <div class="fld"><label for="sm-desc">Deskripsyon <span class="rq-opt">(si w vle)</span></label><textarea id="sm-desc" maxlength="1500" rows="3" placeholder="Koulè, gwosè, eta, sa ki enkli…"></textarea></div>
       <div class="fld"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="sm-auto" style="margin-top:4px"><span>Aksepte vant pwodwi sa a otomatikman<br><small style="font-weight:400">Si ou pa koche l, ou dwe konfime chak kòmand : kliyan an ap tann konfimasyon w anvan yon chofè ka pran l.</small></span></label></div>
       <button class="btn btn-g" id="sm-go" type="button">Pibliye</button>
+      <button class="btn" id="sm-cancel" type="button" style="display:none;width:100%;margin-top:8px">Anile modifikasyon an</button>
       <div class="sm-res" id="sm-res" role="status" aria-live="polite"></div>
     </div>
     <div id="sm-list" style="display:none"></div>
@@ -3167,7 +3168,7 @@ function smPhotos(){
       + (i ? '' : '<span class="c">Kouvèti</span>') + '<button type="button" class="x" data-rm="' + i + '" aria-label="Retire foto a">×</button></div>';
   }).join('') + (SM.photos.length < 8 ? '<button type="button" class="sm-add" id="sm-addph" aria-label="Ajoute foto">+</button>' : '');
   $$('#sm-photos [data-rm]').forEach(function(b){ b.addEventListener('click', function(){
-    var i = parseInt(b.getAttribute('data-rm'), 10); try{ URL.revokeObjectURL(SM.photos[i].url); }catch(e){} SM.photos.splice(i, 1); smPhotos(); }); });
+    var i = parseInt(b.getAttribute('data-rm'), 10); try{ if(SM.photos[i].blob) URL.revokeObjectURL(SM.photos[i].url); }catch(e){} SM.photos.splice(i, 1); smPhotos(); }); });
   $$('#sm-photos [data-mk]').forEach(function(im){ im.addEventListener('click', function(){
     var i = parseInt(im.getAttribute('data-mk'), 10); if(!i) return; var p = SM.photos.splice(i, 1)[0]; SM.photos.unshift(p); smPhotos(); }); });
   var a = $('#sm-addph'); if(a) a.addEventListener('click', function(){ $('#sm-file').click(); });
@@ -3190,6 +3191,25 @@ async function smModerate(itemId){
     if(!r.ok) return null; return await r.json();
   }catch(e){ return null; }
 }
+function smFill(x, edit){
+  SM.photos.forEach(function(p){ if(p.blob) try{ URL.revokeObjectURL(p.url); }catch(e){} });
+  SM.editId = edit ? x.id : null;
+  SM.orig = edit ? [x.image_url].concat(Array.isArray(x.gallery) ? x.gallery : []).filter(function(u){ return smPath(u); }) : [];
+  SM.photos = edit ? SM.orig.map(function(u){ return { url:u, remote:true }; }) : [];
+  $('#sm-name').value = x.name || ''; $('#sm-price').value = x.price || ''; $('#sm-cat').value = x.category || ''; $('#sm-desc').value = x.description || '';
+  smPhotos(); smTab('new');
+  $('#sm-go').textContent = edit ? 'Anrejistre chanjman yo' : 'Pibliye';
+  $('#sm-cancel').style.display = edit ? '' : 'none';
+  $('#sm-res').textContent = edit ? 'Si w chanje foto, non, pri oswa deskripsyon, IA ap verifye pwodwi a ankò anvan li parèt.' : 'Kopi a pare : chanje sa w bezwen, ajoute foto epi pibliye.';
+  try{ $('#sm-name').scrollIntoView({ block:'center' }); }catch(e){}
+}
+function smReset(){
+  SM.editId = null; SM.orig = [];
+  SM.photos.forEach(function(p){ if(p.blob) try{ URL.revokeObjectURL(p.url); }catch(e){} });
+  SM.photos = []; ['#sm-name', '#sm-price', '#sm-desc'].forEach(function(k){ $(k).value = ''; }); smPhotos();
+  $('#sm-go').textContent = 'Pibliye'; $('#sm-cancel').style.display = 'none';
+}
+$('#sm-cancel').addEventListener('click', function(){ smReset(); $('#sm-res').textContent = ''; smTab('list'); });
 async function smSubmit(){
   if(SM.busy) return;
   if(!sb || !window._me){ toast('Konekte anvan'); return; }
@@ -3203,30 +3223,40 @@ async function smSubmit(){
   try{
     var urls = [], stamp = Date.now();
     for(var i = 0; i < SM.photos.length; i++){
+      if(SM.photos[i].remote){ urls.push(SM.photos[i].url); continue; }
       var path = window._me.uid + '/' + pid + '/' + stamp + '-' + i + '.jpg';
       var up = await sb.storage.from('partner-items').upload(path, SM.photos[i].blob, { contentType:'image/jpeg', cacheControl:'31536000' });
       if(up.error) throw up.error;
       uploaded.push(path); urls.push(sb.storage.from('partner-items').getPublicUrl(path).data.publicUrl);
     }
     btn.textContent = 'K ap anrejistre…';
-    var ins = await sb.from('partner_items').insert({ partner_id:pid, name:name, price:price, category:cat || null, description:desc || null,
-      image_url:urls[0], gallery:urls.slice(1), available:true, auto_accept:!!($('#sm-auto') && $('#sm-auto').checked), position:SM.items.length + 1 }).select('id').single();
-    if(ins.error) throw ins.error;
+    var ins, wasEdit = !!SM.editId;
+    if(wasEdit){
+      ins = await sb.from('partner_items').update({ name:name, price:price, category:cat || null, description:desc || null,
+        image_url:urls[0], gallery:urls.slice(1), auto_accept:!!($('#sm-auto') && $('#sm-auto').checked) }).eq('id', SM.editId).select('id').single();
+      if(ins.error) throw ins.error;
+      var gone = (SM.orig || []).filter(function(u){ return urls.indexOf(u) < 0; }).map(smPath).filter(Boolean);
+      if(gone.length) try{ await sb.storage.from('partner-items').remove(gone); }catch(_){}
+    } else {
+      ins = await sb.from('partner_items').insert({ partner_id:pid, name:name, price:price, category:cat || null, description:desc || null,
+        image_url:urls[0], gallery:urls.slice(1), available:true, auto_accept:!!($('#sm-auto') && $('#sm-auto').checked), position:SM.items.length + 1 }).select('id').single();
+      if(ins.error) throw ins.error;
+    }
     btn.textContent = 'IA ap verifye…';
     var m = await smModerate(ins.data.id);
     res.textContent = (m && m.published) ? 'Pwodwi a pibliye ! Li parèt nan Shop kounye a.'
       : (m && m.ai_status === 'ok') ? 'Pwodwi a bon. Administratè a ap konfime l anvan li parèt.'
       : 'Pwodwi a voye. Administratè a ap verifye l anvan li parèt nan Shop.';
     toast(m && m.published ? 'Pwodwi a pibliye' : 'Pwodwi a voye');
-    SM.photos.forEach(function(p){ try{ URL.revokeObjectURL(p.url); }catch(e){} });
-    SM.photos = []; ['#sm-name', '#sm-price', '#sm-cat', '#sm-desc'].forEach(function(k){ $(k).value = ''; }); smPhotos();
+    smReset();   /* la catégorie reste : on enchaîne les ajouts */
+    if(wasEdit) smTab('list');
     if(m && m.published) loadMarketItems();
   }catch(e){
     if(uploaded.length) try{ await sb.storage.from('partner-items').remove(uploaded); }catch(_){}
     var msg = String((e && e.message) || '');
     res.textContent = /contrat_requis/.test(msg) ? 'Siyen kontra patnè a anvan w pibliye yon pwodwi (nan Espas patnè).' : /prix_invalide/.test(msg) ? 'Pri a pa bon.' : /nom_invalide/.test(msg) ? 'Non an pa bon.' : /row-level|policy/i.test(msg) ? 'Kont ou pa otorize pou magazen sa a.' : 'Pa t mache — eseye ankò.';
   }
-  SM.busy = false; btn.disabled = false; btn.textContent = 'Pibliye';
+  SM.busy = false; btn.disabled = false; btn.textContent = SM.editId ? 'Anrejistre chanjman yo' : 'Pibliye';
 }
 /* « 45 min », « 2 è », « 3 jou » → minutes (0 = maintenant) ; null si illisible */
 function parseDelay(s){
@@ -3239,7 +3269,7 @@ async function smLoad(){
   var box = $('#sm-list'), pid = $('#sm-pk').value || SM.cur;
   box.innerHTML = '<p class="pd-note">K ap chaje…</p>';
   try{
-    var r = await sb.from('partner_items').select('id,name,price,category,image_url,gallery,status,available,available_at,ai_status,admin_note,created_at,review_kind,age_min,blurred,spot_until')
+    var r = await sb.from('partner_items').select('id,name,price,category,description,image_url,gallery,status,available,available_at,ai_status,admin_note,created_at,review_kind,age_min,blurred,spot_until')
       .eq('partner_id', pid).order('created_at', { ascending:false }).limit(100);
     if(r.error) throw r.error; SM.items = r.data || [];
   }catch(e){ box.innerHTML = '<p class="pd-note">Pa t ka chaje pwodwi yo.</p>'; return; }
@@ -3255,7 +3285,7 @@ async function smLoad(){
       + (x.status === 'rejected' && x.admin_note ? '<br><span>' + esc(x.admin_note) + '</span>' : '')
       + '<div class="ac">'
         + (x.status === 'approved' ? '<button type="button" data-a="toggle">' + (x.available ? 'Pa disponib…' : 'Disponib kounye a') + '</button>' + (!x.available ? '<button type="button" data-a="eta">Chanje delè a</button>' : '') : '')
-        + (x.status === 'approved' && x.available ? '<button type="button" data-a="spot">' + (isSpot(x) ? 'Retire ofri jou a' : 'Mete l ofri jou a (24 è)') + '</button>' : '') + '<button type="button" data-a="price">Chanje pri</button><button type="button" data-a="del">Efase</button></div></div></div>';
+        + (x.status === 'approved' && x.available ? '<button type="button" data-a="spot">' + (isSpot(x) ? 'Retire ofri jou a' : 'Mete l ofri jou a (24 è)') + '</button>' : '') + '<button type="button" data-a="edit">Modifye</button><button type="button" data-a="dup">Kopye</button><button type="button" data-a="price">Chanje pri</button><button type="button" data-a="del">Efase</button></div></div></div>';
   }).join('');
 }
 $('#sm-list').addEventListener('click', async function(ev){
@@ -3282,6 +3312,8 @@ $('#sm-list').addEventListener('click', async function(ev){
       var on = !isSpot(x), rs = await sb.rpc('partner_item_spot', { p_item:id, p_on:on });
       if(rs.error || !(rs.data && rs.data.ok)){ toast(rs.data && rs.data.error === 'not_public' ? 'Atik la dwe pibliye epi disponib' : 'Pa t mache — eseye ankò'); return; }
       toast(on ? 'Atik la se ofri jou a pou 24 è' : 'Ofri jou a retire'); loadMarketItems();
+    } else if(a === 'edit' || a === 'dup'){
+      smFill(x, a === 'edit'); return;
     } else if(a === 'price'){
       var v = parseFloat(prompt('Nouvo pri (HTG) :', x.price)); if(!(v > 0)) return;
       var r2 = await sb.from('partner_items').update({ price:v }).eq('id', id); if(r2.error) throw r2.error;

@@ -3786,6 +3786,77 @@ window.deleteProduct=async(id)=>{
   if(error){toast('Suppression impossible : '+error.message,'error');return;}
   toast('Produit supprimé','info'); closeModal('product-modal'); await loadProducts();
 };
+/* ── Modifier / dupliquer un produit existant ── */
+let epImgs=[], epId=null;
+function epGrid(){
+  const g=document.getElementById('ep-grid'); if(!g) return;
+  g.innerHTML=epImgs.map((x,i)=>'<div class="pg'+(i?'':' cover')+'"><img src="'+escH(x.url)+'" alt="Photo '+(i+1)+'" data-mk="'+i+'">'
+    +(i?'':'<span class="c">Couverture</span>')+'<button type="button" class="x" data-rm="'+i+'" aria-label="Retirer">×</button></div>').join('');
+  g.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click',()=>{ epImgs.splice(+b.getAttribute('data-rm'),1); epGrid(); }));
+  g.querySelectorAll('[data-mk]').forEach(im=>im.addEventListener('click',()=>{ const i=+im.getAttribute('data-mk'); if(i){ epImgs.unshift(epImgs.splice(i,1)[0]); epGrid(); } }));
+}
+window.epPick=(inp)=>{
+  let files=Array.from(inp.files||[]).filter(f=>/^image\//.test(f.type)); inp.value='';
+  if(files.length>8-epImgs.length){ toast('8 photos maximum par produit','error'); files=files.slice(0,Math.max(8-epImgs.length,0)); }
+  files.forEach(f=>{ if(f.size>5*1024*1024){toast('« '+f.name+' » est trop lourde : 5 Mo maximum','error');return;} epImgs.push({file:f,url:URL.createObjectURL(f)}); });
+  epGrid();
+};
+window.editProductForm=(id)=>{
+  const p=allProducts.find(x=>x.id===id); if(!p) return; epId=id;
+  epImgs=[p.image_url].concat(Array.isArray(p.gallery)?p.gallery:[]).filter(u=>typeof u==='string'&&/^https?:\/\//.test(u)).map(u=>({url:u,remote:true}));
+  const cats=['Vêtements','Chaussures','Aliments','Électroniques','Maison','Beauté & Soins','Sport','Accessoires'];
+  if(p.category&&!cats.includes(p.category)) cats.unshift(p.category);
+  document.getElementById('modal-product-body').innerHTML=
+    '<div class="field"><label>Photos (8 maximum, la première est la couverture)</label><div id="ep-grid" class="pgrid"></div>'
+    +'<div style="margin-top:10px"><button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById(\'ep-file\').click()">'+icon('camera','sm')+' Ajouter des photos</button>'
+    +'<input type="file" id="ep-file" accept="image/*" multiple hidden onchange="epPick(this)"></div></div>'
+    +'<div class="field"><label for="ep-name">Nom</label><input type="text" id="ep-name" value="'+escH(p.name||'')+'"></div>'
+    +'<div class="field"><label for="ep-price">Prix en gourdes</label><input type="number" id="ep-price" min="0" step="0.01" value="'+(p.price??'')+'"></div>'
+    +'<div class="field"><label for="ep-cat">Catégorie</label><select id="ep-cat">'+cats.map(c=>'<option value="'+escH(c)+'"'+(c===p.category?' selected':'')+'>'+escH(c)+'</option>').join('')+'</select></div>'
+    +'<div class="field"><label for="ep-qty">Stock</label><input type="number" id="ep-qty" min="0" value="'+(p.stock_quantity??0)+'"></div>'
+    +'<div class="field"><label for="ep-desc">Description</label><textarea id="ep-desc">'+escH(p.description||'')+'</textarea></div>';
+  document.getElementById('modal-product-actions').innerHTML=
+    '<button class="btn btn-gold" id="ep-save" onclick="saveProductEdit()">'+icon('check','sm')+' Enregistrer</button>'
+    +'<button class="btn btn-ghost" onclick="openProductModal(\''+id+'\')">Annuler</button>';
+  epGrid(); paintIcons();
+};
+window.saveProductEdit=async()=>{
+  const g=i=>document.getElementById(i), p=allProducts.find(x=>x.id===epId); if(!p) return;
+  const name=(g('ep-name').value||'').trim(), price=parseFloat(g('ep-price').value);
+  if(!name){toast('Donnez un nom au produit','error');return;}
+  if(isNaN(price)||price<0){toast('Indiquez un prix valide','error');return;}
+  const btn=g('ep-save'); btn.disabled=true;
+  try{
+    const urls=[];
+    for(let k=0;k<epImgs.length;k++){
+      const x=epImgs[k];
+      if(x.remote){ urls.push(x.url); continue; }
+      const ext=(x.file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+      const path='products/'+Date.now()+'_'+k+'_'+Math.random().toString(36).slice(2)+'.'+ext;
+      const {error:upErr}=await db.storage.from('product-images').upload(path,x.file,{cacheControl:'3600',upsert:false});
+      if(upErr) throw upErr;
+      urls.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);
+    }
+    const qty=Math.max(0,parseInt(g('ep-qty').value)||0);
+    const patch={name,price,description:(g('ep-desc').value||'').trim(),category:g('ep-cat').value,stock_quantity:qty,
+      image_url:urls[0]||null,gallery:urls.slice(1),updated_at:new Date().toISOString()};
+    if(p.status!=='sold'&&p.availability!=='coming') patch.status=qty>0?'available':'coming';
+    const {error}=await db.from('products').update(patch).eq('id',epId);
+    if(error) throw error;
+    toast('Produit mis à jour','success');
+    await loadProducts(); openProductModal(epId);
+  }catch(e){ toast('Enregistrement impossible : '+rlsHint(e),'error'); btn.disabled=false; }
+};
+window.dupProduct=async(id)=>{
+  const p=allProducts.find(x=>x.id===id); if(!p) return;
+  closeModal('product-modal');
+  const g=i=>document.getElementById(i), set=(i,v)=>{const el=g(i); if(el) el.value=v;};
+  set('product-name',p.name||''); set('product-price',p.price??''); set('product-desc',p.description||'');
+  set('product-category',p.category||''); set('product-qty',p.stock_quantity||1);
+  try{ switchTab('add'); }catch(_){}
+  toast('Copie prête : ajoutez les photos et enregistrez','info');
+  g('product-name')?.scrollIntoView({block:'center'});
+};
 window.openProductModal=(id)=>{
   const p=allProducts.find(x=>x.id===id); if(!p) return;
   const qrUrl=SITE_URL+'/shop.html?p='+p.id;
@@ -3811,7 +3882,9 @@ window.openProductModal=(id)=>{
       +'<div class="num" style="font-size:.68rem;color:var(--muted);margin-top:8px;word-break:break-all">'+qrUrl+'</div></div>'
     +'<div class="num" style="font-size:.68rem;color:var(--muted-2);margin-top:12px">Créé le '+new Date(p.created_at).toLocaleString('fr-FR')+'</div>';
   document.getElementById('modal-product-actions').innerHTML=
-    '<button class="btn btn-ghost" onclick="showQRForProduct(\''+p.id+'\');closeModal(\'product-modal\')">'+icon('qr','sm')+' QR</button>'
+    '<button class="btn btn-ghost" onclick="editProductForm(\''+p.id+'\')">Modifier</button>'
+    +'<button class="btn btn-ghost" onclick="dupProduct(\''+p.id+'\')">'+icon('plus','sm')+' Dupliquer</button>'
+    +'<button class="btn btn-ghost" onclick="showQRForProduct(\''+p.id+'\');closeModal(\'product-modal\')">'+icon('qr','sm')+' QR</button>'
     +(p.status!=='sold'?'<button class="btn btn-gold" onclick="openSellQtyModal(\''+p.id+'\');closeModal(\'product-modal\')">'+icon('coins','sm')+' Vendre</button>':'')
     +'<button class="btn btn-bad" onclick="deleteProduct(\''+p.id+'\')">'+icon('trash','sm')+'</button>';
   openOverlay('product-modal');
