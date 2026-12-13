@@ -7013,9 +7013,11 @@ function renderMyItems(){
     + '</div>'
     + '<div class="fld"><label for="sp-d">Ti deskripsyon</label><input type="text" id="sp-d" placeholder="Ak vyann bèf"></div>'
     + '<div class="fld"><label>Foto yo (8 maksimòm — premye a se kouvèti a)</label><div id="sp-ph" style="display:flex;flex-wrap:wrap;gap:8px"></div>'
-      + '<button type="button" class="btn btn-o" id="sp-addph" style="margin-top:8px">+ Ajoute foto</button><input type="file" id="sp-file" accept="image/*" multiple hidden></div>'
+      + '<button type="button" class="btn btn-o" id="sp-addph" style="margin-top:8px">+ Ajoute foto</button><input type="file" id="sp-file" accept="image/*" multiple hidden>'
+      + '<div id="sp-aihint" class="side-s" style="margin-top:8px" role="status"></div></div>'
     + '<div class="fld"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="sp-auto" style="margin-top:4px"><span>Aksepte vant atik sa a otomatikman<br><small style="font-weight:400">Si ou pa koche l, ou dwe konfime chak kòmand anvan yon chofè ka pran l.</small></span></label></div>'
     + '<button class="btn btn-g" id="sp-add" style="width:100%">Pwopoze atik sa</button>'
+    + '<button class="btn" id="sp-cancel" type="button" style="display:none;width:100%;margin-top:8px">Anile modifikasyon an</button>'
     + '<div class="side-s" style="margin:20px 0 10px">' + spItems.length + ' atik</div>'
     + (spItems.length ? spItems.map(function(x){
         return '<div class="it2"><div class="im">'
@@ -7025,6 +7027,7 @@ function renderMyItems(){
           + '<div class="pr">' + fmt(x.price) + '</div>'
           + '<span class="st2 ' + esc(x.status||'approved') + '">'
           + ({pending:'Ap tann', approved:'An liy', rejected:'Refize'}[x.status] || 'An liy') + '</span>'
+          + '<button class="btn" data-sp-ed="' + esc(x.id) + '" style="margin-left:8px;padding:4px 10px;font-size:12px">Modifye</button><button class="btn" data-sp-dp="' + esc(x.id) + '" style="margin-left:6px;padding:4px 10px;font-size:12px">Kopye</button>'
           + (x.status === 'approved' ? '<button class="btn" data-sp-av="' + esc(x.id) + '" style="margin-left:8px;padding:4px 10px;font-size:12px">'
             + (x.available === false ? 'Mete disponib' : 'Pa disponib') + '</button>' : '') + '</div>';
       }).join('')
@@ -7036,16 +7039,23 @@ function renderMyItems(){
     paintRole(); loadMyItems().then(renderMyItems);
   });
   $('#sp-add').addEventListener('click', addMyItem);
-  spPh = []; spPhotos();
+  spPh = []; spEdit = null; spOrig = []; spPhotos();
+  $('#sp-cancel').addEventListener('click', function(){ spReset(); $('#sp-aihint').textContent = ''; });
   $('#sp-addph').addEventListener('click', function(){ $('#sp-file').click(); });
   $('#sp-file').addEventListener('change', async function(){
     var files = Array.prototype.slice.call(this.files || []); this.value = '';
     var room = 8 - spPh.length; if(files.length > room){ toast('8 foto maksimòm'); files = files.slice(0, Math.max(room, 0)); }
     for(var i = 0; i < files.length; i++){
-      try{ var b = await spCompress(files[i]); spPh.push({ blob:b, url:URL.createObjectURL(b) }); }
+      try{ var b = await spCompress(files[i]); var first = !spPh.length; spPh.push({ blob:b, url:URL.createObjectURL(b) }); if(first && !spEdit && !($('#sp-n').value || '').trim()) spAi(b); }
       catch(e){ toast('Yon foto pa t ka li — eseye yon lòt'); }
     }
     spPhotos();
+  });
+  document.querySelectorAll('[data-sp-ed],[data-sp-dp]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var ed = b.hasAttribute('data-sp-ed'), id = b.getAttribute(ed ? 'data-sp-ed' : 'data-sp-dp');
+      var x = spItems.filter(function(i){ return i.id === id; })[0]; if(x) spFill(x, ed);
+    });
   });
   document.querySelectorAll('[data-sp-av]').forEach(function(b){
     b.addEventListener('click', async function(){
@@ -7126,7 +7136,49 @@ async function paintSpExtra(){
     paintSpExtra();
   });
 }
-var spContracts = [], spPh = [];
+var spContracts = [], spPh = [], spEdit = null, spOrig = [];
+function spB64(blob){ return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result).split(',')[1] || ''); }; fr.onerror = rej; fr.readAsDataURL(blob); }); }
+async function spSuggest(blob, f){
+  try{
+    if(!blob || blob.size > 2000000) return;
+    var tok = (window.ZB && ZB.token) ? await ZB.token() : null; if(!tok) return;
+    f.note('IA ap gade foto a…');
+    var r = await fetch(CONFIG.supabaseUrl + '/functions/v1/zsuggest', { method:'POST',
+      headers:{ 'Content-Type':'application/json', apikey:CONFIG.supabaseKey, Authorization:'Bearer ' + tok },
+      body:JSON.stringify({ mime:'image/jpeg', image: await spB64(blob), hint: f.hint() }) });
+    var d = r.ok ? await r.json() : null;
+    if(d && d.ok && (d.name || d.category || d.description)){ f.fill(d); f.note('IA pwopoze yon fich : verifye l, chanje sa w vle.'); }
+    else f.note('');
+  }catch(e){ f.note(''); }
+}
+function spAi(blob){
+  spSuggest(blob, {
+    note:function(t){ var h = $('#sp-aihint'); if(h) h.textContent = t; },
+    hint:function(){ return ($('#sp-n').value || '').trim(); },
+    fill:function(d){
+      if(!($('#sp-n').value || '').trim() && d.name) $('#sp-n').value = d.name;
+      if(!($('#sp-c').value || '').trim() && d.category) $('#sp-c').value = d.category;
+      if(!($('#sp-d').value || '').trim() && d.description) $('#sp-d').value = d.description;
+    } });
+}
+function spFill(x, edit){
+  spPh.forEach(function(p){ if(p.blob) try{ URL.revokeObjectURL(p.url); }catch(e){} });
+  spEdit = edit ? x.id : null;
+  spOrig = edit ? [x.image_url].concat(Array.isArray(x.gallery) ? x.gallery : []).filter(function(u){ return /\/partner-items\//.test(u || ''); }) : [];
+  spPh = edit ? spOrig.map(function(u){ return { url:u, remote:true }; }) : [];
+  $('#sp-n').value = x.name || ''; $('#sp-p').value = x.price || ''; $('#sp-c').value = x.category || ''; $('#sp-d').value = x.description || '';
+  spPhotos();
+  $('#sp-add').textContent = edit ? 'Anrejistre chanjman yo' : 'Pwopoze atik sa';
+  $('#sp-cancel').style.display = edit ? '' : 'none';
+  $('#sp-aihint').textContent = edit ? 'Si w chanje foto, non, pri oswa deskripsyon, yon administratè ap verifye l ankò.' : 'Kopi a pare : chanje sa w bezwen, ajoute foto epi voye.';
+  try{ $('#sp-n').scrollIntoView({ block:'center' }); }catch(e){}
+}
+function spReset(){
+  spEdit = null; spOrig = [];
+  spPh.forEach(function(p){ if(p.blob) try{ URL.revokeObjectURL(p.url); }catch(e){} });
+  spPh = []; ['#sp-n', '#sp-p', '#sp-d'].forEach(function(k){ $(k).value = ''; }); spPhotos();
+  $('#sp-add').textContent = 'Pwopoze atik sa'; $('#sp-cancel').style.display = 'none';
+}
 function spPhotos(){
   var box = $('#sp-ph'); if(!box) return;
   box.innerHTML = spPh.map(function(p, i){
@@ -7136,7 +7188,7 @@ function spPhotos(){
       + '<button type="button" data-rm="' + i + '" aria-label="Retire" style="position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:15px;line-height:22px;padding:0;cursor:pointer">×</button></div>';
   }).join('');
   box.querySelectorAll('[data-rm]').forEach(function(b){ b.addEventListener('click', function(){
-    var i = parseInt(b.getAttribute('data-rm'), 10); try{ URL.revokeObjectURL(spPh[i].url); }catch(e){} spPh.splice(i, 1); spPhotos(); }); });
+    var i = parseInt(b.getAttribute('data-rm'), 10); try{ if(spPh[i].blob) URL.revokeObjectURL(spPh[i].url); }catch(e){} spPh.splice(i, 1); spPhotos(); }); });
   box.querySelectorAll('[data-mk]').forEach(function(im){ im.addEventListener('click', function(){
     var i = parseInt(im.getAttribute('data-mk'), 10); if(!i) return; spPh.unshift(spPh.splice(i, 1)[0]); spPhotos(); }); });
   var a = $('#sp-addph'); if(a) a.style.display = spPh.length >= 8 ? 'none' : '';
@@ -7175,20 +7227,33 @@ async function addMyItem(){
   var btn = $('#sp-add'); btn.disabled = true;
   var uploaded = [];
   try{
-    if(spPh.length){
+    if(spPh.length || spEdit){
       var urls = [], stamp = Date.now(), uid = (window._me && window._me.uid) || 'x';
       for(var i = 0; i < spPh.length; i++){
+        if(spPh[i].remote){ urls.push(spPh[i].url); continue; }
         var path = uid + '/' + spPartner.id + '/' + stamp + '-' + i + '.jpg';
         var up = await sb.storage.from('partner-items').upload(path, spPh[i].blob, { contentType:'image/jpeg', cacheControl:'31536000' });
         if(up.error) throw up.error;
         uploaded.push(path); urls.push(sb.storage.from('partner-items').getPublicUrl(path).data.publicUrl);
       }
-      row.image_url = urls[0]; row.gallery = urls.slice(1);
+      row.image_url = urls[0] || null; row.gallery = urls.slice(1);
     }
-    var r = await sb.from('partner_items').insert(row).select();
-    if(r.error) throw r.error;
-    spPh.forEach(function(p){ try{ URL.revokeObjectURL(p.url); }catch(e){} }); spPh = [];
-    spItems.push((r.data && r.data[0]) || row);
+    var r;
+    if(spEdit){
+      var patch = { name:row.name, price:row.price, category:row.category, description:row.description, image_url:row.image_url || null, gallery:row.gallery || [] };
+      r = await sb.from('partner_items').update(patch).eq('id', spEdit).select();
+      if(r.error) throw r.error;
+      var gone = spOrig.filter(function(u){ return (row.gallery || []).concat([row.image_url]).indexOf(u) < 0; })
+        .map(function(u){ var m = /\/partner-items\/(.+)$/.exec(u); return m ? decodeURIComponent(m[1]) : null; }).filter(Boolean);
+      if(gone.length) try{ await sb.storage.from('partner-items').remove(gone); }catch(_){}
+      var ix = spItems.map(function(i){ return i.id; }).indexOf(spEdit);
+      if(ix >= 0 && r.data && r.data[0]) spItems[ix] = r.data[0];
+    } else {
+      r = await sb.from('partner_items').insert(row).select();
+      if(r.error) throw r.error;
+      spItems.push((r.data && r.data[0]) || row);
+    }
+    spReset();
     renderMyItems();
     toast('Voye — yon administratè ap gade l');
   }catch(e){ if(uploaded.length) try{ await sb.storage.from('partner-items').remove(uploaded); }catch(_){}

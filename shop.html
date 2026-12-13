@@ -3177,7 +3177,7 @@ $('#sm-file').addEventListener('change', async function(){
   var files = Array.prototype.slice.call(this.files || []); this.value = '';
   var room = 8 - SM.photos.length; if(files.length > room){ toast('8 foto maksimòm'); files = files.slice(0, room); }
   for(var i = 0; i < files.length; i++){
-    try{ var b = await smCompress(files[i]); SM.photos.push({ blob:b, url:URL.createObjectURL(b) }); }
+    try{ var b = await smCompress(files[i]); var first = !SM.photos.length; SM.photos.push({ blob:b, url:URL.createObjectURL(b) }); if(first && !SM.editId && !($('#sm-name').value || '').trim()) smAi(b); }
     catch(e){ toast('Yon foto pa t ka li — eseye yon lòt'); }
   }
   smPhotos();
@@ -3190,6 +3190,30 @@ async function smModerate(itemId){
       headers:{ 'Content-Type':'application/json', apikey:CONFIG.supabaseKey, Authorization:'Bearer ' + tok }, body:JSON.stringify({ item_id:itemId }) });
     if(!r.ok) return null; return await r.json();
   }catch(e){ return null; }
+}
+function smB64(blob){ return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result).split(',')[1] || ''); }; fr.onerror = rej; fr.readAsDataURL(blob); }); }
+async function smSuggest(blob, f){
+  try{
+    if(!blob || blob.size > 2000000) return;
+    var tok = (window.ZB && ZB.token) ? await ZB.token() : null; if(!tok) return;
+    f.note('IA ap gade foto a…');
+    var r = await fetch(CONFIG.supabaseUrl + '/functions/v1/zsuggest', { method:'POST',
+      headers:{ 'Content-Type':'application/json', apikey:CONFIG.supabaseKey, Authorization:'Bearer ' + tok },
+      body:JSON.stringify({ mime:'image/jpeg', image: await smB64(blob), hint: f.hint() }) });
+    var d = r.ok ? await r.json() : null;
+    if(d && d.ok && (d.name || d.category || d.description)){ f.fill(d); f.note('IA pwopoze yon fich : verifye l, chanje sa w vle.'); }
+    else f.note('');
+  }catch(e){ f.note(''); }
+}
+function smAi(blob){
+  smSuggest(blob, {
+    note:function(t){ $('#sm-res').textContent = t; },
+    hint:function(){ return ($('#sm-name').value || '').trim(); },
+    fill:function(d){
+      if(!($('#sm-name').value || '').trim() && d.name) $('#sm-name').value = d.name;
+      if(!($('#sm-cat').value || '').trim() && d.category) $('#sm-cat').value = d.category;
+      if(!($('#sm-desc').value || '').trim() && d.description) $('#sm-desc').value = d.description;
+    } });
 }
 function smFill(x, edit){
   SM.photos.forEach(function(p){ if(p.blob) try{ URL.revokeObjectURL(p.url); }catch(e){} });
