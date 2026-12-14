@@ -1816,14 +1816,14 @@ tbody tr:last-child td{border-bottom:none}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;align-items:start">
         <div class="card">
           <div class="card-head"><h3><span data-icon="drop"></span> Nouvelle fiche de lavage</h3></div>
-          <div class="field"><label for="wash-client">Nom du client</label><input type="text" id="wash-client" placeholder="Jean-Pierre Marie"></div>
+          <div class="field"><label for="wash-client">Nom du client <span style="color:var(--muted);font-weight:400">(vide = Compte 14)</span></label><input type="text" id="wash-client" placeholder="Laisser vide pour le Compte 14"></div>
           <div class="field"><label for="wash-phone">Téléphone</label><input type="tel" id="wash-phone" placeholder="509 3XXX XXXX" inputmode="tel"></div>
           <div class="field"><label for="wash-weight">Poids en kilos</label><input type="number" id="wash-weight" placeholder="5.5" min="0" step="0.1" inputmode="decimal" oninput="calcWashPrice()"></div>
           <div class="field"><label for="wash-type">Service</label>
             <select id="wash-type" onchange="calcWashPrice()">
               <option value="standard">Lavage standard</option><option value="express">Lavage express</option>
               <option value="dry">Lavage et séchage</option><option value="folding">Lavage, séchage et pliage</option>
-              <option value="draps">Draps et linge de maison</option>
+              <option value="draps">Draps et linge de maison</option><option value="uniformes">Uniformes</option>
             </select>
           </div>
           <div id="wash-price-preview" style="display:none;padding:14px 16px;border-radius:var(--r-sm);background:var(--gold-a08);border:1px solid var(--line-gold);margin-bottom:16px">
@@ -1831,7 +1831,11 @@ tbody tr:last-child td{border-bottom:none}
             <div id="wash-price-calc" class="money" style="font-size:1.5rem">0 HTG</div>
             <div id="wash-price-detail" style="font-size:.74rem;color:var(--muted);margin-top:4px"></div>
           </div>
-          <div class="field"><label for="wash-amount">Montant final en gourdes</label><input type="number" id="wash-amount" placeholder="850" min="0" inputmode="decimal"></div>
+          <div class="field"><label for="wash-code">Code remise du client <span style="color:var(--muted);font-weight:400">(roue ou uniformes, facultatif)</span></label>
+            <div style="display:flex;gap:8px"><input type="text" id="wash-code" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="Ex. AB12CD" style="text-transform:uppercase" oninput="window._washCoupon=null;document.getElementById('wash-code-res').textContent=''">
+            <button class="btn btn-ghost" type="button" onclick="checkWashCode()">Vérifier</button></div>
+            <div id="wash-code-res" role="status" style="font-size:.82rem;margin-top:6px"></div></div>
+          <div class="field"><label for="wash-amount">Montant avant remise, en gourdes</label><input type="number" id="wash-amount" placeholder="850" min="0" inputmode="decimal"></div>
           <div class="field"><label for="wash-pickup">Retrait prévu</label><input type="datetime-local" id="wash-pickup"></div>
           <div class="field"><label for="wash-notes">Notes</label><textarea id="wash-notes" placeholder="Observations, pièces fragiles…"></textarea></div>
           <button class="btn btn-gold btn-block" id="save-wash-btn" onclick="saveWashRecord()"><span data-icon="save" data-size="sm"></span> Enregistrer la fiche</button>
@@ -1857,6 +1861,7 @@ tbody tr:last-child td{border-bottom:none}
           <select id="filter-wash-status" class="input" onchange="filterWash()">
             <option value="">Tous les statuts</option><option value="pending">En attente</option>
             <option value="ready">Prêt</option><option value="delivered">Livré</option>
+            <option value="c14">Compte 14 (clients sans compte)</option>
           </select>
           <button class="btn btn-quiet btn-sm" onclick="loadWashRecords()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button>
         </div>
@@ -1871,6 +1876,8 @@ tbody tr:last-child td{border-bottom:none}
     <section class="panel" id="tab-calculator"></section>
 
     <!-- ═════ MACHINES ═════ -->
+    <section class="panel" id="tab-promos"><div id="promos-root"></div></section>
+
     <section class="panel" id="tab-machines">
       <div class="card">
         <div class="card-head">
@@ -3038,6 +3045,7 @@ const NAV=[
   ]},
   {g:'Laverie', items:[
     {id:'machines',label:'Machines',icon:'settings'},
+    {id:'promos',label:'Promotions & roue',icon:'bolt'},
     {id:'wash',label:'Nouvelle fiche',icon:'drop'},
     {id:'history',label:'Fiches enregistrées',icon:'history'}
   ]},
@@ -3097,6 +3105,7 @@ const TAB_META={
   analytics:{t:'Analytics',s:'Tendances et répartitions'},
   calculator:{t:'Calculatrice',s:'Marges et revenus'},
   machines:{t:'Machines',s:'État des machines de la laverie'},
+  promos:{t:'Promotions & roue',s:'Page promotions, roue de la laverie, remise uniformes'},
   move:{t:'Courses & commandes',s:'Taxi, nourriture et paquets'},
   transfers:{t:'Transactions de points',s:'Envois, ventes en magasin et paiements Shop'},
   cashpay:{t:'Paiements en liquide',s:'Commandes Shop payées en espèces'},
@@ -3217,6 +3226,7 @@ window.switchTab = (name)=>{
   if(name==='dokte')         initDokte();
   if(name==='points')        initPoints();
   if(name==='wash')          initWashTarifs();
+  if(name==='promos')        loadPromosAdmin();
   if(name==='add')           initColorPicker();
   if(name==='guide')         { const gr=document.getElementById('guide-root'); if(gr && window.ZGuide) window.ZGuide.render(gr,{isAdmin:!_tempPermsActive,perms:_tempPermsActive||[]}); else if(gr) gr.innerHTML='<p style="color:var(--muted)">Le guide se charge… réessayez dans un instant.</p>'; }
   if(name==='access')        setTimeout(()=>{ if(typeof window.initAccessTab==='function') window.initAccessTab(); },80);
@@ -3763,8 +3773,8 @@ window.confirmSellQty=async()=>{
   const {data:saleData,error:saleErr}=await db.from('sales').insert({
     product_id:id, product_name:p.name, product_price:p.price||0,
     quantity_sold:qty, total_price:totalPrice,
-    client_name: currentUser?.email||'Admin', client_email: currentUser?.email||null,
-    status:'validated', notes:'Qté : '+qty+' × '+fmtP(p.price)+' HTG'
+    client_name: 'Compte 14', client_email: null,
+    status:'validated', notes:'Compte 14 · Qté : '+qty+' × '+fmtP(p.price)+' HTG'
   }).select().single();
 
   if(saleErr){ toast('Vente non journalisée : '+saleErr.message,'error'); console.error(saleErr); }
@@ -3915,7 +3925,8 @@ const WASH_TARIFS=[
   {id:'express', label:'Lavage express', base:80},
   {id:'dry',     label:'Lavage et séchage',base:100},
   {id:'folding', label:'Complet avec pliage',base:130},
-  {id:'draps',   label:'Draps et linge de maison',base:70}
+  {id:'draps',   label:'Draps et linge de maison',base:70},
+  {id:'uniformes',label:'Uniformes',base:100}
 ];
 let washTarifsBuilt=false;
 function initWashTarifs(){
@@ -3951,21 +3962,143 @@ window.calcWashPrice=()=>{
     if(formulaEl) formulaEl.textContent='Entrez un poids pour voir le calcul.';
   }
 };
+
+/* ═══ Promotions & roue de la laverie ═══ */
+const PROMO_SPACES=[['laverie','Laverie'],['produits','Produits Zetwal'],['taxi','Taxi'],['partenaires','Partenaires']];
+let promoRows=[], wheelPrizes=[];
+const pdate=v=>v?new Date(v).toISOString().slice(0,16):'';
+window.loadPromosAdmin=async()=>{
+  const root=document.getElementById('promos-root'); if(!root) return;
+  root.innerHTML='<p style="color:var(--muted)">Chargement…</p>';
+  const [st,pz,pr,cp]=await Promise.all([
+    db.from('site_settings').select('key,value').in('key',['wheel_enabled','wheel_start','wheel_days','wheel_valid_days','uniform_perk_enabled']),
+    db.from('wheel_prizes').select('*').order('position'),
+    db.from('promotions').select('*').order('position').order('created_at',{ascending:false}),
+    db.from('laundry_coupons').select('kind,used_at,day').limit(2000)
+  ]);
+  const S={}; (st.data||[]).forEach(r=>S[r.key]=r.value);
+  wheelPrizes=pz.data||[]; promoRows=pr.data||[]; const cps=cp.data||[];
+  const tot=wheelPrizes.reduce((a,p)=>a+p.weight,0);
+  const stat=k=>{const l=cps.filter(c=>c.kind===k);return l.length+' émis · '+l.filter(c=>c.used_at).length+' utilisés';};
+  let h='<div class="card" style="margin-bottom:18px"><div class="card-head"><h3><span data-icon="bolt"></span> Roue de la laverie</h3></div>'
+   +'<p class="card-sub">Les utilisateurs voient la roue mais ne peuvent tourner que lorsqu’elle est activée ici. Un tour par jour et par compte. Le tirage se fait sur le serveur.</p>'
+   +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">'
+   +'<label class="field" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="pw-en" '+(S.wheel_enabled==='1'?'checked':'')+'> <span><b>Roue active</b><br><small style="color:var(--muted)">Décochée : test admin uniquement</small></span></label>'
+   +'<div class="field"><label for="pw-start">Premier jour d’ouverture</label><input type="date" id="pw-start" value="'+escH(S.wheel_start||'')+'"></div>'
+   +'<div class="field"><label for="pw-days">Durée de la roue (jours)</label><input type="number" id="pw-days" min="1" max="60" value="'+escH(S.wheel_days||'7')+'"></div>'
+   +'<div class="field"><label for="pw-valid">Validité d’un code (jours)</label><input type="number" id="pw-valid" min="1" max="60" value="'+escH(S.wheel_valid_days||'7')+'"></div>'
+   +'<label class="field" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="pw-uni" '+(S.uniform_perk_enabled==='1'?'checked':'')+'> <span><b>Remise uniformes 10 %</b><br><small style="color:var(--muted)">Un code par compte et par jour</small></span></label>'
+   +'</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button class="btn btn-gold" onclick="savePromoSettings()">Enregistrer</button>'
+   +'<button class="btn btn-ghost" onclick="adminWheelTest()">Tirer une fois (test)</button><a class="btn btn-ghost" href="promo.html#laverie" target="_blank" rel="noopener">Voir la roue (test visuel)</a></div>'
+   +'<div id="pw-test" style="margin-top:10px;font-weight:600"></div>'
+   +'<div style="margin-top:14px;font-size:.82rem;color:var(--muted)">Codes roue : '+stat('wheel')+' · Codes uniformes : '+stat('uniform')+'</div>'
+   +'<div style="margin-top:16px"><div style="font-size:.8rem;color:var(--muted);margin-bottom:6px">Lots (poids = nombre de chances sur '+tot+')</div>'
+   +wheelPrizes.map(p=>'<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><input type="number" class="input" style="width:90px" id="wp-pct-'+p.id+'" value="'+p.pct+'" min="1" max="100"> <span>% de remise</span>'
+     +'<input type="number" class="input" style="width:90px" id="wp-w-'+p.id+'" value="'+p.weight+'" min="0"> <span>chances ('+(tot?Math.round(p.weight*1000/tot)/10:0)+' %)</span></div>').join('')
+   +'<button class="btn btn-ghost btn-sm" onclick="saveWheelPrizes()">Enregistrer les lots</button></div></div>';
+  h+='<div class="card"><div class="card-head"><h3><span data-icon="star"></span> Page Promotions</h3><a class="btn btn-quiet btn-sm" href="promo.html" target="_blank" rel="noopener">Ouvrir la page</a></div>'
+   +'<p class="card-sub">Quatre espaces : laverie, produits Zetwal, taxi et partenaires. Une promotion s’affiche si elle est active et dans ses dates.</p>';
+  PROMO_SPACES.forEach(([k,l])=>{
+    const L=promoRows.filter(p=>p.space===k);
+    h+='<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>'+l+'</b>'
+      +'<button class="btn btn-gold btn-sm" onclick="promoForm(\''+k+'\')">Ajouter</button></div>'
+      +(L.length?L.map(p=>'<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--tint) 5%,transparent)">'
+        +'<div style="min-width:0"><b>'+escH(p.title)+'</b>'+(p.badge?' <span class="chip chip-ok">'+escH(p.badge)+'</span>':'')
+        +'<div style="font-size:.74rem;color:var(--muted)">'+(p.active?'Active':'Désactivée')+(p.starts_at?' · dès le '+new Date(p.starts_at).toLocaleDateString('fr-FR'):'')+(p.ends_at?' · jusqu’au '+new Date(p.ends_at).toLocaleDateString('fr-FR'):'')+'</div></div>'
+        +'<div style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" onclick="promoToggle(\''+p.id+'\','+(!p.active)+')">'+(p.active?'Désactiver':'Activer')+'</button>'
+        +'<button class="btn btn-ghost btn-sm" onclick="promoForm(\''+k+'\',\''+p.id+'\')">Modifier</button>'
+        +'<button class="btn btn-bad btn-sm" onclick="promoDel(\''+p.id+'\')">'+icon('trash','sm')+'</button></div></div>').join(''):'<div style="color:var(--muted);font-size:.84rem;padding:8px 0">Aucune promotion dans cet espace.</div>')
+      +'</div>';
+  });
+  h+='<div id="promo-form"></div></div>';
+  root.innerHTML=h; paintIcons();
+};
+window.savePromoSettings=async()=>{
+  const g=i=>document.getElementById(i), now=new Date().toISOString();
+  const rows=[['wheel_enabled',g('pw-en').checked?'1':'0'],['wheel_start',g('pw-start').value||''],['wheel_days',String(Math.max(1,parseInt(g('pw-days').value)||7))],
+    ['wheel_valid_days',String(Math.max(1,parseInt(g('pw-valid').value)||7))],['uniform_perk_enabled',g('pw-uni').checked?'1':'0']];
+  const {error}=await db.from('site_settings').upsert(rows.map(([key,value])=>({key,value,updated_at:now})),{onConflict:'key'});
+  if(error){toast('Enregistrement impossible : '+rlsHint(error),'error');return;}
+  toast('Réglages enregistrés','success');
+};
+window.adminWheelTest=async()=>{
+  const {data,error}=await db.rpc('wheel_test'); const o=document.getElementById('pw-test');
+  o.textContent=error||!data||!data.ok?'Test impossible':'Test : remise de '+data.pct+' % (rien n’est enregistré)';
+};
+window.saveWheelPrizes=async()=>{
+  for(const p of wheelPrizes){
+    const pct=parseInt(document.getElementById('wp-pct-'+p.id).value), weight=parseInt(document.getElementById('wp-w-'+p.id).value);
+    if(!(pct>=1&&pct<=100)||!(weight>=0)){toast('Valeurs de lots invalides','error');return;}
+    const {error}=await db.from('wheel_prizes').update({pct,weight}).eq('id',p.id);
+    if(error){toast('Enregistrement impossible : '+rlsHint(error),'error');return;}
+  }
+  toast('Lots enregistrés','success'); loadPromosAdmin();
+};
+window.promoToggle=async(id,on)=>{ const {error}=await db.from('promotions').update({active:on}).eq('id',id); if(error){toast(rlsHint(error),'error');return;} loadPromosAdmin(); };
+window.promoDel=async(id)=>{ if(!confirm('Supprimer cette promotion ?')) return; const {error}=await db.from('promotions').delete().eq('id',id); if(error){toast(rlsHint(error),'error');return;} loadPromosAdmin(); };
+let promoImg=null;
+window.promoForm=(space,id)=>{
+  const p=id?promoRows.find(x=>x.id===id):null; promoImg=p?.image_url||null;
+  const box=document.getElementById('promo-form');
+  box.innerHTML='<div style="margin-top:20px;padding:16px;border:1px solid var(--line-gold);border-radius:var(--r-md)"><h4 style="margin:0 0 10px">'+(p?'Modifier':'Nouvelle promotion')+' — '+(PROMO_SPACES.find(x=>x[0]===space)||[])[1]+'</h4>'
+    +'<div class="field"><label>Titre</label><input type="text" id="pf-title" maxlength="120" value="'+escH(p?.title||'')+'"></div>'
+    +'<div class="field"><label>Texte</label><textarea id="pf-body" maxlength="600">'+escH(p?.body||'')+'</textarea></div>'
+    +'<div class="field"><label>Pastille (ex. -20 %)</label><input type="text" id="pf-badge" maxlength="24" value="'+escH(p?.badge||'')+'"></div>'
+    +'<div class="field"><label>Lien (page du site ou https://…)</label><input type="text" id="pf-link" value="'+escH(p?.link_url||'')+'" placeholder="ex. shop.html"></div>'
+    +'<div class="field"><label>Image</label><div style="display:flex;gap:10px;align-items:center"><span id="pf-prev">'+(promoImg?'<img src="'+escH(promoImg)+'" alt="" style="width:70px;height:50px;object-fit:cover;border-radius:6px">':'')+'</span>'
+    +'<button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById(\'pf-file\').click()">Choisir une image</button><input type="file" id="pf-file" accept="image/*" hidden onchange="promoPick(this)"></div></div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">'
+    +'<div class="field"><label>Début (facultatif)</label><input type="datetime-local" id="pf-start" value="'+pdate(p?.starts_at)+'"></div>'
+    +'<div class="field"><label>Fin (facultatif)</label><input type="datetime-local" id="pf-end" value="'+pdate(p?.ends_at)+'"></div>'
+    +'<div class="field"><label>Ordre</label><input type="number" id="pf-pos" value="'+(p?.position??0)+'"></div></div>'
+    +'<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="pf-act" '+(p?.active===false?'':'checked')+'> Active</label>'
+    +'<div style="display:flex;gap:10px"><button class="btn btn-gold" onclick="promoSave(\''+space+'\','+(id?'\''+id+'\'':'null')+')">Enregistrer</button><button class="btn btn-ghost" onclick="document.getElementById(\'promo-form\').innerHTML=\'\'">Annuler</button></div></div>';
+  box.scrollIntoView({block:'center'});
+};
+window.promoPick=async(inp)=>{
+  const f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
+  try{ toast('Compression…','info'); const up=await uploadSiteImage(f,'promos',1000); promoImg=up.url;
+    document.getElementById('pf-prev').innerHTML='<img src="'+escH(promoImg)+'" alt="" style="width:70px;height:50px;object-fit:cover;border-radius:6px">'; }
+  catch(e){ toast('Envoi impossible : '+rlsHint(e),'error'); }
+};
+window.promoSave=async(space,id)=>{
+  const g=i=>document.getElementById(i), title=(g('pf-title').value||'').trim();
+  if(title.length<2){toast('Donnez un titre à la promotion','error');return;}
+  const link=(g('pf-link').value||'').trim();
+  if(link&&!/^(https:\/\/\S+|[a-z0-9_\-]+\.html(\?\S*)?(#\S*)?)$/i.test(link)){toast('Lien invalide : une page du site (ex. shop.html) ou une adresse https://','error');return;}
+  const row={space,title,body:(g('pf-body').value||'').trim()||null,badge:(g('pf-badge').value||'').trim()||null,link_url:link||null,image_url:promoImg||null,
+    starts_at:g('pf-start').value?new Date(g('pf-start').value).toISOString():null,ends_at:g('pf-end').value?new Date(g('pf-end').value).toISOString():null,
+    position:parseInt(g('pf-pos').value)||0,active:g('pf-act').checked};
+  const q=id?db.from('promotions').update(row).eq('id',id):db.from('promotions').insert(row);
+  const {error}=await q; if(error){toast('Enregistrement impossible : '+rlsHint(error),'error');return;}
+  toast('Promotion enregistrée','success'); loadPromosAdmin();
+};
+
+window.checkWashCode=async()=>{
+  const g=id=>document.getElementById(id), code=(g('wash-code').value||'').trim().toUpperCase(), out=g('wash-code-res');
+  window._washCoupon=null; if(!code){ out.textContent=''; return; }
+  const {data,error}=await db.rpc('wash_coupon_check',{p_code:code,p_service:g('wash-type').value});
+  if(error||!data){ out.style.color='var(--bad)'; out.textContent='Vérification impossible : '+(error?rlsHint(error):'réessayez'); return; }
+  if(!data.ok){ out.style.color='var(--bad)'; out.textContent=data.error||'Code invalide'; return; }
+  window._washCoupon=data; out.style.color='var(--ok)';
+  const amt=parseFloat(g('wash-amount').value)||0, rem=Math.round(amt*data.pct/100);
+  out.textContent='Code valable : -'+data.pct+' %'+(data.name?' · '+data.name.replace(/\b\w/g,c=>c.toUpperCase()):'')+(amt>0?' → '+fmtP(amt-rem)+' HTG à payer (remise '+fmtP(rem)+' HTG)':'');
+};
 window.saveWashRecord=async()=>{
   const g=id=>document.getElementById(id);
   const client=g('wash-client').value.trim(), phone=g('wash-phone').value.trim();
   const weight=parseFloat(g('wash-weight').value), type=g('wash-type').value;
   const amount=parseFloat(g('wash-amount').value)||0, pickup=g('wash-pickup').value;
-  const notes=g('wash-notes').value.trim(), btn=g('save-wash-btn');
-  if(!client){toast('Indiquez le nom du client','error');g('wash-client').focus();return;}
+  const notes=g('wash-notes').value.trim(), btn=g('save-wash-btn'), code=(g('wash-code').value||'').trim().toUpperCase();
   if(isNaN(weight)||weight<=0){toast('Indiquez le poids en kilos','error');g('wash-weight').focus();return;}
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Enregistrement…';
-  const payload={phone,weight_kg:weight,service_type:type,amount_htg:amount,pickup_date:pickup||null,notes,status:'pending'};
-  const {error}=await db.from('wash_records').insert({customer_name:client,...payload,details:payload});
+  const payload={name:client,phone,weight,service:type,amount,pickup:pickup?new Date(pickup).toISOString():null,notes,code};
+  const {data,error}=await db.rpc('wash_record_add',{p:payload});
   btn.disabled=false; btn.innerHTML=icon('save','sm')+' Enregistrer la fiche';
-  if(error){toast('Enregistrement impossible : '+error.message,'error');return;}
-  toast('Fiche enregistrée','success');
-  ['wash-client','wash-phone','wash-weight','wash-amount','wash-pickup','wash-notes'].forEach(id=>g(id).value='');
+  if(error||!data||!data.ok){toast('Enregistrement impossible : '+(error?(error.message||rlsHint(error)):'réessayez'),'error');return;}
+  toast(data.uid==='compte14'?'Fiche enregistrée sur le Compte 14':(data.discount>0?'Fiche enregistrée : remise de '+fmtP(data.discount)+' HTG, à payer '+fmtP(data.final)+' HTG':'Fiche enregistrée'),'success');
+  ['wash-client','wash-phone','wash-weight','wash-amount','wash-pickup','wash-notes','wash-code'].forEach(id=>g(id).value='');
+  g('wash-code-res').textContent=''; window._washCoupon=null;
   g('wash-type').value='standard'; calcWashPrice();
   await loadWashRecords(); loadStats();
 };
@@ -3980,7 +4113,7 @@ async function loadWashRecords(){
   }
   allWashRecords=data||[]; renderWashTable(allWashRecords); loadStats();
 }
-const SL={standard:'Lavage standard',express:'Express',dry:'Lavage et séchage',folding:'Complet',draps:'Draps'};
+const SL={standard:'Lavage standard',express:'Express',dry:'Lavage et séchage',folding:'Complet',draps:'Draps',uniformes:'Uniformes'};
 const ST_LABEL={pending:'En attente',ready:'Prêt',delivered:'Livré'};
 const ST_CHIP={pending:'chip-warn',ready:'chip-ok',delivered:'chip'};
 function renderWashTable(list){
@@ -3996,11 +4129,11 @@ function renderWashTable(list){
     const svc=r.service_type||d.service_type||'standard';
     const amt=r.amount_htg??d.amount_htg??0, st=r.status||d.status||'pending';
     return '<tr>'
-      +'<td data-l="Client" style="font-weight:600">'+escH(r.customer_name)+'</td>'
+      +'<td data-l="Client" style="font-weight:600">'+escH(r.customer_name)+(r.client_uid==='compte14'?' <span class="chip">Compte 14</span>':'')+'</td>'
       +'<td data-l="Téléphone" style="color:var(--muted)">'+escH(ph)+'</td>'
       +'<td data-l="Poids">'+wk+' kg</td>'
       +'<td data-l="Service">'+(SL[svc]||svc)+'</td>'
-      +'<td data-l="Montant" class="money">'+(amt>0?fmtP(amt)+' HTG':'—')+'</td>'
+      +'<td data-l="Montant" class="money">'+(amt>0?fmtP(amt)+' HTG':'—')+(r.discount_pct>0?' <span class="chip chip-ok">-'+r.discount_pct+' %</span>':'')+'</td>'
       +'<td data-l="Statut"><span class="chip '+(ST_CHIP[st]||'chip')+'">'+(ST_LABEL[st]||st)+'</span></td>'
       +'<td data-l="Date" style="color:var(--muted);font-size:.74rem">'+new Date(r.created_at).toLocaleDateString('fr-FR')+'</td>'
       +'<td data-l=""><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'
@@ -4015,7 +4148,7 @@ window.filterWash=()=>{
   const st=document.getElementById('filter-wash-status')?.value||'';
   renderWashTable(allWashRecords.filter(r=>{
     const d=r.details||{}, ph=(r.phone||d.phone||''), rs=(r.status||d.status||'pending');
-    return (!q||r.customer_name?.toLowerCase().includes(q)||ph.includes(q))&&(!st||rs===st);
+    return (!q||r.customer_name?.toLowerCase().includes(q)||ph.includes(q))&&(!st||(st==='c14'?r.client_uid==='compte14':rs===st));
   }));
 };
 
@@ -9162,7 +9295,7 @@ const TEMP_TABS=[
   {id:'sales',label:'Ventes'},{id:'orders',label:'Commandes'},{id:'notifications',label:'Notifications'},
   {id:'scan',label:'Scanner'},{id:'wash',label:'Fiche de lavage'},{id:'history',label:'Fiches enregistrées'},
   {id:'analytics',label:'Analytics'},{id:'calculator',label:'Calculatrice'},
-  {id:'machines',label:'Machines'},{id:'move',label:'Courses & commandes'},{id:'taxilive',label:'Taxi en direct'},{id:'sos',label:'Urgences'},{id:'apply',label:'Demandes reçues'},{id:'transfers',label:'Transactions de points'},
+  {id:'machines',label:'Machines'},{id:'promos',label:'Promotions & roue'},{id:'move',label:'Courses & commandes'},{id:'taxilive',label:'Taxi en direct'},{id:'sos',label:'Urgences'},{id:'apply',label:'Demandes reçues'},{id:'transfers',label:'Transactions de points'},
   {id:'cashpay',label:'Paiements en liquide'},{id:'qrlabels',label:'Étiquettes QR'},
   {id:'partners',label:'Partenaires'},{id:'moveprice',label:'Tarifs Move'},{id:'travay',label:'Travay (modération des annonces)'},{id:'points',label:'Points clients'},
   {id:'media',label:'Images du site'},{id:'settings',label:'Paramètres'},
