@@ -598,7 +598,8 @@ var X={
   odds:function(p,w,t){return p+' % : '+w+' chance'+(w>1?'s':'')+' sur '+t},
   uTitle:'Uniformes : 10 % de remise, une fois par jour',uInfo:'Chaque compte peut obtenir 10 % sur le lavage des uniformes, une fois par jour.',uGo:'Obtenir mon code uniformes',uSoon:'Disponible à l’ouverture de la laverie.',
   mine:'Mes codes',used:'utilisé',kW:'Roue',kU:'Uniformes',err:'Impossible pour le moment, réessayez.',already:'Vous avez déjà tourné aujourd’hui.',
-  rule:'Une seule remise s’applique par lavage (la plus forte). Le code est donné à la caisse.'},
+  rule:'La remise de la roue et celle des uniformes s’additionnent (ex. 50 % + 10 % = 60 % si vous lavez uniquement des uniformes). Chaque code est valable 24 h et ne sert qu’une fois.',
+  actT:'À la caisse : activation de votre code',actP:'L’administrateur a demandé l’activation. Donnez-lui ce numéro :',actA:'Remise autorisée ✓ L’administrateur peut l’appliquer.',actH:'Pour payer à la caisse, donnez votre code à l’administrateur : il vous fera lire un numéro d’activation à 12 chiffres, pour que personne n’utilise le code d’un autre.',actW:'Ne donnez ce numéro à personne d’autre.'},
  ht:{back:'Akèy',ttl:'Promosyon',lead:'Ofri Zetwal yo, administratè a jere yo : lavri, pwodwi, taksi ak patnè.',
   laverie:'Lavri',produits:'Pwodwi Zetwal',taxi:'Taksi',partenaires:'Patnè yo',none:'Pa gen promosyon pou kounye a.',
   wTitle:'Wou chans lavri a',wInfo:'Vire wou a epi genyen yon rabè sou lavaj ou. Yon tou pa jou pou chak kont.',
@@ -608,11 +609,14 @@ var X={
   odds:function(p,w,t){return p+' % : '+w+' chans sou '+t},
   uTitle:'Inifòm : 10 % rabè, yon fwa pa jou',uInfo:'Chak kont ka jwenn 10 % sou lavaj inifòm, yon fwa pa jou.',uGo:'Pran kòd inifòm mwen',uSoon:'Disponib lè lavri a louvri.',
   mine:'Kòd mwen yo',used:'itilize',kW:'Wou',kU:'Inifòm',err:'Pa t posib kounye a, eseye ankò.',already:'Ou deja vire jodi a.',
-  rule:'Yon sèl rabè aplike pou chak lavaj (pi gwo a). Se nan kès la yo bay kòd la.'}
+  rule:'Rabè wou a ak rabè inifòm yo ajoute youn sou lòt (egzanp 50 % + 10 % = 60 % si w lave sèlman inifòm). Chak kòd valab 24 èdtan epi li sèvi yon sèl fwa.',
+  actT:'Nan kès la : aktivasyon kòd ou',actP:'Administratè a mande aktivasyon. Di l nimewo sa a :',actA:'Rabè a otorize ✓ Administratè a ka aplike l.',actH:'Pou peye nan kès la, bay administratè a kòd ou : li pral ba w yon nimewo aktivasyon 12 chif pou w di l, pou pèsonn pa itilize kòd yon lòt moun.',actW:'Pa bay nimewo sa a bay pèsonn lòt.'}
 }[L];
 function toast(t){ var e=$('#toast'); e.textContent=t; e.classList.add('on'); clearTimeout(e._h); e._h=setTimeout(function(){e.classList.remove('on')},3600); }
 function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
-function dt(s){ try{ return new Date(s).toLocaleDateString(L==='ht'?'fr-FR':'fr-FR'); }catch(e){ return ''; } }
+function dt(s){ try{ return new Date(s).toLocaleDateString('fr-FR'); }catch(e){ return ''; } }
+function dtt(s){ try{ return new Date(s).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
+function grp(n){ return String(n||'').replace(/(\d{4})(?=\d)/g,'$1 '); }
 function okUrl(u){ return /^https:\/\/[^\s"'<>]+$/i.test(u||''); }
 function okLink(u){ return /^(https:\/\/[^\s"'<>]+|[a-z0-9_\-]+\.html(\?[^\s"'<>]*)?(#[^\s"'<>]*)?)$/i.test(u||''); }
 
@@ -700,7 +704,7 @@ async function doSpin(){
     await spinTo(r.pct);
     $('#w-res').hidden=false; $('#w-res').textContent=X.win+' '+r.pct+' % '+X.off;
     $('#w-code').textContent=''; $('#w-code').appendChild(el('div','note',X.showCode)); $('#w-code').appendChild(el('div','code',r.code));
-    $('#w-code').appendChild(el('div','note',X.valid+dt(Date.now()+r.valid_days*864e5)));
+    $('#w-code').appendChild(el('div','note',X.valid+dtt(r.valid_until)));
     await refresh(true);
   }catch(e){ if(e&&e.error==='login') ZP.goLogin(); else toast(X.err); }
   SPIN=false;
@@ -720,7 +724,7 @@ function paintPerk(){
   p.appendChild(el('p','note',X.uInfo));
   var on=INFO&&INFO.uniform_enabled, authed=MINE&&MINE.authed;
   var mineU=(MINE&&MINE.coupons||[]).filter(function(c){return c.kind==='uniform'&&!c.used&&new Date(c.valid_until)>new Date()})[0];
-  if(mineU){ p.appendChild(el('div','code',mineU.code)); p.appendChild(el('div','note',X.valid+dt(mineU.valid_until))); }
+  if(mineU){ p.appendChild(el('div','code',mineU.code)); p.appendChild(el('div','note',X.valid+dtt(mineU.valid_until))); }
   else {
     var b=el('button','btn',X.uGo); b.type='button';
     if(!on){ b.disabled=true; p.appendChild(b); p.appendChild(el('p','note',X.uSoon)); }
@@ -731,16 +735,26 @@ function paintPerk(){
 }
 function paintMine(){
   var m=$('#mine'); m.textContent='';
-  var cs=(MINE&&MINE.coupons)||[]; if(!cs.length) return;
+  var cs=(MINE&&MINE.coupons)||[]; if(!cs.length&&!(ACT&&ACT.status!=='none')) return;
   var h=el('h3',null,X.mine); h.style.cssText='margin:6px 0;font:600 1.15rem "Cormorant Garamond",Georgia,serif;color:#fff'; m.appendChild(h);
   cs.forEach(function(c){
     var d=el('div','cp'); d.appendChild(el('span',null,(c.kind==='wheel'?X.kW:X.kU)+' · '+c.pct+' %'));
-    d.appendChild(el('b',null,c.code)); d.appendChild(el('span','u',c.used?X.used:X.valid+dt(c.valid_until))); m.appendChild(d); });
+    d.appendChild(el('b',null,c.code)); d.appendChild(el('span','u',c.used?X.used:(new Date(c.valid_until)<new Date()?'—':X.valid+dtt(c.valid_until)))); m.appendChild(d); });
+  m.appendChild(actBox());
   m.style.marginBottom='16px';
+}
+var ACT=null;
+function actBox(){
+  var d=el('div','perk'); var h=el('h3',null,X.actT); h.style.cssText='margin:0 0 4px;font:600 1.2rem "Cormorant Garamond",Georgia,serif;color:#fff'; d.appendChild(h);
+  if(ACT&&ACT.status==='pending'){ d.appendChild(el('p','note',X.actP)); var n=el('div','code',grp(ACT.number)); n.style.fontSize='1.35rem'; d.appendChild(n); d.appendChild(el('p','note',X.actW)); }
+  else if(ACT&&ACT.status==='approved'){ var o=el('p',null,X.actA); o.style.cssText='color:var(--ok);font-weight:700'; d.appendChild(o); }
+  else d.appendChild(el('p','note',X.actH));
+  return d;
 }
 async function refresh(keepRes){
   try{ INFO=await ZP.rpc('wheel_info'); }catch(e){ INFO=null; }
   try{ MINE=ZP.user?await ZP.rpc('wheel_mine'):{authed:false}; }catch(e){ MINE={authed:false}; }
+  try{ ACT=(ZP.user&&MINE&&MINE.authed)?await ZP.rpc('my_activation'):null; }catch(e){ ACT=null; }
   if(!keepRes){ $('#w-res').hidden=true; $('#w-code').textContent=''; }
   drawWheelOnce(); paintWheel(); paintPerk(); paintMine();
 }
@@ -750,6 +764,7 @@ ZP.onUser(async function(u){
   await refresh();
   if(u){ try{ var t=await ZP.rpc('wheel_test'); if(t&&t.ok){ ADMIN=true; paintWheel(); } }catch(e){} }
 });
+setInterval(function(){ if(!document.hidden&&ZP.user&&MINE&&MINE.authed){ ZP.rpc('my_activation').then(function(a){ if(JSON.stringify(a)!==JSON.stringify(ACT)){ ACT=a; paintMine(); } },function(){}); } },7000);
 ZP.onChange=function(){ location.reload(); };
 })();
 </script>

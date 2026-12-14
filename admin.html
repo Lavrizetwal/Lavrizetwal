@@ -1831,10 +1831,7 @@ tbody tr:last-child td{border-bottom:none}
             <div id="wash-price-calc" class="money" style="font-size:1.5rem">0 HTG</div>
             <div id="wash-price-detail" style="font-size:.74rem;color:var(--muted);margin-top:4px"></div>
           </div>
-          <div class="field"><label for="wash-code">Code remise du client <span style="color:var(--muted);font-weight:400">(roue ou uniformes, facultatif)</span></label>
-            <div style="display:flex;gap:8px"><input type="text" id="wash-code" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="Ex. AB12CD" style="text-transform:uppercase" oninput="window._washCoupon=null;document.getElementById('wash-code-res').textContent=''">
-            <button class="btn btn-ghost" type="button" onclick="checkWashCode()">Vérifier</button></div>
-            <div id="wash-code-res" role="status" style="font-size:.82rem;margin-top:6px"></div></div>
+          <div class="field"><label>Remise du client <span style="color:var(--muted);font-weight:400">(facultatif : code de la roue ou des uniformes)</span></label><div id="wash-desk"></div></div>
           <div class="field"><label for="wash-amount">Montant avant remise, en gourdes</label><input type="number" id="wash-amount" placeholder="850" min="0" inputmode="decimal"></div>
           <div class="field"><label for="wash-pickup">Retrait prévu</label><input type="datetime-local" id="wash-pickup"></div>
           <div class="field"><label for="wash-notes">Notes</label><textarea id="wash-notes" placeholder="Observations, pièces fragiles…"></textarea></div>
@@ -3225,7 +3222,7 @@ window.switchTab = (name)=>{
   if(name==='edu')           initEdu();
   if(name==='dokte')         initDokte();
   if(name==='points')        initPoints();
-  if(name==='wash')          initWashTarifs();
+  if(name==='wash')          { initWashTarifs(); mountDesk('wash-desk'); }
   if(name==='promos')        loadPromosAdmin();
   if(name==='add')           initColorPicker();
   if(name==='guide')         { const gr=document.getElementById('guide-root'); if(gr && window.ZGuide) window.ZGuide.render(gr,{isAdmin:!_tempPermsActive,perms:_tempPermsActive||[]}); else if(gr) gr.innerHTML='<p style="color:var(--muted)">Le guide se charge… réessayez dans un instant.</p>'; }
@@ -3980,18 +3977,20 @@ window.loadPromosAdmin=async()=>{
   wheelPrizes=pz.data||[]; promoRows=pr.data||[]; const cps=cp.data||[];
   const tot=wheelPrizes.reduce((a,p)=>a+p.weight,0);
   const stat=k=>{const l=cps.filter(c=>c.kind===k);return l.length+' émis · '+l.filter(c=>c.used_at).length+' utilisés';};
-  let h='<div class="card" style="margin-bottom:18px"><div class="card-head"><h3><span data-icon="bolt"></span> Roue de la laverie</h3></div>'
+  let h='<div class="card" style="margin-bottom:18px"><div class="card-head"><h3><span data-icon="check"></span> Activer le code d’un client</h3></div>'
+   +'<p class="card-sub">Le client donne son code. Un numéro d’activation de 12 chiffres apparaît sur sa page Laverie ; il vous le dit, vous le saisissez et vous autorisez la remise. Elle s’appliquera ensuite à la fiche de lavage.</p><div id="promo-desk"></div></div>'
+   +'<div class="card" style="margin-bottom:18px"><div class="card-head"><h3><span data-icon="bolt"></span> Roue de la laverie</h3></div>'
    +'<p class="card-sub">Les utilisateurs voient la roue mais ne peuvent tourner que lorsqu’elle est activée ici. Un tour par jour et par compte. Le tirage se fait sur le serveur.</p>'
    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">'
    +'<label class="field" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="pw-en" '+(S.wheel_enabled==='1'?'checked':'')+'> <span><b>Roue active</b><br><small style="color:var(--muted)">Décochée : test admin uniquement</small></span></label>'
    +'<div class="field"><label for="pw-start">Premier jour d’ouverture</label><input type="date" id="pw-start" value="'+escH(S.wheel_start||'')+'"></div>'
    +'<div class="field"><label for="pw-days">Durée de la roue (jours)</label><input type="number" id="pw-days" min="1" max="60" value="'+escH(S.wheel_days||'7')+'"></div>'
-   +'<div class="field"><label for="pw-valid">Validité d’un code (jours)</label><input type="number" id="pw-valid" min="1" max="60" value="'+escH(S.wheel_valid_days||'7')+'"></div>'
+   +''
    +'<label class="field" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="pw-uni" '+(S.uniform_perk_enabled==='1'?'checked':'')+'> <span><b>Remise uniformes 10 %</b><br><small style="color:var(--muted)">Un code par compte et par jour</small></span></label>'
    +'</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button class="btn btn-gold" onclick="savePromoSettings()">Enregistrer</button>'
    +'<button class="btn btn-ghost" onclick="adminWheelTest()">Tirer une fois (test)</button><a class="btn btn-ghost" href="promo.html#laverie" target="_blank" rel="noopener">Voir la roue (test visuel)</a></div>'
    +'<div id="pw-test" style="margin-top:10px;font-weight:600"></div>'
-   +'<div style="margin-top:14px;font-size:.82rem;color:var(--muted)">Codes roue : '+stat('wheel')+' · Codes uniformes : '+stat('uniform')+'</div>'
+   +'<div style="margin-top:14px;font-size:.82rem;color:var(--muted)">Chaque code est valable 24 h et ne sert qu’une fois · Codes roue : '+stat('wheel')+' · Codes uniformes : '+stat('uniform')+'</div>'
    +'<div style="margin-top:16px"><div style="font-size:.8rem;color:var(--muted);margin-bottom:6px">Lots (poids = nombre de chances sur '+tot+')</div>'
    +wheelPrizes.map(p=>'<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><input type="number" class="input" style="width:90px" id="wp-pct-'+p.id+'" value="'+p.pct+'" min="1" max="100"> <span>% de remise</span>'
      +'<input type="number" class="input" style="width:90px" id="wp-w-'+p.id+'" value="'+p.weight+'" min="0"> <span>chances ('+(tot?Math.round(p.weight*1000/tot)/10:0)+' %)</span></div>').join('')
@@ -4011,12 +4010,12 @@ window.loadPromosAdmin=async()=>{
       +'</div>';
   });
   h+='<div id="promo-form"></div></div>';
-  root.innerHTML=h; paintIcons();
+  root.innerHTML=h; paintIcons(); mountDesk('promo-desk');
 };
 window.savePromoSettings=async()=>{
   const g=i=>document.getElementById(i), now=new Date().toISOString();
   const rows=[['wheel_enabled',g('pw-en').checked?'1':'0'],['wheel_start',g('pw-start').value||''],['wheel_days',String(Math.max(1,parseInt(g('pw-days').value)||7))],
-    ['wheel_valid_days',String(Math.max(1,parseInt(g('pw-valid').value)||7))],['uniform_perk_enabled',g('pw-uni').checked?'1':'0']];
+    ['uniform_perk_enabled',g('pw-uni').checked?'1':'0']];
   const {error}=await db.from('site_settings').upsert(rows.map(([key,value])=>({key,value,updated_at:now})),{onConflict:'key'});
   if(error){toast('Enregistrement impossible : '+rlsHint(error),'error');return;}
   toast('Réglages enregistrés','success');
@@ -4074,31 +4073,85 @@ window.promoSave=async(space,id)=>{
   toast('Promotion enregistrée','success'); loadPromosAdmin();
 };
 
-window.checkWashCode=async()=>{
-  const g=id=>document.getElementById(id), code=(g('wash-code').value||'').trim().toUpperCase(), out=g('wash-code-res');
-  window._washCoupon=null; if(!code){ out.textContent=''; return; }
-  const {data,error}=await db.rpc('wash_coupon_check',{p_code:code,p_service:g('wash-type').value});
-  if(error||!data){ out.style.color='var(--bad)'; out.textContent='Vérification impossible : '+(error?rlsHint(error):'réessayez'); return; }
-  if(!data.ok){ out.style.color='var(--bad)'; out.textContent=data.error||'Code invalide'; return; }
-  window._washCoupon=data; out.style.color='var(--ok)';
-  const amt=parseFloat(g('wash-amount').value)||0, rem=Math.round(amt*data.pct/100);
-  out.textContent='Code valable : -'+data.pct+' %'+(data.name?' · '+data.name.replace(/\b\w/g,c=>c.toUpperCase()):'')+(amt>0?' → '+fmtP(amt-rem)+' HTG à payer (remise '+fmtP(rem)+' HTG)':'');
-};
+/* ── Guichet remise : code → numéro d'activation (12 chiffres) → « Permettre l'utilisation » ── */
+window._deskAct=null;
+function deskMoney(v){ return fmtP(v)+' HTG'; }
+function mountDesk(id){
+  const box=document.getElementById(id); if(!box) return;
+  const st={r:null,approved:false};
+  const prev=()=>{
+    const o=box.querySelector('[data-prev]'); if(!o||!st.r) return;
+    const sv=document.getElementById('wash-type')?.value, amt=parseFloat(document.getElementById('wash-amount')?.value)||0;
+    const w=st.r.wheel_pct||0, u=(sv==='uniformes')?(st.r.uniform_pct||0):0, tot=Math.min(100,w+u);
+    if(id!=='wash-desk'){ o.textContent='Remise du client : roue '+w+' %'+(st.r.uniform_pct?' + uniformes '+st.r.uniform_pct+' % (si service Uniformes)':''); return; }
+    o.textContent='Remise sur cette fiche : '+(w?'roue '+w+' %':'')+(u?(w?' + ':'')+'uniformes '+u+' %':'')+' = '+tot+' %'+(amt>0?' → à payer '+deskMoney(amt-Math.round(amt*tot/100)):'')
+      +((st.r.uniform_pct&&sv!=='uniformes')?' (le code uniformes n’est utilisé que pour le service Uniformes)':'');
+  };
+  const draw=()=>{
+    const r=st.r; let h='<div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" class="input" data-code maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="Code du client, ex. AB12CD" style="text-transform:uppercase;max-width:240px">'
+      +'<button class="btn btn-ghost" type="button" data-find>Rechercher</button>'+(r?'<button class="btn btn-quiet btn-sm" type="button" data-reset>Effacer</button>':'')+'</div><div data-msg role="status" style="font-size:.84rem;margin-top:8px"></div>';
+    if(r){
+      const c=r.client||{};
+      h+='<div style="margin-top:12px;padding:14px;border:1px solid var(--line-gold);border-radius:var(--r-md)">'
+        +'<div style="font-weight:700;font-size:1.05rem">'+escH((c.name||'Client').replace(/\b\w/g,x=>x.toUpperCase()))+'</div>'
+        +'<div style="font-size:.8rem;color:var(--muted)">'+escH(c.email||'e-mail inconnu')+' · compte '+escH(String(c.uid||'').slice(0,10))+'…</div>'
+        +'<div style="font-size:.82rem;margin-top:6px">'+(c.wash_count||0)+' lavage(s) enregistré(s) · total '+deskMoney(c.wash_total||0)+'</div>'
+        +((c.last_washes||[]).length?'<div style="font-size:.76rem;color:var(--muted);margin-top:4px">'+c.last_washes.map(w=>new Date(w.date).toLocaleDateString('fr-FR')+' · '+(SL[w.service]||w.service)+' · '+deskMoney(w.amount)+(w.discount>0?' (-'+w.discount+' %)':'')).join('<br>')+'</div>':'')
+        +'<div style="margin-top:8px;font-size:.8rem">'+(c.coupons||[]).map(k=>'<span class="chip '+(k.used||new Date(k.valid_until)<new Date()?'':'chip-ok')+'" style="margin:2px">'+(k.kind==='wheel'?'Roue':'Uniformes')+' -'+k.pct+' % · '+escH(k.code)+(k.used?' · utilisé':(new Date(k.valid_until)<new Date()?' · expiré':' · jusqu’à '+new Date(k.valid_until).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})))+'</span>').join('')+'</div>'
+        +'<div style="margin-top:12px;font-size:.78rem;color:var(--muted)">Numéro d’activation (affiché sur la page Laverie du client)</div>'
+        +'<div class="num" style="font-size:1.4rem;letter-spacing:.14em;font-weight:700">'+String(r.number).replace(/(\d{4})(?=\d)/g,'$1 ')+'</div>'
+        +(st.approved?'<div style="color:var(--ok);font-weight:700;margin-top:10px">Utilisation permise ✓ (30 min) — la remise s’appliquera à l’enregistrement de la fiche.</div>'
+          :'<div class="field" style="margin-top:10px"><label>Numéro donné par le client</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" class="input" data-num inputmode="numeric" maxlength="14" placeholder="12 chiffres" style="max-width:220px">'
+          +'<button class="btn btn-gold" type="button" data-allow>Permettre l’utilisation de la remise</button></div></div>')
+        +'<div data-prev style="margin-top:8px;font-weight:600"></div></div>';
+    }
+    box.innerHTML=h; wire(); prev();
+  };
+  const msg=(t,bad)=>{ const m=box.querySelector('[data-msg]'); if(m){ m.textContent=t||''; m.style.color=bad?'var(--bad)':'var(--ok)'; } };
+  const wire=()=>{
+    box.querySelector('[data-find]')?.addEventListener('click',find);
+    box.querySelector('[data-code]')?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); find(); } });
+    box.querySelector('[data-reset]')?.addEventListener('click',()=>{ st.r=null; st.approved=false; if(id==='wash-desk') window._deskAct=null; draw(); });
+    box.querySelector('[data-allow]')?.addEventListener('click',allow);
+  };
+  const find=async()=>{
+    const code=(box.querySelector('[data-code]').value||'').trim().toUpperCase(); if(!code){ msg('Saisissez le code du client',true); return; }
+    const {data,error}=await db.rpc('coupon_request',{p_code:code});
+    if(error||!data){ msg('Recherche impossible : '+(error?rlsHint(error):'réessayez'),true); return; }
+    if(!data.ok){ msg(data.error||'Code invalide',true); return; }
+    st.r=data; st.approved=data.status==='approved'; if(id==='wash-desk') window._deskAct=st.approved?data.activation_id:null; draw();
+    if(!st.approved) toast('Demandez au client le numéro affiché sur sa page Laverie','info');
+  };
+  const allow=async()=>{
+    const n=(box.querySelector('[data-num]').value||'').trim();
+    if(n.replace(/\D/g,'').length!==12){ msg('Le numéro comporte 12 chiffres',true); return; }
+    const {data,error}=await db.rpc('coupon_activate',{p_id:st.r.activation_id,p_number:n});
+    if(error||!data){ msg('Autorisation impossible : '+(error?rlsHint(error):'réessayez'),true); return; }
+    if(!data.ok){ msg(data.error||'Numéro incorrect',true); return; }
+    st.approved=true; if(id==='wash-desk') window._deskAct=st.r.activation_id; draw(); toast('Utilisation de la remise permise','success');
+  };
+  window._deskPrevs=window._deskPrevs||{}; window._deskPrevs[id]=prev;
+  if(!window._deskWired){ window._deskWired=true;
+    ['wash-type','wash-amount'].forEach(i=>{ const e=document.getElementById(i); if(e){ e.addEventListener('input',()=>Object.values(window._deskPrevs).forEach(f=>f())); e.addEventListener('change',()=>Object.values(window._deskPrevs).forEach(f=>f())); } }); }
+  if(id==='wash-desk') window._deskReset=()=>{ st.r=null; st.approved=false; window._deskAct=null; draw(); };
+  draw();
+}
 window.saveWashRecord=async()=>{
   const g=id=>document.getElementById(id);
   const client=g('wash-client').value.trim(), phone=g('wash-phone').value.trim();
   const weight=parseFloat(g('wash-weight').value), type=g('wash-type').value;
   const amount=parseFloat(g('wash-amount').value)||0, pickup=g('wash-pickup').value;
-  const notes=g('wash-notes').value.trim(), btn=g('save-wash-btn'), code=(g('wash-code').value||'').trim().toUpperCase();
+  const notes=g('wash-notes').value.trim(), btn=g('save-wash-btn'), typed=(document.querySelector('#wash-desk [data-code]')?.value||'').trim();
   if(isNaN(weight)||weight<=0){toast('Indiquez le poids en kilos','error');g('wash-weight').focus();return;}
+  if(typed&&!window._deskAct){toast('Le code du client n’est pas encore autorisé : saisissez son numéro d’activation, ou effacez le code','error');return;}
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Enregistrement…';
-  const payload={name:client,phone,weight,service:type,amount,pickup:pickup?new Date(pickup).toISOString():null,notes,code};
+  const payload={name:client,phone,weight,service:type,amount,pickup:pickup?new Date(pickup).toISOString():null,notes,activation:window._deskAct||null};
   const {data,error}=await db.rpc('wash_record_add',{p:payload});
   btn.disabled=false; btn.innerHTML=icon('save','sm')+' Enregistrer la fiche';
   if(error||!data||!data.ok){toast('Enregistrement impossible : '+(error?(error.message||rlsHint(error)):'réessayez'),'error');return;}
   toast(data.uid==='compte14'?'Fiche enregistrée sur le Compte 14':(data.discount>0?'Fiche enregistrée : remise de '+fmtP(data.discount)+' HTG, à payer '+fmtP(data.final)+' HTG':'Fiche enregistrée'),'success');
-  ['wash-client','wash-phone','wash-weight','wash-amount','wash-pickup','wash-notes','wash-code'].forEach(id=>g(id).value='');
-  g('wash-code-res').textContent=''; window._washCoupon=null;
+  ['wash-client','wash-phone','wash-weight','wash-amount','wash-pickup','wash-notes'].forEach(id=>g(id).value='');
+  if(window._deskReset) window._deskReset();
   g('wash-type').value='standard'; calcWashPrice();
   await loadWashRecords(); loadStats();
 };
