@@ -1734,6 +1734,8 @@ var PRICES = {
   },
   /* Remiz inifòm lekòl (% sou lavaj la sèlman). 0 = dezaktive. Admin ka chanje li. */
   uniform: { pct: 10 },
+  /* Frais pa trajè pou koleksyon/livrezon lakay (HTG). Admin ka chanje li. */
+  tripFee: 100,
   extraStep: 5,
   extraCost: 200,
   options: [
@@ -2012,7 +2014,7 @@ async function loadPrices(){
       var r = await sb.from('site_settings').select('value').eq('key','lavri_prices').single();
       if(r.data && r.data.value){
         var p = JSON.parse(r.data.value);
-        if(p && p.plans && p.plans.length){ if(!p.subs) p.subs = PRICES.subs; if(!p.perKg) p.perKg = PRICES.perKg; if(!p.options) p.options = PRICES.options; if(p.uniform === undefined) p.uniform = PRICES.uniform; PRICES = p; }
+        if(p && p.plans && p.plans.length){ if(!p.subs) p.subs = PRICES.subs; if(!p.perKg) p.perKg = PRICES.perKg; if(!p.options) p.options = PRICES.options; if(p.uniform === undefined) p.uniform = PRICES.uniform; if(p.tripFee === undefined) p.tripFee = PRICES.tripFee; PRICES = p; }
       }
     }catch(e){}
   }
@@ -2872,7 +2874,7 @@ function answer(q){
   return "Padon — mwen konnen sèlman sa ki gen rapò ak Lavri Zetwal, kidonk mwen p ap eseye reponn sa pou m pa ba w yon move enfòmasyon.\n\nMen sa mwen ka esplike w :\n• Tarif ak opsyon yo\n• Ki machin ki lib kounye a\n• Konbyen tan sa pran\n• Kijan pou w kontakte nou";
 }
 
-window.ZPageKB = { id:'lavri', KB:KB, W:KW_W, norm:norm, sugg:SUGG, hello:"Mwen ka reponn sou tarif yo, machin ki lib, delè yo, epi kalkile pri rad ou.", open:function(){ return !!STORE.open; }, quote:function(kg){ var r = planFor(kg), t = r.base + r.extra, ex = {}; PRICES.options.forEach(function(o){ ex[o.id] = optPrice(o, kg); }); return { kg:kg, plan:r.plan.name, total:t, opts:ex, over:!!r.over, base:r.base, extra:r.extra, perKg:r.plan.perKg||0, min:r.plan.min, max:r.plan.max, uni:uniPct() }; }, setKg:function(kg){ var el = $('#kg'); if(!el) return false; el.value = Math.max(+el.min, Math.min(+el.max, kg)); onKg(); return true; } };
+window.ZPageKB = { id:'lavri', KB:KB, W:KW_W, norm:norm, sugg:SUGG, hello:"Mwen ka reponn sou tarif yo, machin ki lib, delè yo, epi kalkile pri rad ou.", open:function(){ return !!STORE.open; }, quote:function(kg){ var r = planFor(kg), t = r.base + r.extra, ex = {}; PRICES.options.forEach(function(o){ ex[o.id] = optPrice(o, kg); }); return { kg:kg, plan:r.plan.name, total:t, opts:ex, over:!!r.over, base:r.base, extra:r.extra, perKg:r.plan.perKg||0, min:r.plan.min, max:r.plan.max, uni:uniPct(), tripFee:(PRICES.tripFee != null ? Number(PRICES.tripFee) : 100) }; }, setKg:function(kg){ var el = $('#kg'); if(!el) return false; el.value = Math.max(+el.min, Math.min(+el.max, kg)); onKg(); return true; } };
 window.zOpenAuth = function(tab){ openAuth(); if(tab){ var b = document.querySelector('.tabs button[data-tab="'+tab+'"]'); if(b) b.click(); } };
 
 (function(){
@@ -3370,13 +3372,14 @@ function zrBuild(rec){
     /* Koleksyon lesiv lakay : Nateka (nateka.js) anrejistre yon vrè kòmand (move_orders, kind 'lavri') */
     window.ZLavriOrder = async function(o){
       if(!sb || !currentUser) return { ok:false, login:true };
-      var tot = Math.max(0, Math.round(Number(o.total) || 0));
+      var sub = Math.max(0, Math.round(Number(o.total) || 0));
+      var trips = o.trips === 2 ? 2 : 1, fee = Math.max(0, Math.round(Number(o.fee) || 0)) * trips, tot = sub + fee;
       var row = { kind:'lavri', partner_name:'Lavri Zetwal', order_mode:'delivery', status:'requested', payment_status:'pending',
-        items:[{ name:'Lesiv · ' + o.kg + ' kg', qty:1, price:tot, kg:o.kg, plan:o.plan || null }],
-        subtotal:tot, service_fee:0, delivery_fee:0, total:tot,
+        items:[{ name:'Lesiv · ' + o.kg + ' kg', qty:1, price:sub, kg:o.kg, plan:o.plan || null, trip:(trips === 2 ? 'ale_tounen' : 'ale'), trips:trips }],
+        subtotal:sub, service_fee:0, delivery_fee:fee, total:tot,
         client_uid:currentUser.uid, client_name:(currentUser.displayName || o.name || null), client_email:(currentUser.email || null), client_phone:(o.phone || currentUser.phoneNumber || null),
         address:o.addr || 'Pozisyon sou kat la', lat:(o.lat == null ? null : o.lat), lng:(o.lng == null ? null : o.lng),
-        notes:'Koleksyon lesiv ' + o.kg + ' kg' };
+        notes:'Koleksyon lesiv ' + o.kg + ' kg' + (trips === 2 ? ' · ale ak retou' : ' · ale sèlman') };
       try{
         var r = await sb.from('move_orders').insert(row).select().single();
         if(r.error) return { ok:false, err:r.error.message || 'Erè' };
