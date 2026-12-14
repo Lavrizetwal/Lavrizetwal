@@ -6833,7 +6833,7 @@ function jobWatchStart(table, id){
   if(!navigator.geolocation || !sb) return;
   var last = 0;
   jobWatchId = navigator.geolocation.watchPosition(function(pos){
-    var now = Date.now(); if(now - last < 8000) return; last = now;
+    var now = Date.now(); if(now - last < 3000) return; last = now;
     sb.from(table).update({
       driver_lat: pos.coords.latitude, driver_lng: pos.coords.longitude,
       driver_updated_at: new Date().toISOString()
@@ -8612,7 +8612,7 @@ function tlOnFix(pos){
   var now = Date.now();
   if(TL.ride){ try{ gdUpdate(c.latitude, c.longitude); }catch(e){} } else if(GD.ban && GD.ban.style.display !== 'none') gdHide();
   if(TL.ride){
-    if(now - TL.sentR >= 5000){ TL.sentR = now; tlRpc('taxi_ping', { p_ride:TL.ride, p_lat:c.latitude, p_lng:c.longitude }); }
+    if(now - TL.sentR >= 3000){ TL.sentR = now; tlRpc('taxi_ping', { p_ride:TL.ride, p_lat:c.latitude, p_lng:c.longitude }); }
   } else if(TL.online && now - TL.sentP >= 15000){
     TL.sentP = now; tlRpc('taxi_presence', { p_online:true, p_lat:c.latitude, p_lng:c.longitude });
   }

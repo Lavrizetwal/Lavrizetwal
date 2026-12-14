@@ -326,6 +326,7 @@ function showSheet(ev){
     mask.classList.remove('on'); sh.classList.remove('on');
     setTimeout(function(){ if(mask.parentNode) mask.parentNode.removeChild(mask); if(sh.parentNode) sh.parentNode.removeChild(sh); }, 400);
     openSheet = null; try{ if(prev && prev.focus) prev.focus({ preventScroll:true }); }catch(e){}
+    try{ document.dispatchEvent(new CustomEvent('zr-closed', { detail:{ ev:ev } })); }catch(e){}
     setTimeout(nextSheet, 450);
   }
   function key(e){ if(e.key === 'Escape'){ e.stopPropagation(); close(); } }
