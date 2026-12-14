@@ -890,7 +890,21 @@ function lvLoadMap(){
   });
 }
 function lvHome(){
-  LV.step = 'addr'; LV.pos = null; LV.addr = '';
+  LV.step = 'trip'; LV.trips = 0;
+  var fee = lvQuote(LV.kg || 1).tripFee; fee = (fee == null || isNaN(fee)) ? 100 : fee;
+  LV.fee = fee;
+  lvSay('Ki jan ou vle sa fèt ?\n• <b>Sèlman pote rad yo ale</b> : chofè a vin pran rad yo lakay ou, epi ou vin pran yo nan Lavri a apre. <b>1 trajè = ' + money(fee) + ' HTG</b>.\n• <b>Pote rad yo ale epi pote yo tounen</b> : chofè a pran yo epi li pote yo tounen lakay ou lè yo pwòp. <b>2 trajè = ' + money(fee * 2) + ' HTG</b> (doub).', 'offer', function(){
+    lvChips([
+      { l: 'Sèlman pote rad yo ale', fn: function(){ lvTripPick(1); } },
+      { l: 'Pote rad yo ale epi pote yo tounen', fn: function(){ lvTripPick(2); } }
+    ]);
+  });
+}
+function lvTripPick(n){
+  LV.trips = n; LV.step = 'addr'; LV.pos = null; LV.addr = '';
+  lvAddrForm();
+}
+function lvAddrForm(){
   lvSay('Pafè ! Di m <b>kote w ye</b> : make adrès ou, bay pozisyon w, oswa mete pen an sou kat la, epi nimewo telefòn ou. Map anrejistre kòmand lan pou ou.', 'point', function(el){
     var box = D.createElement('div'); box.style.cssText = 'margin-top:10px;display:grid;gap:8px';
     box.innerHTML = '<div class="nt-row" style="margin:0"><input type="text" id="lv-ad" placeholder="Adrès ou (ri, zòn, pwen repè)" autocomplete="street-address" aria-label="Adrès ou"><button type="button" class="nt-act" id="lv-go">Chèche</button></div>'
@@ -960,7 +974,7 @@ function lvPickupDone(box){
     lss('zt-lv-phone', ph);
     var ok = $('#lv-ok', box); if(ok){ ok.disabled = true; ok.textContent = 'Map voye kòmand lan…'; }
   }
-  LV.order = { kg: LV.kg, total: tot, plan: r.plan, addr: LV.addr, lat: LV.pos ? LV.pos.lat : null, lng: LV.pos ? LV.pos.lng : null, phone: ph || LV.order && LV.order.phone || '', name: myName() };
+  LV.order = { kg: LV.kg, total: tot, plan: r.plan, trips: LV.trips === 2 ? 2 : 1, fee: LV.fee == null ? 100 : LV.fee, addr: LV.addr, lat: LV.pos ? LV.pos.lat : null, lng: LV.pos ? LV.pos.lng : null, phone: ph || LV.order && LV.order.phone || '', name: myName() };
   lvSubmit();
 }
 function lvSubmit(){
@@ -976,7 +990,7 @@ function lvSubmit(){
   window.ZLavriOrder(o).then(function(res){
     if(res && res.ok){
       LV.step = 'done'; LV.order = null; try{ localStorage.removeItem('zt-lv-pickup'); }catch(e){}
-      lvSay('✅ <b>Kòmand ou anrejistre !</b> Koleksyon <b>' + o.kg + ' kg</b> (≈ ' + money(o.total) + ' HTG)' + (o.addr ? ' nan <b>' + esc(o.addr) + '</b>' : '') + '. Ekip Zetwal ap konfime l epi yon chofè ap rele w nan <b>' + esc(o.phone) + '</b>. Ou ka swiv li nan lis kòmand ou yo.', 'cheer', function(el){
+      lvSay('✅ <b>Kòmand ou anrejistre !</b> Koleksyon <b>' + o.kg + ' kg</b> (lesiv ≈ ' + money(o.total) + ' HTG + ' + (o.trips === 2 ? '2 trajè ' + money(o.fee * 2) : '1 trajè ' + money(o.fee)) + ' HTG = <b>≈ ' + money(o.total + o.fee * o.trips) + ' HTG</b>)' + (o.addr ? ' nan <b>' + esc(o.addr) + '</b>' : '') + '. Ekip Zetwal ap konfime l epi yon chofè ap rele w nan <b>' + esc(o.phone) + '</b>. ' + (o.trips === 2 ? 'Nap pote rad yo tounen lakay ou lè yo pwòp. ' : 'Ou vin pran rad yo nan Lavri a lè yo pare. ') + 'Ou ka swiv li nan lis kòmand ou yo.', 'cheer', function(el){
         addActs(el, [A('Swiv kòmand lan', 'taxi.html?swiv=' + encodeURIComponent(res.id) + '&t=order', true)]);
         lvChips([{ l: 'Ede m fè yon lòt lesiv', fn: function(){ lvStart(false); } }]);
       });
@@ -1004,6 +1018,10 @@ function lvTake(q){
   }
   if(LV.step === 'wait' && /^(fini|mwen fini|ok|wi)\b/.test(n)){ msg(q, 'me'); inp.value = ''; lvYes(); return true; }
   if(LV.step === 'kg'){ var kg = lvParseKg(q); if(kg){ msg(q, 'me'); inp.value = ''; lvKg(kg); return true; } }
+  if(LV.step === 'trip'){
+    if(/tounen|retou|retounen|epi/.test(n)){ msg(q, 'me'); inp.value = ''; lvTripPick(2); return true; }
+    if(/selman|sèlman|ale/.test(n)){ msg(q, 'me'); inp.value = ''; lvTripPick(1); return true; }
+  }
   if(LV.step === 'where'){
     if(/lakay|chech|vin |pran|domisil/.test(n)){ msg(q, 'me'); inp.value = ''; lvHome(); return true; }
     if(/pote|lavri|vini|mwen menm|m ap|map/.test(n)){ msg(q, 'me'); inp.value = ''; lvBring(); return true; }
