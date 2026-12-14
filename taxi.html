@@ -5216,7 +5216,7 @@ var DP = { el:null, map:null, pos:null, lab:'', t:null, q:null, ctl:null };
 function dpCss(){
   if(document.getElementById('dpx-css')) return;
   var st = document.createElement('style'); st.id = 'dpx-css';
-  st.textContent = '.dpx{position:fixed;inset:0;z-index:100000;background:#f4f1ec;color:#161a2c;font:500 16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'
+  st.textContent = '.dpx{position:fixed;left:0;right:0;top:0;height:100%;z-index:2147483600;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;background:#f4f1ec;color:#161a2c;font:500 16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'
    + '#dpx-map{position:absolute;inset:0}'
    + '.dpx-top{position:absolute;top:0;left:0;right:0;z-index:4;padding:calc(12px + env(safe-area-inset-top)) 18px 26px;display:flex;gap:12px;align-items:flex-start;pointer-events:none;background:linear-gradient(#f4f1ec 0,rgba(244,241,236,.9) 55%,rgba(244,241,236,0))}'
    + '.dpx-x{pointer-events:auto;flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:1.15rem;color:#161a2c;cursor:pointer}'
@@ -5229,12 +5229,14 @@ function dpCss(){
    + '.dpx-gr{width:46px;height:5px;border-radius:5px;background:#d3d3d8;margin:0 auto 12px;flex:none}'
    + '.dpx-me{position:absolute;right:16px;top:-72px;width:56px;height:56px;border-radius:50%;border:0;background:#fff;box-shadow:0 3px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;cursor:pointer}'
    + '.dpx-bar{flex:none;display:flex;align-items:center;gap:12px;background:#eceef5;border-radius:16px;padding:0 14px}.dpx-bar svg{flex:none}'
-   + '.dpx-bar input{flex:1;min-width:0;border:0;background:none;outline:0;font:600 1.12rem/1 inherit;color:#161a2c;padding:17px 0;text-align:left}.dpx-bar input::placeholder{color:#161a2c;opacity:.85}'
+   + '.dpx-bar input{flex:1;min-width:0;border:0;background:none;outline:0;font:600 17px/1.2 system-ui,-apple-system,sans-serif;color:#161a2c;padding:17px 0;text-align:left}.dpx-bar input::placeholder{color:#161a2c;opacity:.85}'
    + '.dpx-clr{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:#161a2c;color:#fff;cursor:pointer}'
    + '.dpx-ls{overflow-y:auto;overscroll-behavior:contain;margin-top:6px;flex:1;min-height:0;max-height:30vh}'
    + '.dpx-r{display:flex;align-items:center;gap:14px;width:100%;padding:12px 4px;border:0;border-bottom:1px solid #e6e7ee;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit}'
    + '.dpx-r span.i{flex:none;width:42px;height:42px;border-radius:50%;background:#eceef5;display:flex;align-items:center;justify-content:center;font-size:1.15rem}'
    + '.dpx-r span.t{flex:1;min-width:0}.dpx-r b{display:block;font-size:1.05rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpx-r small{display:block;color:#7b7f93;font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+   + 'html.dpx-open .zxm-rib,html.dpx-open .zxm-glow,html.dpx-open .zxm-btn,html.dpx-open .zxm-cv,html.dpx-open .zxm-chip,html.dpx-open .zp-bell{display:none!important}'
+   + '.dpx.typing .dpx-ok,.dpx.typing .dpx-me{display:none}.dpx.typing .dpx-sh{padding-bottom:10px}'
    + '.dpx-none{padding:12px 4px;color:#7b7f93;font-size:.9rem}'
    + '.dpx-ok{flex:none;margin-top:10px;width:100%;min-height:54px;border:0;border-radius:16px;background:#161a2c;color:#fff;font:700 1.05rem/1 inherit;cursor:pointer}.dpx-ok:disabled{opacity:.5}'
    + 'html[data-theme=dark] .dpx{background:#12151f;color:#eef0f8}html[data-theme=dark] .dpx-top{background:linear-gradient(#12151f 0,rgba(18,21,31,.9) 55%,rgba(18,21,31,0))}html[data-theme=dark] .dpx-ad small{color:#a9aec6}'
@@ -5245,7 +5247,7 @@ function dpClose(){
   clearTimeout(DP.t); if(DP.ctl){ try{ DP.ctl.abort(); }catch(e){} }
   if(DP.el){ try{ if(DP.map) DP.map.remove(); }catch(e){} DP.el.remove(); }
   DP.el = null; DP.map = null; DP.opts = null; DP.closedAt = Date.now();
-  document.documentElement.style.overflow = '';
+  document.documentElement.style.overflow = ''; document.documentElement.classList.remove('dpx-open');
 }
 var DP_SPIN = '<svg class="dpx-sp" viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M8 20a12 12 0 0 1 12-12"/><path d="M32 20a12 12 0 0 1-12 12" opacity=".9"/></svg>';
 var DP_DOT = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>';
@@ -5317,7 +5319,7 @@ async function dpOpen(onDone, opts){
     + '<div class="dpx-sh" id="dpx-sh"><button type="button" class="dpx-me" id="dpx-me" aria-label="Pozisyon mwen"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#161a2c" stroke-width="2" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8z"/></svg></button><div class="dpx-gr"></div>'
     + '<div class="dpx-bar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#161a2c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 5h13l-2.5 4L18 13H5"/></svg><input type="text" id="dpx-q" placeholder="' + esc(L[1]) + '" autocomplete="off" spellcheck="false" aria-label="' + esc(L[1]) + '"><button type="button" class="dpx-clr" id="dpx-clr" hidden aria-label="Efase">✕</button></div>'
     + '<div class="dpx-ls" id="dpx-ls"></div><button type="button" class="dpx-ok" id="dpx-ok">Konfime pozisyon an</button></div>';
-  document.body.appendChild(el); document.documentElement.style.overflow = 'hidden';
+  document.body.appendChild(el); document.documentElement.style.overflow = 'hidden'; document.documentElement.classList.add('dpx-open');
   el.querySelector('#dpx-x').onclick = dpClose;
   DP.pos = { lat:start.lat, lng:start.lng };
   if(kind !== 'deliver' && ((kind === 'b' && B && $('#in-b').value) || (kind === 'a' && A && $('#in-a').value))){ DP.fixedLab = kind === 'b' ? $('#in-b').value : $('#in-a').value; }
@@ -5343,8 +5345,16 @@ async function dpOpen(onDone, opts){
       if(e.originalEvent || moved){ dpReverse(); }
     });
   }
-  DP.place = place; place(); setTimeout(place, 250); window.addEventListener('resize', place);
-  if(window.visualViewport) window.visualViewport.addEventListener('resize', function(){ if(DP.el) setTimeout(place, 60); });
+  function fit(){
+    if(!DP.el) return;
+    var vv = window.visualViewport, h = vv ? vv.height : window.innerHeight, t = vv ? vv.offsetTop : 0;
+    el.style.top = t + 'px'; el.style.height = h + 'px';
+    var ls = el.querySelector('#dpx-ls'); if(ls) ls.style.maxHeight = Math.round(h * (el.classList.contains('typing') ? 0.42 : 0.3)) + 'px';
+    var sh = el.querySelector('#dpx-sh'); if(sh) sh.style.maxHeight = Math.round(h * 0.7) + 'px';
+    place(); if(DP.map){ try{ DP.map.resize(); }catch(e){} }
+  }
+  DP.place = fit; fit(); setTimeout(fit, 250); window.addEventListener('resize', fit);
+  if(window.visualViewport){ window.visualViewport.addEventListener('resize', function(){ if(DP.el) setTimeout(fit, 40); }); window.visualViewport.addEventListener('scroll', function(){ if(DP.el) fit(); }); }
   if(!DP.fixedLab) dpReverse();
   var q = el.querySelector('#dpx-q'), clr = el.querySelector('#dpx-clr'), tm = null;
   q.addEventListener('input', function(){
@@ -5361,13 +5371,14 @@ async function dpOpen(onDone, opts){
       dpList(list.map(function(x){ return { lat:x.lat, lng:x.lng, t:x.t, s:x.s, ic:'📍' }; }), 'Nou pa jwenn adrès sa a. Eseye yon lòt mo, oswa bouje kat la.');
     }, 280);
   });
-  q.addEventListener('focus', function(){ setTimeout(place, 300); });
+  q.addEventListener('focus', function(){ el.classList.add('typing'); setTimeout(fit, 120); setTimeout(fit, 450); });
+  q.addEventListener('blur', function(){ el.classList.remove('typing'); setTimeout(fit, 120); });
   clr.onclick = function(){ q.value = ''; clr.hidden = true; dpDefaultList(); q.focus(); };
   el.querySelector('#dpx-me').onclick = dpGps;
   el.querySelector('#dpx-ok').onclick = function(){
     if(!DP.pos){ toast('Make pozisyon an sou kat la'); return; }
     var pos = { lat:DP.pos.lat, lng:DP.pos.lng }, lab = DP.lab || (pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5));
-    dpClose(); window.removeEventListener('resize', place);
+    dpClose(); window.removeEventListener('resize', fit);
     if(kind === 'a' || kind === 'b'){
       setPoint(kind, pos, lab); if(kind === 'b' && typeof zkSave === 'function') zkSave(pos, lab);
     } else {
