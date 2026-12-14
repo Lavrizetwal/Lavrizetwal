@@ -611,9 +611,10 @@ function msg(html, who){
 }
 function setChips(list){
   chips.innerHTML = '';
+  if(PG === 'lavri' && list && list.length && !LV.on_busy) list = [{ l: 'Ede m fè yon lesiv', fn: function(){ lvStart(false); } }].concat(list.filter(function(x){ return !x.fn; }));
   (list || []).slice(0, 4).forEach(function(c){
     var b = D.createElement('button'); b.type = 'button'; b.textContent = c.l;
-    b.addEventListener('click', function(){ if(c.href){ location.href = c.href; } else ask(c.q || c.l, c.l); });
+    b.addEventListener('click', function(){ if(c.fn){ msg(c.l, 'me'); chips.innerHTML = ''; c.fn(); } else if(c.href){ location.href = c.href; } else ask(c.q || c.l, c.l); });
     chips.appendChild(b);
   });
 }
@@ -630,6 +631,7 @@ function addActs(el, acts){
 }
 function ask(q, label){
   q = String(q || '').trim(); if(!q) return;
+  if(lvTake(q)) return;
   msg(label || q, 'me'); inp.value = ''; setChips([]);
   var t = msg('<i></i><i></i><i></i>', 'ai'); t.classList.add('typing');
   G3('think');
@@ -744,12 +746,262 @@ function openPanel(){
     started = true;
     var m = msg(openingText(c), 'ai'); if(!c.auth && !c.unknown) addActs(m, [signup(), signin()]);
     var first = !HOME ? pageChips().slice(0, 2).concat(smartChips(c, 3)) : smartChips(c, 4);
+    if(PG === 'lavri') first = [{ l: 'Ede m fè yon lesiv', fn: function(){ lvStart(false); } }].concat(first);
     var seen = {}; setChips(first.filter(function(x){ var k = x.l; if(seen[k]) return false; seen[k] = 1; return true; }));
   }
   open3();
   setTimeout(function(){ try{ if(!/Mobi|Android|iPhone/i.test(navigator.userAgent)) inp.focus(); }catch(e){} }, 320);
 }
 function shut(){ pan.classList.remove('open'); veil.classList.remove('open'); pan.setAttribute('aria-hidden', 'true'); close3(); }
+
+/* ══ D. PARCOURS GUIDÉ « LESIV » (page Lavri) ═══════════════════════════════════════════════════════
+   Nateka accompagne la personne : séparation des couleurs → kilos → prix (avec / sans remise) →
+   ramassage à domicile (carte + adresse) ou dépôt à Lavri. Démarre seule à la 1re ouverture de la
+   page (par personne), puis via le bouton « Ede m fè yon lesiv » du panneau. 100 % local. */
+var LV = { on: false, step: '', kg: 0, q: null, pendingGuide: false, pos: null, addr: '', map: null, mk: null };
+var LV_ADDR = 'Wout Nasyonal #1, nan antre ri Jean Pierre a, zòn Pont-Gaudin, Gonayiv, Ayiti W.I';
+var LV_WA = '79961103506';
+function lvChips(list){
+  chips.innerHTML = '';
+  list.forEach(function(c){
+    var b = D.createElement('button'); b.type = 'button'; b.textContent = c.l;
+    b.addEventListener('click', function(){ if(c.show !== false) msg(c.l, 'me'); chips.innerHTML = ''; c.fn(); });
+    chips.appendChild(b);
+  });
+}
+function lvSay(html, g, cb, acts){
+  chips.innerHTML = '';
+  var t = msg('<i></i><i></i><i></i>', 'ai'); t.classList.add('typing'); G3('think');
+  setTimeout(function(){
+    t.classList.remove('typing'); t.innerHTML = html; if(acts) addActs(t, acts); body.scrollTop = body.scrollHeight;
+    react({ t: html, g: g || 'talk' });
+    if(cb) cb(t);
+  }, CALM ? 0 : 500 + Math.min(700, html.length * 4));
+}
+function lvName(){ var n = myName(); return n ? ', ' + esc(n) : ''; }
+function lvOpen(){ if(!pan.classList.contains('open')){ started = true; openPanel(); } }
+function lvInputHint(txt){ try{ inp.placeholder = txt || 'Poze m yon kesyon…'; }catch(e){} }
+function lvStart(auto){
+  if(PG !== 'lavri') return;
+  LV.on = true; LV.step = 'q1'; LV.kg = 0; LV.q = null;
+  var hadChat = started; started = true;
+  if(auto && !hadChat){ body.innerHTML = ''; }
+  lvOpen();
+  var n = myName();
+  lvSay('Oh ' + (n ? '<b>' + esc(n) + '</b>, ' : '') + 'pi bon zanmi mwen an, ou vle lave ? Mwen pral edew.. ou gentan fè <b>separasyon koulè yo</b> ?', 'hello', function(){
+    lvChips([
+      { l: 'Wi', fn: function(){ lvYes(); } },
+      { l: 'Non', fn: function(){ lvNo(); } },
+      { l: 'Mwen pa konn Kijan poum separe koulè yo', fn: function(){ lvTeach(); } }
+    ]);
+  });
+}
+function lvYes(){ LV.step = 'kg'; lvSay('Konbyen <b>Kilogram</b> rad ou genyen ?', 'talk', function(){
+  lvInputHint('Egzanp : 12 (kilo)');
+  lvChips([5, 8, 12, 15, 20].map(function(k){ return { l: k + ' kg', fn: function(){ lvKg(k); } }; }).concat([{ l: 'Mwen pa konnen pwa a', fn: function(){ lvNoIdea(); } }]).slice(0, 4));
+}); }
+function lvNoIdea(){ LV.step = 'kg'; lvSay('Pa gen pwoblèm ! Yon sak mwayen plen = apeprè <b>8 a 10 kg</b>. Si ou gen yon bascule, peze l. Si non, di m apeprè konbyen sak ou genyen epi nap kalkile ansanm.', 'offer', function(){ lvChips([8, 10, 15].map(function(k){ return { l: 'Apeprè ' + k + ' kg', fn: function(){ lvKg(k); } }; })); }); }
+function lvNo(){ LV.step = 'wait'; lvSay('Ok, Map tann ou fè sa.', 'nod', function(){
+  lvChips([
+    { l: 'Mwen fini, ann kontinye', fn: function(){ lvYes(); } },
+    { l: 'Montre m kijan pou m triye', fn: function(){ lvTeach(); } }
+  ]);
+}); }
+function lvTeach(){
+  LV.step = 'guide';
+  lvSay('Ann aprann Kijan pou nou triye rad yo.', 'point', function(){
+    LV.pendingGuide = true;
+    setTimeout(function(){
+      var b = $('[data-open-guide]', D); shut();
+      if(b){ setTimeout(function(){ try{ b.click(); }catch(e){} }, 250); }
+    }, CALM ? 0 : 900);
+  });
+}
+function lvAfterGuide(){
+  if(!LV.pendingGuide) return; LV.pendingGuide = false;
+  lvOpen();
+  lvSay('Ou fin gade prezantasyon an ! Kounye a ou gentan <b>separe koulè yo</b> ?', 'cheer', function(){
+    lvChips([
+      { l: 'Wi, mwen fini', fn: function(){ lvYes(); } },
+      { l: 'Gade prezantasyon an ankò', fn: function(){ lvTeach(); } }
+    ]);
+  });
+}
+function lvParseKg(q){ var m = String(q).replace(',', '.').match(/(\d+(?:\.\d+)?)/); if(!m) return 0; var v = parseFloat(m[1]); return (v >= 1 && v <= 300) ? Math.round(v * 10) / 10 : 0; }
+function lvQuote(kg){
+  var K = window.ZPageKB, r = null;
+  try{ if(K && K.quote) r = K.quote(Math.max(1, Math.round(kg))); }catch(e){}
+  if(!r){ var pk = (LP && LP.perKg) || 80; r = { total: kg <= 8 ? 650 : Math.round(kg * pk), plan: kg <= 8 ? 'Le Petit' : (kg <= 14 ? 'Le Malin' : 'Le Géant'), base: kg <= 8 ? 650 : Math.round(kg * pk), extra: 0, perKg: kg <= 8 ? 0 : pk, uni: 0, opts: {} }; }
+  return r;
+}
+function lvKg(kg){
+  LV.kg = kg; LV.step = 'calc'; lvInputHint();
+  var r = lvQuote(kg), base = r.base + r.extra, L = [];
+  L.push('Pou <b>' + kg + ' kg</b> rad, fòmil <b>' + esc(r.plan) + '</b> :');
+  var calc = r.perKg ? kg + ' kg × ' + money(r.perKg) + ' HTG = <b>' + money(base) + ' HTG</b>' : 'Forfè <b>' + money(base) + ' HTG</b> (jiska ' + (r.max || 8) + ' kg)';
+  if(r.perKg && r.base !== Math.round(kg * r.perKg)) calc += ' <i>(minimòm aplike)</i>';
+  if(r.extra) calc += ' + ' + money(r.extra) + ' HTG pou pwa anplis';
+  L.push('\n• <b>Kalkil la</b> : ' + calc);
+  L.push('• <b>San remiz</b> : <b>' + money(base) + ' HTG</b>');
+  var cps = []; try{ cps = (window.ZCoupon && ZCoupon.active()) || []; }catch(e){}
+  var wh = cps.filter(function(c){ return c.kind === 'wheel'; }).sort(function(a, b){ return b.pct - a.pct; })[0];
+  var uniKd = cps.filter(function(c){ return c.kind === 'uniform'; })[0];
+  var up = r.uni || 0;
+  function disc(p){ var d = Math.round(base * p / 100); return base + ' − ' + d; }
+  function line(lbl, p){ var d = Math.round(base * p / 100); return '• ' + lbl + ' (−' + p + ' %) : ' + money(base) + ' − ' + money(d) + ' = <b>' + money(base - d) + ' HTG</b>'; }
+  if(wh) L.push(line('Ak kòd wou ou a <b>' + esc(wh.code) + '</b>', wh.pct));
+  if(up) L.push(line('Si se <b>inifòm lekòl</b>', up));
+  if(up && wh) L.push(line('Inifòm lekòl + kòd wou a', Math.min(100, up + wh.pct)));
+  if(!wh && !up) L.push('• Pa gen remiz aktif kounye a.');
+  var sech = r.opts && r.opts.sechaj;
+  L.push('\n• <b>Sechaj</b> : ' + (sech === 0 ? 'gratis (enkli apati 15 kg)' : '+200 HTG si ou vle l') + ' · Pliyaj +150 · Dra +100 · Ekspres +200.');
+  L.push('\n<i>Se yon estimasyon : pri final la konfime lè nou pran rad yo.</i>');
+  lvSay(L.join('\n'), 'offer', function(el){
+    addActs(el, [F('Mete ' + kg + ' kg nan kalkilatè a', function(){ var K = window.ZPageKB; if(K && K.setKg) K.setKg(Math.round(kg)); shut(); scrollTo('#kg'); })]);
+    lvWhere();
+  });
+}
+function lvWhere(){
+  LV.step = 'where';
+  setTimeout(function(){
+    lvSay('Ou vle yo <b>vin chèche rad yo lakay ou</b> oswa <b>wap pote yo nan Lavri a</b> ?', 'talk', function(){
+      lvChips([
+        { l: 'Vin chèche yo lakay mwen', fn: function(){ lvHome(); } },
+        { l: 'M ap pote yo nan Lavri a', fn: function(){ lvBring(); } }
+      ]);
+    });
+  }, CALM ? 0 : 700);
+}
+function lvMapLink(){ return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Pont-Gaudin, Gonaïves, Haïti'); }
+function lvBring(){
+  LV.step = 'done';
+  lvSay('Ok, adrès nou se <b>' + esc(LV_ADDR) + '</b>. Nap tann ou..', 'bow', function(el){
+    addActs(el, [A('Wè l sou kat', lvMapLink(), true), A('Ekri nou sou WhatsApp', 'https://wa.me/' + LV_WA + '?text=' + encodeURIComponent('Bonjou Lavri Zetwal, mwen pral pote ' + LV.kg + ' kg rad.'))]);
+    lvChips([{ l: 'Ede m fè yon lòt lesiv', fn: function(){ lvStart(false); } }]);
+  });
+}
+/* — ramassage à domicile : carte (MapLibre + OpenFreeMap, comme Kòmand) + adresse écrite — */
+var LV_MAP = { js: 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js', css: 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css' };
+function lvLoadMap(){
+  return new Promise(function(ok, ko){
+    if(window.maplibregl) return ok();
+    var c = D.createElement('link'); c.rel = 'stylesheet'; c.href = LV_MAP.css; D.head.appendChild(c);
+    var s = D.createElement('script'); s.src = LV_MAP.js; s.onload = ok; s.onerror = ko; D.head.appendChild(s);
+  });
+}
+function lvHome(){
+  LV.step = 'addr'; LV.pos = null; LV.addr = '';
+  lvSay('Pafè ! Di m <b>kote w ye</b> : make adrès ou, bay pozisyon w, oswa mete pen an sou kat la.', 'point', function(el){
+    var box = D.createElement('div'); box.style.cssText = 'margin-top:10px;display:grid;gap:8px';
+    box.innerHTML = '<div class="nt-row" style="margin:0"><input type="text" id="lv-ad" placeholder="Adrès ou (ri, zòn, pwen repè)" autocomplete="street-address" aria-label="Adrès ou"><button type="button" class="nt-act" id="lv-go">Chèche</button></div>'
+      + '<div class="nt-row" style="margin:0"><button type="button" class="nt-act" id="lv-gps">📍 Itilize pozisyon mwen</button></div>'
+      + '<div id="lv-map" style="height:210px;border-radius:12px;overflow:hidden;border:1px solid var(--line-2,#bbb);background:#e9e4d8" aria-label="Kat pou chwazi pozisyon w"></div>'
+      + '<small id="lv-st" style="color:var(--ink-3,#777)">Pyize sou kat la pou mete pen an, oswa glise l.</small>'
+      + '<div class="nt-row" style="margin:0"><button type="button" class="nt-act pri" id="lv-ok">Konfime pozisyon an</button></div>';
+    el.appendChild(box); body.scrollTop = body.scrollHeight;
+    lvMapInit(box);
+  });
+}
+function lvSetPos(lng, lat, fly){
+  LV.pos = { lat: lat, lng: lng };
+  if(LV.map && window.maplibregl){
+    if(!LV.mk){ LV.mk = new maplibregl.Marker({ draggable: true, color: '#d4a017' }).setLngLat([lng, lat]).addTo(LV.map); LV.mk.on('dragend', function(){ var p = LV.mk.getLngLat(); lvSetPos(p.lng, p.lat, false); lvRev(p.lng, p.lat); }); }
+    else LV.mk.setLngLat([lng, lat]);
+    if(fly) LV.map.easeTo({ center: [lng, lat], zoom: Math.max(LV.map.getZoom(), 16), duration: CALM ? 0 : 600 });
+  }
+  var st = $('#lv-st'); if(st) st.textContent = 'Pozisyon mete ✓ (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
+}
+function lvRev(lng, lat){
+  try{ fetch('https://photon.komoot.io/reverse?lon=' + lng + '&lat=' + lat + '&lang=fr').then(function(r){ return r.json(); }).then(function(j){
+    var f = j && j.features && j.features[0], p = f && f.properties; if(!p) return;
+    var a = [p.name, p.street, p.district || p.suburb, p.city || p.county].filter(Boolean).filter(function(x, i, arr){ return arr.indexOf(x) === i; }).join(', ');
+    var i = $('#lv-ad'); if(a && i && !i.value) i.value = a;
+  }).catch(function(){}); }catch(e){}
+}
+function lvMapInit(box){
+  var mapEl = $('#lv-map', box), st = $('#lv-st', box);
+  lvLoadMap().then(function(){
+    var dark = root.getAttribute('data-theme') === 'dark';
+    LV.mk = null;
+    LV.map = new maplibregl.Map({ container: mapEl, style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'), center: [-72.69, 19.45], zoom: 12.3, cooperativeGestures: false, attributionControl: { compact: true } });
+    LV.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    LV.map.on('click', function(e){ lvSetPos(e.lngLat.lng, e.lngLat.lat, false); lvRev(e.lngLat.lng, e.lngLat.lat); });
+  }).catch(function(){ mapEl.style.display = 'none'; if(st) st.textContent = 'Kat la pa chaje. Ekri adrès ou nan bwat la epi konfime.'; });
+  $('#lv-gps', box).addEventListener('click', function(){
+    if(!navigator.geolocation){ st.textContent = 'Telefòn lan pa bay pozisyon. Ekri adrès ou.'; return; }
+    st.textContent = 'Map chèche pozisyon w…';
+    navigator.geolocation.getCurrentPosition(function(p){ lvSetPos(p.coords.longitude, p.coords.latitude, true); lvRev(p.coords.longitude, p.coords.latitude); },
+      function(){ st.textContent = 'Mwen pa rive jwenn pozisyon w. Pèmèt aksè a oswa ekri adrès ou.'; }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  });
+  function find(){
+    var v = ($('#lv-ad', box).value || '').trim(); if(!v) return;
+    st.textContent = 'Map chèche…';
+    fetch('https://photon.komoot.io/api/?limit=1&lang=fr&bbox=-74.75,17.6,-71.3,20.3&q=' + encodeURIComponent(v + ' Gonaïves')).then(function(r){ return r.json(); }).then(function(j){
+      var f = j && j.features && j.features[0];
+      if(f){ var c = f.geometry.coordinates; lvSetPos(c[0], c[1], true); }
+      else st.textContent = 'Mwen pa jwenn adrès sa a sou kat la. Mete pen an ak dwèt ou, oswa konfime adrès ou ekri a.';
+    }).catch(function(){ st.textContent = 'Rechèch la pa mache kounye a. Mete pen an sou kat la oswa konfime adrès ou ekri a.'; });
+  }
+  $('#lv-go', box).addEventListener('click', find);
+  $('#lv-ad', box).addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); find(); } });
+  $('#lv-ok', box).addEventListener('click', function(){
+    var ad = ($('#lv-ad', box).value || '').trim();
+    if(!ad && !LV.pos){ st.textContent = 'Make adrès ou oswa mete pen an sou kat la anvan.'; return; }
+    LV.addr = ad; lvPickupDone(box);
+  });
+}
+function lvPickupDone(box){
+  LV.step = 'done';
+  var r = lvQuote(LV.kg || 1), tot = r.base + r.extra;
+  var gm = LV.pos ? 'https://www.google.com/maps?q=' + LV.pos.lat.toFixed(6) + ',' + LV.pos.lng.toFixed(6) : '';
+  var txt = 'Bonjou Lavri Zetwal, mwen vle yon koleksyon lakay mwen.\n• Rad : ' + LV.kg + ' kg (≈ ' + tot + ' HTG)\n• Adrès : ' + (LV.addr || 'gade pozisyon an') + (gm ? '\n• Pozisyon : ' + gm : '') + (myName() ? '\n• Non : ' + myName() : '');
+  lss('zt-lv-pickup', JSON.stringify({ kg: LV.kg, addr: LV.addr, pos: LV.pos, t: Date.now() }));
+  if(box){ var ok = $('#lv-ok', box); if(ok){ ok.disabled = true; ok.textContent = 'Pozisyon konfime ✓'; } }
+  lvSay('Mèsi ! Mwen note <b>' + (LV.kg ? LV.kg + ' kg' : 'rad ou yo') + '</b> ak adrès ou' + (LV.addr ? ' : <b>' + esc(LV.addr) + '</b>' : '') + '. Voye demann nan sou WhatsApp pou ekip la konfime lè chofè a ap vini.', 'cheer', function(el){
+    addActs(el, [A('Voye demann nan sou WhatsApp', 'https://wa.me/' + LV_WA + '?text=' + encodeURIComponent(txt), true), A('Kòmand (livrè Zetwal)', 'taxi.html')]);
+    lvChips([{ l: 'Ede m fè yon lòt lesiv', fn: function(){ lvStart(false); } }]);
+  });
+}
+/* réponses libres pendant le parcours */
+function lvTake(q){
+  if(PG !== 'lavri') return false;
+  var n = norm(q);
+  if(/\b(ede m|ede mwen|ede-m|aide moi|aidez moi|help me)\b.*\b(lesiv|lave|lessive|lav)\b|^(lesiv|lessive)$/.test(n)){ msg(q, 'me'); inp.value = ''; lvStart(false); return true; }
+  if(!LV.on) return false;
+  if(LV.step === 'q1'){
+    if(/^(wi|oui|yes|wi m|wi mwen)\b/.test(n)){ msg(q, 'me'); inp.value = ''; lvYes(); return true; }
+    if(/^(non|nan|no|pa)\b/.test(n) && !/konn|konnen/.test(n)){ msg(q, 'me'); inp.value = ''; lvNo(); return true; }
+    if(/pa konn|pa konnen|montre|aprann|ki jan|kijan/.test(n)){ msg(q, 'me'); inp.value = ''; lvTeach(); return true; }
+  }
+  if(LV.step === 'wait' && /^(fini|mwen fini|ok|wi)\b/.test(n)){ msg(q, 'me'); inp.value = ''; lvYes(); return true; }
+  if(LV.step === 'kg'){ var kg = lvParseKg(q); if(kg){ msg(q, 'me'); inp.value = ''; lvKg(kg); return true; } }
+  if(LV.step === 'where'){
+    if(/lakay|chech|vin |pran|domisil/.test(n)){ msg(q, 'me'); inp.value = ''; lvHome(); return true; }
+    if(/pote|lavri|vini|mwen menm|m ap|map/.test(n)){ msg(q, 'me'); inp.value = ''; lvBring(); return true; }
+  }
+  return false;
+}
+/* fin de la présentation → Nateka reprend la parole */
+(function(){
+  if(PG !== 'lavri') return;
+  var g = $('#guide'); if(!g || !window.MutationObserver) return;
+  new MutationObserver(function(){ if(g.getAttribute('aria-hidden') === 'true' && LV.pendingGuide) setTimeout(lvAfterGuide, 500); }).observe(g, { attributes: true, attributeFilter: ['aria-hidden'] });
+})();
+/* démarrage automatique : 1re ouverture de la page, par personne (et par appareil) */
+function lvKey(){ var a = authState(), u = a && a.user ? (a.user.uid || a.user.id || a.user.email || a.user.first || 'in') : 'anon'; return 'zt-lv-flow:' + u; }
+function lvSeen(){ var k = lvKey(); return lsg(k) === '1' || (k !== 'zt-lv-flow:anon' && lsg('zt-lv-flow:anon') === '1'); }
+if(PG === 'lavri'){
+  var lvTry = 0, lvIv = setInterval(function(){
+    lvTry++;
+    if(authState() === undefined && lvTry < 8) return;      /* on attend la connexion (≈ 3 s max) */
+    clearInterval(lvIv);
+    try{
+      if(lvSeen() || LV.on || pan.classList.contains('open')) return;
+      if(D.body.classList.contains('lock')) return;          /* présentation ou fenêtre déjà ouverte */
+      lss(lvKey(), '1'); lvStart(true);
+    }catch(e){}
+  }, 450);
+}
 
 decorate();
 if(aiBtn){
