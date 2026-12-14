@@ -2901,7 +2901,7 @@ async function loadMarketItems(){
     MKV.forEach(function(x){ VMAP[x.id] = x; });
     var ids = MKV.map(function(x){ return x.id; });
     if(!ids.length){ MKI = []; return; }
-    var it = await sb.from('partner_items').select('id,partner_id,category,name,description,price,image_url,gallery,available,available_at,is_service,position,created_at,age_min,spot_until')
+    var it = await sb.from('partner_items').select('id,partner_id,category,name,description,price,image_url,gallery,available,available_at,is_service,position,created_at,updated_at,age_min,spot_until')
       .in('partner_id', ids).or('available.eq.true,available_at.not.is.null').eq('status', 'approved').order('position').limit(300);
     if(it.error) throw it.error;
     await loadMarkup();
@@ -2973,6 +2973,8 @@ function openPDetail(sid){
     + '<div class="dgrid">'
       + '<div class="dcell"><div class="dlab">Eta</div><div class="dv" style="color:' + (open ? 'var(--ok)' : 'var(--bad)') + '">' + esc(vb.text) + '</div></div>'
       + '<div class="dcell"><div class="dlab">Atik la</div><div class="dv" style="color:' + (canBuy ? 'var(--ok)' : 'var(--bad)') + '">' + esc(window.ZHours ? ZHours.availTxt(x) : (canBuy ? 'Disponib' : 'Pa disponib')) + '</div></div>'
+      + '<div class="dcell"><div class="dlab">Pibliye le</div><div class="dv">' + (x.created_at ? new Date(x.created_at).toLocaleDateString('fr-FR') : '—') + '</div></div>'
+      + '<div class="dcell"><div class="dlab">Dènye mizajou</div><div class="dv">' + ((x.updated_at || x.created_at) ? new Date(x.updated_at || x.created_at).toLocaleDateString('fr-FR') : '—') + '</div></div>'
       + (hrs ? '<div class="dcell"><div class="dlab">Orè</div><div class="dv">' + esc(hrs) + '</div></div>' : '')
       + '<div class="dcell" style="grid-column:1/-1"><div class="dlab">Adrès magazen an</div><div class="dv">' + esc(v.address || '—') + '</div></div>'
     + '</div>'
@@ -3421,8 +3423,10 @@ function openDetail(id){
         +(p.delivery_available?'Nou ka livre':'Sou plas sèlman')+'</div></div>'
       +(p.location?'<div class="dcell"><div class="dlab">Kote li ye</div><div class="dv">'
         +(p.location==='rd'?'Rep. Dominikèn':'Ayiti')+'</div></div>':'')
-      +'<div class="dcell"><div class="dlab">Ajoute nan</div><div class="dv">'
+      +'<div class="dcell"><div class="dlab">Pibliye le</div><div class="dv">'
         +(p.created_at?new Date(p.created_at).toLocaleDateString('fr-FR'):'—')+'</div></div>'
+      +'<div class="dcell"><div class="dlab">Dènye mizajou</div><div class="dv">'
+        +((p.updated_at||p.created_at)?new Date(p.updated_at||p.created_at).toLocaleDateString('fr-FR'):'—')+'</div></div>'
     +'</div>'
     +(p.colors?'<div><div class="dlab" style="margin-bottom:8px">Koulè disponib</div>'
       +'<div style="display:flex;gap:7px;flex-wrap:wrap">'
