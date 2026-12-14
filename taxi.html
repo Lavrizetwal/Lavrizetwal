@@ -2,7 +2,7 @@
 <html lang="ht">
 <head>
 <script src="haiti-time.js"></script>
-<script src="minor.js"></script><script src="zrecu.js" defer></script>
+<script src="minor.js"></script><script src="zrecu.js" defer></script><script src="ztrack.js" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
@@ -6807,8 +6807,9 @@ async function jobAct(id, kind, to){
     if(to === 'accepted' && window.ZB) ZB.notice({ event:'move', table:(kind === 'ride' ? 'ride' : 'order'), id:id });
     if(t === 'rides'){ tlDSync(); }          /* courses : la position part toutes les 5 s via taxi_ping, de l'acceptation jusqu'à la fin */
     else {
-      if(to === 'on_way') jobWatchStart(t, id);
-      if(to === 'arrived' || to === 'picked' || to === 'done') jobWatchStop();
+      /* position partagée sans interruption de l'acceptation jusqu'à la fin (aller au magasin, puis vers le client) */
+      if(to === 'accepted' || to === 'on_way' || to === 'arrived' || to === 'picked') jobWatchStart(t, id);
+      if(to === 'done') jobWatchStop();
     }
     if(to === 'done' && o && o.paid_with === 'pwen' && o.points_used > 0 && fs && window._me){
       var zpo = window.ZB ? await ZB.pts('payout', { kind: (t === 'rides' ? 'ride' : 'order'), id: id }) : null;
@@ -6832,7 +6833,7 @@ function jobWatchStart(table, id){
   if(!navigator.geolocation || !sb) return;
   var last = 0;
   jobWatchId = navigator.geolocation.watchPosition(function(pos){
-    var now = Date.now(); if(now - last < 20000) return; last = now;
+    var now = Date.now(); if(now - last < 8000) return; last = now;
     sb.from(table).update({
       driver_lat: pos.coords.latitude, driver_lng: pos.coords.longitude,
       driver_updated_at: new Date().toISOString()
@@ -8357,8 +8358,8 @@ function omClient(o){
     var drv = row.driver_lat && row.driver_lng ? { lat:+row.driver_lat, lng:+row.driver_lng } : null;
     omShopPos(o.partner_id).then(function(shop){
       var dest = (o.lat != null && o.lng != null) ? { lat:+o.lat, lng:+o.lng } : null;
-      omDraw(m, { shop:shop, dest:dest, drv:drv, target: (row.status === 'accepted') ? 'shop' : 'dest' });
-      var el = $('#om-eta'); if(el && m.rt) el.textContent = (row.status === 'accepted' ? 'Chofè a pre pou rive nan magazen an ≈ ' : 'Chofè a rive bò ou nan ≈ ') + Math.max(1, Math.round(m.rt.min)) + ' min · ' + m.rt.km.toFixed(1) + ' km';
+      omDraw(m, { shop:shop, dest:dest, drv:drv, target: (row.status === 'accepted' && o.kind !== 'lavri') ? 'shop' : 'dest' });
+      var el = $('#om-eta'); if(el && m.rt) el.textContent = (row.status === 'accepted' && o.kind !== 'lavri' ? 'Chofè a pre pou rive nan magazen an ≈ ' : 'Chofè a rive bò ou nan ≈ ') + Math.max(1, Math.round(m.rt.min)) + ' min · ' + m.rt.km.toFixed(1) + ' km';
     });
   };
   m.onRoute = function(){ upd(o); };
@@ -8384,7 +8385,7 @@ function omDrvWatch(on){
   OMD.wid = navigator.geolocation.watchPosition(function(p){ OMD.pos = { lat:p.coords.latitude, lng:p.coords.longitude }; omDriverRefresh(); }, function(){}, { enableHighAccuracy:true, maximumAge:5000, timeout:25000 });
 }
 function omDriverHtml(o){
-  var toShop = o.status === 'accepted';
+  var toShop = o.status === 'accepted' && o.kind !== 'lavri';
   var gm = function(la, ln){ return 'https://www.google.com/maps/dir/?api=1&destination=' + la + ',' + ln + '&travelmode=driving'; };
   return '<div class="om-d" data-om-d="' + esc(o.id) + '" style="margin-top:10px">'
     + '<div class="jb-s"><b>' + (toShop ? 'Ale pran kòmand lan : ' : 'Ale livre : ') + '</b>' + esc(toShop ? (o.partner_name || '') : (o.client_name || '')) + '</div>'
@@ -8400,14 +8401,14 @@ function omDriverRefresh(){
     var id = el.getAttribute('data-om-d'), o = mine.filter(function(x){ return x.id === id; })[0]; if(!o) return;
     seen['d:' + id] = 1;
     var m = omBox('d:' + id, el.querySelector('.om-host'));
-    var toShop = o.status === 'accepted';
+    var toShop = o.status === 'accepted' && o.kind !== 'lavri';
     omShopPos(o.partner_id).then(function(shop){
       if(shop && toShop){ var ad = $('#om-addr-' + id); if(ad) ad.textContent = shop.address || shop.name || ''; }
       var dest = (o.lat != null && o.lng != null) ? { lat:+o.lat, lng:+o.lng } : null;
       m.onRoute = function(rt){ var e = $('#om-eta-' + id); if(e) e.textContent = '≈ ' + Math.max(1, Math.round(rt.min)) + ' min · ' + rt.km.toFixed(1) + ' km'; };
       omDraw(m, { shop:shop, dest:dest, drv:OMD.pos, target: toShop ? 'shop' : 'dest' });
     });
-    if(OMD.pos && jobWatchId === null && ['accepted','on_way'].indexOf(o.status) >= 0) jobWatchStart('move_orders', id);
+    if(OMD.pos && jobWatchId === null && ['accepted','on_way','arrived','picked'].indexOf(o.status) >= 0) jobWatchStart('move_orders', id);
   });
   Object.keys(OM).forEach(function(k){ if(k.indexOf('d:') === 0 && !seen[k]) omDrop(k); });
   omDrvWatch(mine.length > 0);
