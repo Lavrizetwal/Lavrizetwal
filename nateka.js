@@ -758,7 +758,7 @@ function shut(){ pan.classList.remove('open'); veil.classList.remove('open'); pa
    Nateka accompagne la personne : séparation des couleurs → kilos → prix (avec / sans remise) →
    ramassage à domicile (carte + adresse) ou dépôt à Lavri. Démarre seule à la 1re ouverture de la
    page (par personne), puis via le bouton « Ede m fè yon lesiv » du panneau. 100 % local. */
-var LV = { on: false, step: '', kg: 0, q: null, pendingGuide: false, pos: null, addr: '', map: null, mk: null };
+var LV = { order: null, on: false, step: '', kg: 0, q: null, pendingGuide: false, pos: null, addr: '', map: null, mk: null };
 var LV_ADDR = 'Wout Nasyonal #1, nan antre ri Jean Pierre a, zòn Pont-Gaudin, Gonayiv, Ayiti W.I';
 var LV_WA = '79961103506';
 function lvChips(list){
@@ -891,14 +891,16 @@ function lvLoadMap(){
 }
 function lvHome(){
   LV.step = 'addr'; LV.pos = null; LV.addr = '';
-  lvSay('Pafè ! Di m <b>kote w ye</b> : make adrès ou, bay pozisyon w, oswa mete pen an sou kat la.', 'point', function(el){
+  lvSay('Pafè ! Di m <b>kote w ye</b> : make adrès ou, bay pozisyon w, oswa mete pen an sou kat la, epi nimewo telefòn ou. Map anrejistre kòmand lan pou ou.', 'point', function(el){
     var box = D.createElement('div'); box.style.cssText = 'margin-top:10px;display:grid;gap:8px';
     box.innerHTML = '<div class="nt-row" style="margin:0"><input type="text" id="lv-ad" placeholder="Adrès ou (ri, zòn, pwen repè)" autocomplete="street-address" aria-label="Adrès ou"><button type="button" class="nt-act" id="lv-go">Chèche</button></div>'
       + '<div class="nt-row" style="margin:0"><button type="button" class="nt-act" id="lv-gps">📍 Itilize pozisyon mwen</button></div>'
       + '<div id="lv-map" style="height:210px;border-radius:12px;overflow:hidden;border:1px solid var(--line-2,#bbb);background:#e9e4d8" aria-label="Kat pou chwazi pozisyon w"></div>'
       + '<small id="lv-st" style="color:var(--ink-3,#777)">Pyize sou kat la pou mete pen an, oswa glise l.</small>'
-      + '<div class="nt-row" style="margin:0"><button type="button" class="nt-act pri" id="lv-ok">Konfime pozisyon an</button></div>';
+      + '<div class="nt-row" style="margin:0"><input type="tel" id="lv-ph" placeholder="Telefòn ou (pou chofè a rele w)" autocomplete="tel" aria-label="Telefòn ou"></div>'
+      + '<div class="nt-row" style="margin:0"><button type="button" class="nt-act pri" id="lv-ok">Voye kòmand koleksyon an</button></div>';
     el.appendChild(box); body.scrollTop = body.scrollHeight;
+    var pp = $('#lv-ph', box); if(pp) pp.value = lsg('zt-lv-phone') || '';
     lvMapInit(box);
   });
 }
@@ -951,17 +953,44 @@ function lvMapInit(box){
   });
 }
 function lvPickupDone(box){
-  LV.step = 'done';
   var r = lvQuote(LV.kg || 1), tot = r.base + r.extra;
-  var gm = LV.pos ? 'https://www.google.com/maps?q=' + LV.pos.lat.toFixed(6) + ',' + LV.pos.lng.toFixed(6) : '';
-  var txt = 'Bonjou Lavri Zetwal, mwen vle yon koleksyon lakay mwen.\n• Rad : ' + LV.kg + ' kg (≈ ' + tot + ' HTG)\n• Adrès : ' + (LV.addr || 'gade pozisyon an') + (gm ? '\n• Pozisyon : ' + gm : '') + (myName() ? '\n• Non : ' + myName() : '');
-  lss('zt-lv-pickup', JSON.stringify({ kg: LV.kg, addr: LV.addr, pos: LV.pos, t: Date.now() }));
-  if(box){ var ok = $('#lv-ok', box); if(ok){ ok.disabled = true; ok.textContent = 'Pozisyon konfime ✓'; } }
-  lvSay('Mèsi ! Mwen note <b>' + (LV.kg ? LV.kg + ' kg' : 'rad ou yo') + '</b> ak adrès ou' + (LV.addr ? ' : <b>' + esc(LV.addr) + '</b>' : '') + '. Voye demann nan sou WhatsApp pou ekip la konfime lè chofè a ap vini.', 'cheer', function(el){
-    addActs(el, [A('Voye demann nan sou WhatsApp', 'https://wa.me/' + LV_WA + '?text=' + encodeURIComponent(txt), true), A('Kòmand (livrè Zetwal)', 'taxi.html')]);
-    lvChips([{ l: 'Ede m fè yon lòt lesiv', fn: function(){ lvStart(false); } }]);
+  var ph = box ? ($('#lv-ph', box).value || '').replace(/[^\d+]/g, '') : '';
+  if(box){
+    if(ph.replace(/\D/g, '').length < 8){ var st = $('#lv-st', box); if(st) st.textContent = 'Mete nimewo telefòn ou (chofè a pral rele w).'; return; }
+    lss('zt-lv-phone', ph);
+    var ok = $('#lv-ok', box); if(ok){ ok.disabled = true; ok.textContent = 'Map voye kòmand lan…'; }
+  }
+  LV.order = { kg: LV.kg, total: tot, plan: r.plan, addr: LV.addr, lat: LV.pos ? LV.pos.lat : null, lng: LV.pos ? LV.pos.lng : null, phone: ph || LV.order && LV.order.phone || '', name: myName() };
+  lvSubmit();
+}
+function lvSubmit(){
+  var o = LV.order; if(!o) return;
+  if(authState() === null || !window.ZLavriOrder){
+    LV.step = 'login';
+    lvSay('Pou m anrejistre kòmand lan, ou dwe <b>konekte</b> (oswa kreye yon kont). Mwen kenbe tout enfòmasyon w yo, w ap jis bezwen konekte.', 'point', function(el){
+      addActs(el, [F('Konekte / Kreye kont', function(){ openAuthWith2('in'); }, true)]);
+    });
+    return;
+  }
+  LV.step = 'sending';
+  window.ZLavriOrder(o).then(function(res){
+    if(res && res.ok){
+      LV.step = 'done'; LV.order = null; try{ localStorage.removeItem('zt-lv-pickup'); }catch(e){}
+      lvSay('✅ <b>Kòmand ou anrejistre !</b> Koleksyon <b>' + o.kg + ' kg</b> (≈ ' + money(o.total) + ' HTG)' + (o.addr ? ' nan <b>' + esc(o.addr) + '</b>' : '') + '. Ekip Zetwal ap konfime l epi yon chofè ap rele w nan <b>' + esc(o.phone) + '</b>. Ou ka swiv li nan lis kòmand ou yo.', 'cheer', function(el){
+        addActs(el, [A('Swiv kòmand lan', 'taxi.html?swiv=' + encodeURIComponent(res.id) + '&t=order', true)]);
+        lvChips([{ l: 'Ede m fè yon lòt lesiv', fn: function(){ lvStart(false); } }]);
+      });
+    } else if(res && res.login){
+      LV.step = 'login'; lvSay('Ou dwe <b>konekte</b> anvan m anrejistre kòmand lan.', 'point', function(el){ addActs(el, [F('Konekte / Kreye kont', function(){ openAuthWith2('in'); }, true)]); });
+    } else {
+      LV.step = 'addr';
+      lvSay('Padon, kòmand lan pa pase kounye a' + (res && res.err ? ' (' + esc(String(res.err).slice(0, 120)) + ')' : '') + '. Verifye koneksyon ou epi eseye ankò.', 'shrug', function(){
+        lvChips([{ l: 'Eseye ankò', fn: function(){ lvSubmit(); } }]);
+      });
+    }
   });
 }
+D.addEventListener('zauth', function(){ if(LV.step === 'login' && LV.order && authState()){ setTimeout(function(){ lvOpen(); lvSubmit(); }, 400); } });
 /* réponses libres pendant le parcours */
 function lvTake(q){
   if(PG !== 'lavri') return false;

@@ -1949,6 +1949,7 @@ tbody tr:last-child td{border-bottom:none}
             <option value="ride">Taxi</option>
             <option value="manje">Nourriture</option>
             <option value="pake">Paquets</option>
+            <option value="lavri">Collectes Lavri</option>
           </select>
         </div>
         <div id="mv-body"></div>
@@ -7332,6 +7333,7 @@ function renderMove(){
   if(k==='ride')  list=list.filter(o=>o._t==='ride');
   if(k==='manje') list=list.filter(o=>o._t==='order'&&o.kind==='manje');
   if(k==='pake')  list=list.filter(o=>o._t==='order'&&o.kind==='pake');
+  if(k==='lavri') list=list.filter(o=>o._t==='order'&&o.kind==='lavri');
   if(q) list=list.filter(o=>JSON.stringify(o).toLowerCase().includes(q));
 
   if(!list.length){
@@ -7375,7 +7377,7 @@ function mvCard(o){
     if(o.child_name) cells.push(['Enfant', escH(o.child_name)+(o.child_age?' · '+o.child_age+' ans':'')]);
     if(o.recipient_name) cells.push(['Destinataire', escH(o.recipient_name)+(o.recipient_phone?' · '+escH(o.recipient_phone):'')]);
   }else{
-    title=(o.kind==='manje'?'Nourriture':o.kind==='shop'?'Commande Shop':'Paquets')+' · '+escH(o.partner_name||'');
+    title=(o.kind==='manje'?'Nourriture':o.kind==='shop'?'Commande Shop':o.kind==='lavri'?'Collecte de linge Lavri':'Paquets')+' · '+escH(o.partner_name||'');
     price=o.total;
     cells=[
       ['Livrer à', escH(o.address||'—')],
