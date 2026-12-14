@@ -3367,6 +3367,22 @@ function zrBuild(rec){
        paj (akèy, lavri) pa menm ekspoze l. Yon lòt «onAuthStateChanged»
        anplis pa gen danje, Firebase kite plizyè koute anmenmtan. */
     var currentUser = window._me || null;
+    /* Koleksyon lesiv lakay : Nateka (nateka.js) anrejistre yon vrè kòmand (move_orders, kind 'lavri') */
+    window.ZLavriOrder = async function(o){
+      if(!sb || !currentUser) return { ok:false, login:true };
+      var tot = Math.max(0, Math.round(Number(o.total) || 0));
+      var row = { kind:'lavri', partner_name:'Lavri Zetwal', order_mode:'delivery', status:'requested', payment_status:'pending',
+        items:[{ name:'Lesiv · ' + o.kg + ' kg', qty:1, price:tot, kg:o.kg, plan:o.plan || null }],
+        subtotal:tot, service_fee:0, delivery_fee:0, total:tot,
+        client_uid:currentUser.uid, client_name:(currentUser.displayName || o.name || null), client_email:(currentUser.email || null), client_phone:(o.phone || currentUser.phoneNumber || null),
+        address:o.addr || 'Pozisyon sou kat la', lat:(o.lat == null ? null : o.lat), lng:(o.lng == null ? null : o.lng),
+        notes:'Koleksyon lesiv ' + o.kg + ' kg' };
+      try{
+        var r = await sb.from('move_orders').insert(row).select().single();
+        if(r.error) return { ok:false, err:r.error.message || 'Erè' };
+        return { ok:true, id:r.data.id };
+      }catch(e){ return { ok:false, err:String(e && e.message || e) }; }
+    };
     if(currentUser) claimPending(currentUser);
     auth.onAuthStateChanged(function(user){
       var switched = currentUser && user && currentUser.uid !== user.uid;
@@ -3553,7 +3569,7 @@ function zrBuild(rec){
         { _title:(r.ride_mode === 'object' ? 'Objè' : r.ride_mode === 'child' ? 'Timoun' : 'Kous') + ' · ' + (r.from_addr || '—').split(',')[0],
           _price:r.price_estimated, _track:ACTIVE.indexOf(r.status) !== -1 })); });
       res[1].forEach(function(r){ out.push(Object.assign({ _kind:'Kòmand', _t:'order' }, r,
-        { _title:(r.kind === 'manje' ? 'Manje' : r.kind === 'shop' ? 'Acha Shop' : 'Pake') + ' · ' + (r.partner_name || ''),
+        { _title:(r.kind === 'manje' ? 'Manje' : r.kind === 'shop' ? 'Acha Shop' : r.kind === 'lavri' ? 'Koleksyon Lavri' : 'Pake') + ' · ' + (r.partner_name || ''),
           _price:r.total, _track:ACTIVE.indexOf(r.status) !== -1 })); });
       res[2].forEach(function(r){ out.push(Object.assign({ _kind:'Shop', _t:'shop' }, r,
         { status:r.status || 'pending', _title:'Shop · ' + (r.product_name || ''), _price:r.total_estimated })); });
@@ -3589,7 +3605,7 @@ function zrBuild(rec){
         o._amt = (o._out ? '−' : '+') + Number(o._price || 0).toFixed(1); o._unit = 'pwen';
       } else {
         o._cat = t === 'shop' ? 'shop' : 'cmd'; o._dir = 'out';
-        o._icon = t === 'ride' ? 'car' : t === 'shop' ? 'bag' : (o.kind === 'manje' ? 'food' : o.kind === 'shop' ? 'bag' : 'box');
+        o._icon = t === 'ride' ? 'car' : t === 'shop' ? 'bag' : (o.kind === 'manje' ? 'food' : o.kind === 'shop' ? 'bag' : o.kind === 'lavri' ? 'recv' : 'box');
         var pr = (t === 'ride' && o.price_final != null) ? o.price_final : o._price;
         o._amt = fmt(pr); o._unit = 'HTG';
       }
@@ -3652,7 +3668,7 @@ function zrBuild(rec){
         if(Number(o.wait_penalty_applied) > 0) add('Frè datant', 'Frais d\'attente', fmt(o.wait_penalty_applied) + ' HTG');
         add('Nòt', 'Note', o.notes);
       } else if(t === 'order'){
-        add('Kalite', 'Type', o.kind === 'manje' ? 'Kòmand manje' : o.kind === 'shop' ? 'Kòmand Shop (livrezon)' : 'Pake');
+        add('Kalite', 'Type', o.kind === 'manje' ? 'Kòmand manje' : o.kind === 'shop' ? 'Kòmand Shop (livrezon)' : o.kind === 'lavri' ? 'Koleksyon lesiv Lavri' : 'Pake');
         add('Patnè', 'Partenaire', o.partner_name);
         itemsList(o).forEach(function(l, i){ add(i === 0 ? 'Atik yo' : '', i === 0 ? 'Articles' : '', l); });
         if(Number(o.subtotal)) add('Sou-total', 'Sous-total', fmt(o.subtotal) + ' HTG');
