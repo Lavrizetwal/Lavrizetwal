@@ -220,7 +220,7 @@ async function buildOrder(o){
   if(searching){ phase = 'wait'; pillTxt = 'Ap chèche chofè'; tgt = cl; tgtLabel = 'Adrès ou'; tgtAddr = o.address || ''; }
   else if(lav){
     if(o.status === 'accepted'){ tgt = cl; phase = 'pickup'; pillTxt = 'Chofè a ap vin pran rad yo'; tgtLabel = 'Adrès ou'; tgtAddr = o.address || ''; }
-    else { tgt = null; phase = 'lavri'; pillTxt = 'Chofè a ap mennen rad yo Lavri'; tgtLabel = 'Lavri Zetwal'; tgtAddr = 'Pont-Gaudin, Gonayiv'; }
+    else { tgt = { lat: 19.440369, lng: -72.661991 }; phase = 'lavri'; pillTxt = 'Chofè a ap mennen rad yo Lavri'; tgtLabel = 'Lavri Zetwal'; tgtAddr = 'Pont-Gaudin, Gonayiv'; }
   } else if(toShop){ shop = await shopPos(o.partner_id); tgt = shop; phase = 'shop'; pillTxt = 'Chofè a ap pran kòmand ou'; tgtLabel = o.partner_name || 'Magazen'; tgtAddr = (shop && shop.address) || ''; }
   else { tgt = cl; phase = 'dest'; pillTxt = 'Chofè a ap vini lakay ou'; tgtLabel = 'Adrès livrezon'; tgtAddr = o.address || ''; }
   var phaseTxt = searching ? 'Nap chèche yon chofè pou ou…' : lav ? (o.status === 'accepted' ? 'Chofè a ap vin pran rad ou yo' : 'Chofè a ap mennen rad yo nan Lavri') : (toShop ? 'Chofè a ap al pran kòmand ou' : (o.status === 'arrived' ? 'Chofè a rive' : 'Chofè a ap vin lakay ou'));
