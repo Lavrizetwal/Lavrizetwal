@@ -2238,6 +2238,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-6;pointer-events:none;ba
 .me-dot i{position:absolute;inset:2px;border-radius:50%;background:var(--me);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .me-dot .pl{position:absolute;inset:-4px;border-radius:50%;background:rgba(47,107,255,.32);animation:mePl 2.4s ease-out infinite}
 .me-dot .p2{animation-delay:1.2s}
+.me-dot .me-sq{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);width:58px;height:48px;border-radius:12px;background:#1b1bff;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,40,.35);display:flex;align-items:center;justify-content:center}.me-dot .me-sq svg{width:26px;height:26px;animation:meSp 1s linear infinite}.me-dot .me-sq:after{content:'';position:absolute;left:50%;top:100%;width:3px;height:14px;margin-left:-1.5px;background:#111}@keyframes meSp{to{transform:rotate(360deg)}}
 @keyframes mePl{0%{transform:scale(.55);opacity:.9}100%{transform:scale(2.6);opacity:0}}
 .me-dot .hd{position:absolute;left:-9px;top:-9px;width:40px;height:40px;fill:var(--me);opacity:0;transition:opacity .3s,transform .3s;transform-origin:50% 50%;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 @media(prefers-reduced-motion:reduce){.me-dot .pl{animation:none;opacity:.35;transform:scale(1.8)}.map-ph{animation:none}.ph-sp{animation-duration:2.4s}}
@@ -4249,7 +4250,7 @@ function pinEl(kind){
 function meEl(){
   var d = document.createElement('div');
   d.className = 'me-dot';
-  d.innerHTML = '<span class="pl"></span><span class="pl p2"></span><svg class="hd" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 29 18H11Z"/></svg><i></i>';
+  d.innerHTML = '<span class="pl"></span><span class="pl p2"></span><svg class="hd" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 29 18H11Z"/></svg><i></i><div class="me-sq"><svg viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M8 20a12 12 0 0 1 12-12"/><path d="M32 20a12 12 0 0 1-12 12" opacity=".9"/></svg></div>';
   return d;
 }
 
@@ -4540,6 +4541,17 @@ function autocomplete(inp, sug, box, onPick, which){
     if(e.key === 'Enter'){ var f = sug.querySelector('button[data-i]'); if(f){ e.preventDefault(); f.click(); } }
   });
 }
+/* Sou telefòn : chak chan adrès taksi louvri kat plen ekran an (pwen depa 'a', destinasyon 'b') */
+['a','b'].forEach(function(w){
+  var inp = $('#in-' + w); if(!inp) return;
+  function openIt(){
+    if(typeof zkMobile !== 'function' || !zkMobile()){ inp.readOnly = false; return; }
+    inp.readOnly = true;                       /* pa gen klavye anba kat la */
+    if(DP.el || (Date.now() - (DP.closedAt || 0)) < 700) return;
+    dpOpen(null, { kind:w });
+  }
+  inp.addEventListener('focus', openIt); inp.addEventListener('click', openIt);
+});
 ['a','b'].forEach(function(w){
   autocomplete($('#in-' + w), $('#sug-' + w), $('#ad-' + w), function(pos, lab){
     setPoint(w, pos, lab);
@@ -5197,75 +5209,165 @@ function openVenue(id, kind){
 }
 
 
-/* ══ KAT POU CHWAZI KOTE POU LIVRE ═══════════════════════════════
-   Louvri otomatikman lè kliyan an chwazi « Livrezon » (Manje / Shop) : li mete pwen egzak la sou kat la oswa li ekri adrès li.   */
-var DP = { el:null, map:null, mk:null, pos:null, lab:'', t:null };
+/* ══ KAT PLEN EKRAN POU CHWAZI ADRÈS (style apps taksi) ═══════════
+   Pin nan mitan an, kat la bouje anba l ; adrès la parèt anlè ; ba rechèch + dènye kote anba.
+   Sèvi pou : livrezon Manje/Pake/Shop (kind 'deliver'), pwen depa taksi ('a'), destinasyon taksi ('b').   */
+var DP = { el:null, map:null, pos:null, lab:'', t:null, q:null, ctl:null };
+function dpCss(){
+  if(document.getElementById('dpx-css')) return;
+  var st = document.createElement('style'); st.id = 'dpx-css';
+  st.textContent = '.dpx{position:fixed;inset:0;z-index:100000;background:#f4f1ec;color:#161a2c;font:500 16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'
+   + '#dpx-map{position:absolute;inset:0}'
+   + '.dpx-top{position:absolute;top:0;left:0;right:0;z-index:4;padding:calc(12px + env(safe-area-inset-top)) 18px 26px;display:flex;gap:12px;align-items:flex-start;pointer-events:none;background:linear-gradient(#f4f1ec 0,rgba(244,241,236,.9) 55%,rgba(244,241,236,0))}'
+   + '.dpx-x{pointer-events:auto;flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:1.15rem;color:#161a2c;cursor:pointer}'
+   + '.dpx-ad{flex:1;min-width:0;text-align:center;padding-right:44px}.dpx-ad small{display:block;font-size:1rem;color:#4a4f66}.dpx-ad b{font-size:1.3rem;line-height:1.15;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+   + '.dpx-pin{position:absolute;left:50%;z-index:3;width:84px;margin-left:-42px;display:flex;flex-direction:column;align-items:center;pointer-events:none;transition:transform .15s}.dpx.mv .dpx-pin{transform:translateY(-10px)}'
+   + '.dpx-sq{width:80px;height:66px;border-radius:14px;background:#1b1bff;border:3px solid #fff;box-shadow:0 4px 16px rgba(0,0,40,.35);display:flex;align-items:center;justify-content:center}'
+   + '.dpx-pin i{width:3px;height:26px;background:#111;display:block}.dpx-pin em{width:12px;height:5px;border-radius:50%;background:rgba(0,0,0,.28);margin-top:-2px}'
+   + '.dpx-sp{width:34px;height:34px;animation:dpxr 1s linear infinite}@keyframes dpxr{to{transform:rotate(360deg)}}'
+   + '.dpx-sh{position:absolute;left:0;right:0;bottom:0;z-index:5;background:#fff;border-radius:22px 22px 0 0;padding:8px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.18);max-width:640px;margin:0 auto;max-height:78vh;display:flex;flex-direction:column}'
+   + '.dpx-gr{width:46px;height:5px;border-radius:5px;background:#d3d3d8;margin:0 auto 12px;flex:none}'
+   + '.dpx-me{position:absolute;right:16px;top:-72px;width:56px;height:56px;border-radius:50%;border:0;background:#fff;box-shadow:0 3px 14px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;cursor:pointer}'
+   + '.dpx-bar{flex:none;display:flex;align-items:center;gap:12px;background:#eceef5;border-radius:16px;padding:0 14px}.dpx-bar svg{flex:none}'
+   + '.dpx-bar input{flex:1;min-width:0;border:0;background:none;outline:0;font:600 1.12rem/1 inherit;color:#161a2c;padding:17px 0;text-align:left}.dpx-bar input::placeholder{color:#161a2c;opacity:.85}'
+   + '.dpx-clr{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:#161a2c;color:#fff;cursor:pointer}'
+   + '.dpx-ls{overflow-y:auto;overscroll-behavior:contain;margin-top:6px;flex:1;min-height:0}'
+   + '.dpx-r{display:flex;align-items:center;gap:14px;width:100%;padding:12px 4px;border:0;border-bottom:1px solid #e6e7ee;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit}'
+   + '.dpx-r span.i{flex:none;width:42px;height:42px;border-radius:50%;background:#eceef5;display:flex;align-items:center;justify-content:center;font-size:1.15rem}'
+   + '.dpx-r span.t{flex:1;min-width:0}.dpx-r b{display:block;font-size:1.05rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpx-r small{display:block;color:#7b7f93;font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+   + '.dpx-none{padding:12px 4px;color:#7b7f93;font-size:.9rem}'
+   + '.dpx-ok{flex:none;margin-top:10px;width:100%;min-height:54px;border:0;border-radius:16px;background:#161a2c;color:#fff;font:700 1.05rem/1 inherit;cursor:pointer}.dpx-ok:disabled{opacity:.5}'
+   + 'html[data-theme=dark] .dpx{background:#12151f;color:#eef0f8}html[data-theme=dark] .dpx-top{background:linear-gradient(#12151f 0,rgba(18,21,31,.9) 55%,rgba(18,21,31,0))}html[data-theme=dark] .dpx-ad small{color:#a9aec6}'
+   + 'html[data-theme=dark] .dpx-sh,html[data-theme=dark] .dpx-x,html[data-theme=dark] .dpx-me{background:#1c2030;color:#eef0f8}html[data-theme=dark] .dpx-bar,html[data-theme=dark] .dpx-r span.i{background:#2a2f45}html[data-theme=dark] .dpx-bar input{color:#eef0f8}html[data-theme=dark] .dpx-bar input::placeholder{color:#eef0f8}html[data-theme=dark] .dpx-r{border-color:#2a2f45}html[data-theme=dark] .dpx-ok{background:#D4AF37;color:#1c1400}html[data-theme=dark] .dpx-bar svg path,html[data-theme=dark] .dpx-me svg{stroke:#eef0f8}';
+  document.head.appendChild(st);
+}
 function dpClose(){
+  clearTimeout(DP.t); if(DP.ctl){ try{ DP.ctl.abort(); }catch(e){} }
   if(DP.el){ try{ if(DP.map) DP.map.remove(); }catch(e){} DP.el.remove(); }
-  DP.el = null; DP.map = null; DP.mk = null;
+  DP.el = null; DP.map = null; DP.opts = null; DP.closedAt = Date.now();
   document.documentElement.style.overflow = '';
 }
-function dpSetPos(ll, noFly){
+var DP_SPIN = '<svg class="dpx-sp" viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M8 20a12 12 0 0 1 12-12"/><path d="M32 20a12 12 0 0 1-12 12" opacity=".9"/></svg>';
+var DP_DOT = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>';
+function dpSetPos(ll, fly){
   DP.pos = { lat:ll.lat, lng:ll.lng };
-  if(DP.mk) DP.mk.setLngLat([ll.lng, ll.lat]);
-  if(DP.map && !noFly) DP.map.easeTo({ center:[ll.lng, ll.lat], duration:350 });
-  var inp = DP.el && DP.el.querySelector('#dp-addr'); if(inp) inp.placeholder = 'N ap chèche adrès la…';
+  if(fly && DP.map) DP.map.easeTo({ center:[ll.lng, ll.lat], zoom:Math.max(DP.map.getZoom(), 16), duration:CALM ? 0 : 450 });
+}
+function dpReverse(){
+  if(!DP.el || !DP.pos) return;
+  var lat = DP.pos.lat, lng = DP.pos.lng, sq = DP.el.querySelector('#dpx-sq'), l2 = DP.el.querySelector('#dpx-l2');
+  if(sq) sq.innerHTML = DP_SPIN; if(l2 && !DP.fixedLab) l2.textContent = 'N ap chèche adrès la…';
   clearTimeout(DP.t);
   DP.t = setTimeout(async function(){
-    var lat = ll.lat, lng = ll.lng, lab = null;
+    var lab = null;
     try{
       var r = await fetch(PHOTON + '/reverse?lon=' + lng + '&lat=' + lat + '&lang=fr'); var j = await r.json();
       if(j.features && j.features[0]){ var l = pLabel(j.features[0].properties||{}); lab = l.s ? l.t + ', ' + l.s.split(',')[0] : l.t; }
     }catch(e){}
-    if(!DP.pos || DP.pos.lat !== lat || DP.pos.lng !== lng || !DP.el) return;
-    var i2 = DP.el.querySelector('#dp-addr');
-    if(i2){ i2.placeholder = 'Adrès, kay, repè'; if(!i2.dataset.edited || !i2.value) { i2.value = lab || ''; i2.dataset.edited = ''; } }
-    DP.lab = lab || '';
-  }, 450);
+    if(!DP.el || !DP.pos || DP.pos.lat !== lat || DP.pos.lng !== lng) return;
+    DP.lab = DP.fixedLab || lab || ''; DP.fixedLab = '';
+    var l22 = DP.el.querySelector('#dpx-l2'); if(l22) l22.textContent = DP.lab || (lat.toFixed(5) + ', ' + lng.toFixed(5));
+    var sq2 = DP.el.querySelector('#dpx-sq'); if(sq2) sq2.innerHTML = DP_DOT;
+  }, 380);
 }
-async function dpOpen(onDone){
+function dpList(items, empty){
+  var box = DP.el && DP.el.querySelector('#dpx-ls'); if(!box) return;
+  if(!items.length){ box.innerHTML = empty ? '<div class="dpx-none">' + esc(empty) + '</div>' : ''; return; }
+  box.innerHTML = items.map(function(x, i){
+    return '<button type="button" class="dpx-r" data-i="' + i + '"><span class="i">' + (x.ic || '📍') + '</span><span class="t"><b>' + esc(x.t) + '</b>' + (x.s ? '<small>' + esc(x.s) + '</small>' : '') + '</span></button>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('.dpx-r'), function(b){
+    b.addEventListener('click', function(){
+      var x = items[+b.getAttribute('data-i')]; if(!x) return;
+      if(x.gps){ dpGps(); return; }
+      var lab = x.lab || (x.s ? x.t + ', ' + x.s.split(',')[0] : x.t);
+      DP.fixedLab = lab; DP.lab = lab; var l2 = DP.el.querySelector('#dpx-l2'); if(l2) l2.textContent = lab;
+      var q = DP.el.querySelector('#dpx-q'); q.value = ''; DP.el.querySelector('#dpx-clr').hidden = true;
+      dpSetPos({ lat:x.lat, lng:x.lng }, true); dpDefaultList(); try{ q.blur(); }catch(e){}
+    });
+  });
+}
+function dpDefaultList(){
+  var items = [{ gps:true, ic:'🎯', t:'Pozisyon mwen', s:'Itilize GPS telefòn mwen' }];
+  try{ zkLoad().slice(0, 4).forEach(function(x){ var pr = String(x.t).split(','); items.push({ lat:x.lat, lng:x.lng, t:pr[0].trim(), s:pr.slice(1).join(',').trim(), lab:x.t, ic:'🕘' }); }); }catch(e){}
+  dpList(items);
+}
+function dpGps(){
+  if(!navigator.geolocation){ toast('Telefòn ou pa bay pozisyon'); return; }
+  navigator.geolocation.getCurrentPosition(function(p){ DP.fixedLab = ''; dpSetPos({ lat:p.coords.latitude, lng:p.coords.longitude }, true); if(DP.map) DP.map.easeTo({ center:[p.coords.longitude, p.coords.latitude], zoom:17, duration:CALM ? 0 : 450 }); },
+    function(){ toast('Nou pa ka jwenn pozisyon ou — bouje kat la'); }, { enableHighAccuracy:true, timeout:15000 });
+}
+async function dpOpen(onDone, opts){
   if(DP.el) dpClose();
-  var start = A || uLoc || { lat:MV.city.lat, lng:MV.city.lng };
-  var el = document.createElement('div'); DP.el = el;
-  el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:var(--bg,#fff);display:flex;flex-direction:column';
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Chwazi kote pou nou livre');
-  el.innerHTML = '<div style="padding:12px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)"><b style="flex:1">Kote pou nou livre kòmand lan ?</b>'
-    + '<button type="button" id="dp-x" class="btn btn-o" style="min-height:40px">Fèmen</button></div>'
-    + '<div style="padding:10px 14px;font-size:.82rem;color:var(--ink-3)">Tape sou kat la oswa trennen pin nan pou make pozisyon egzak ou. Ou ka ekri adrès ou tou.</div>'
-    + '<div id="dp-map" style="flex:1;min-height:240px;position:relative"></div>'
-    + '<div style="padding:12px 14px;border-top:1px solid var(--line);display:grid;gap:8px">'
-    + '<input type="text" id="dp-addr" placeholder="Adrès, kay, repè" style="width:100%;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line)">'
-    + '<div style="display:flex;gap:8px"><button type="button" id="dp-me" class="btn btn-o" style="flex:1">Pozisyon mwen</button><button type="button" id="dp-ok" class="btn btn-g" style="flex:1">Konfime pozisyon an</button></div></div>';
-  document.body.appendChild(el);
-  document.documentElement.style.overflow = 'hidden';
-  el.querySelector('#dp-x').onclick = dpClose;
-  el.querySelector('#dp-addr').addEventListener('input', function(){ this.dataset.edited = '1'; });
-  try{ await loadMapLib(); }catch(e){ toast('Kat la pa ka chaje'); }
-  if(!DP.el) return;
-  if(window.maplibregl){
-    DP.map = new maplibregl.Map({ container:el.querySelector('#dp-map'), style: wantDark() ? STYLE_DARK : STYLE_LIGHT, center:[start.lng, start.lat], zoom: A || uLoc ? 16 : 14,
-      attributionControl:{ compact:true }, pixelRatio:Math.min(window.devicePixelRatio || 1, 2) });
-    DP.mk = new maplibregl.Marker({ element:pinEl('b'), anchor:'bottom', draggable:true }).setLngLat([start.lng, start.lat]).addTo(DP.map);
-    DP.mk.on('dragend', function(){ var l = DP.mk.getLngLat(); dpSetPos({ lat:l.lat, lng:l.lng }, true); });
-    DP.map.on('click', function(e){ dpSetPos({ lat:e.lngLat.lat, lng:e.lngLat.lng }); });
-  }
+  opts = opts || {}; var kind = opts.kind || 'deliver'; DP.opts = opts; DP.fixedLab = ''; DP.lab = '';
+  var L = { a:['Pwen depa ›', 'Kote pou nou pran ou ?'], b:['Kote w prale ›', 'Kote nou prale ?'], deliver:['Kote pou nou livre ›', 'Chèche yon adrès oswa bouje kat la'] }[kind] || ['Kote ou ye ›', 'Chèche yon adrès'];
+  var start = (kind === 'b' ? (B || A) : A) || uLoc || { lat:MV.city.lat, lng:MV.city.lng };
+  dpCss();
+  var el = document.createElement('div'); DP.el = el; el.className = 'dpx';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', L[0].replace(' ›', ''));
+  el.innerHTML = '<div id="dpx-map"></div>'
+    + '<div class="dpx-top"><button type="button" class="dpx-x" id="dpx-x" aria-label="Fèmen">✕</button><div class="dpx-ad"><small>' + esc(L[0]) + '</small><b id="dpx-l2">N ap chèche adrès la…</b></div></div>'
+    + '<div class="dpx-pin" id="dpx-pin"><div class="dpx-sq" id="dpx-sq">' + DP_SPIN + '</div><i></i><em></em></div>'
+    + '<div class="dpx-sh" id="dpx-sh"><button type="button" class="dpx-me" id="dpx-me" aria-label="Pozisyon mwen"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#161a2c" stroke-width="2" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8z"/></svg></button><div class="dpx-gr"></div>'
+    + '<div class="dpx-bar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#161a2c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 5h13l-2.5 4L18 13H5"/></svg><input type="text" id="dpx-q" placeholder="' + esc(L[1]) + '" autocomplete="off" spellcheck="false" aria-label="' + esc(L[1]) + '"><button type="button" class="dpx-clr" id="dpx-clr" hidden aria-label="Efase">✕</button></div>'
+    + '<div class="dpx-ls" id="dpx-ls"></div><button type="button" class="dpx-ok" id="dpx-ok">Konfime pozisyon an</button></div>';
+  document.body.appendChild(el); document.documentElement.style.overflow = 'hidden';
+  el.querySelector('#dpx-x').onclick = dpClose;
   DP.pos = { lat:start.lat, lng:start.lng };
-  var ai = el.querySelector('#dp-addr');
-  if(A && $('#in-a') && $('#in-a').value){ ai.value = $('#in-a').value; DP.lab = ai.value; } else dpSetPos(start, true);
-  el.querySelector('#dp-me').onclick = function(){
-    if(!navigator.geolocation){ toast('Telefòn ou pa bay pozisyon'); return; }
-    navigator.geolocation.getCurrentPosition(function(p){ dpSetPos({ lat:p.coords.latitude, lng:p.coords.longitude }); if(DP.map) DP.map.easeTo({ center:[p.coords.longitude, p.coords.latitude], zoom:17, duration:400 }); },
-      function(){ toast('Nou pa ka jwenn pozisyon ou — tape sou kat la'); }, { enableHighAccuracy:true, timeout:15000 });
-  };
-  el.querySelector('#dp-ok').onclick = function(){
-    var txt = (ai.value || '').trim();
+  if(kind !== 'deliver' && ((kind === 'b' && B && $('#in-b').value) || (kind === 'a' && A && $('#in-a').value))){ DP.fixedLab = kind === 'b' ? $('#in-b').value : $('#in-a').value; }
+  else if(kind === 'deliver' && A && $('#in-a') && $('#in-a').value){ DP.fixedLab = $('#in-a').value; }
+  if(DP.fixedLab){ DP.lab = DP.fixedLab; el.querySelector('#dpx-l2').textContent = DP.fixedLab; el.querySelector('#dpx-sq').innerHTML = DP_DOT; }
+  dpDefaultList();
+  function place(){
+    var sh = el.querySelector('#dpx-sh'), shH = Math.round(sh.getBoundingClientRect().height), H = el.getBoundingClientRect().height, top = 96;
+    var tipY = top + Math.max(60, (H - shH - top) / 2), pin = el.querySelector('#dpx-pin');
+    pin.style.top = Math.max(top - 6, tipY - 100) + 'px';
+    if(DP.map){ try{ DP.map.setPadding({ top:top, bottom:shH, left:0, right:0 }); }catch(e){} }
+  }
+  try{ await loadMapLib(); }catch(e){ toast('Kat la pa ka chaje — ekri adrès la'); }
+  if(DP.el !== el) return;
+  if(window.maplibregl){
+    DP.map = new maplibregl.Map({ container:el.querySelector('#dpx-map'), style: wantDark() ? STYLE_DARK : 'https://tiles.openfreemap.org/styles/bright', center:[start.lng, start.lat], zoom: (A || uLoc || kind === 'b') ? 16 : 14,
+      attributionControl:{ compact:true }, pixelRatio:Math.min(window.devicePixelRatio || 1, 2) });
+    DP.map.on('movestart', function(e){ if(e.originalEvent) el.classList.add('mv'); });
+    DP.map.on('moveend', function(e){
+      el.classList.remove('mv');
+      var c = DP.map.getCenter(); var moved = !DP.pos || Math.abs(c.lat - DP.pos.lat) > 1e-6 || Math.abs(c.lng - DP.pos.lng) > 1e-6;
+      DP.pos = { lat:c.lat, lng:c.lng };
+      if(e.originalEvent || moved){ dpReverse(); }
+    });
+  }
+  place(); setTimeout(place, 250); window.addEventListener('resize', place);
+  if(!DP.fixedLab) dpReverse();
+  var q = el.querySelector('#dpx-q'), clr = el.querySelector('#dpx-clr'), tm = null;
+  q.addEventListener('input', function(){
+    clr.hidden = !q.value; clearTimeout(tm);
+    var v = q.value.trim();
+    if(v.length < 2){ dpDefaultList(); return; }
+    tm = setTimeout(async function(){
+      if(DP.ctl) try{ DP.ctl.abort(); }catch(e){} DP.ctl = new AbortController();
+      var key = v.toLowerCase(), list = geoCache[key];
+      try{
+        if(!list){ try{ list = await photonSearch(v, DP.ctl.signal); } catch(e){ if(e.name === 'AbortError') return; list = await nominatimSearch(v, DP.ctl.signal); } geoCache[key] = list; }
+      }catch(e){ if(e.name === 'AbortError') return; list = []; }
+      if(q.value.trim() !== v) return;
+      dpList(list.map(function(x){ return { lat:x.lat, lng:x.lng, t:x.t, s:x.s, ic:'📍' }; }), 'Nou pa jwenn adrès sa a. Eseye yon lòt mo, oswa bouje kat la.');
+    }, 280);
+  });
+  q.addEventListener('focus', function(){ setTimeout(place, 300); });
+  clr.onclick = function(){ q.value = ''; clr.hidden = true; dpDefaultList(); q.focus(); };
+  el.querySelector('#dpx-me').onclick = dpGps;
+  el.querySelector('#dpx-ok').onclick = function(){
     if(!DP.pos){ toast('Make pozisyon an sou kat la'); return; }
-    var lab = txt || DP.lab || (DP.pos.lat.toFixed(5) + ', ' + DP.pos.lng.toFixed(5));
-    var pos = { lat:DP.pos.lat, lng:DP.pos.lng };
-    dpClose();
-    setPoint('a', pos, lab, true);
-    if(typeof refreshAddrChips === 'function') refreshAddrChips();
-    paintCart();
+    var pos = { lat:DP.pos.lat, lng:DP.pos.lng }, lab = DP.lab || (pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5));
+    dpClose(); window.removeEventListener('resize', place);
+    if(kind === 'a' || kind === 'b'){
+      setPoint(kind, pos, lab); if(kind === 'b' && typeof zkSave === 'function') zkSave(pos, lab);
+    } else {
+      setPoint('a', pos, lab, true);
+      if(typeof refreshAddrChips === 'function') refreshAddrChips();
+      paintCart();
+    }
     if(onDone) onDone(pos, lab);
   };
 }
@@ -5314,10 +5416,7 @@ $$('.ue-mode button').forEach(function(b){
 ['m','p'].forEach(function(p){
   var chip = $('#'+p+'-chip'), box = $('#ad-'+p), inp = $('#in-'+p), sug = $('#sug-'+p);
   if(!chip) return;
-  chip.addEventListener('click', function(){
-    var on = box.classList.toggle('open'); chip.setAttribute('aria-expanded', on ? 'true' : 'false');
-    if(on){ inp.value = ($('#in-a').value || ''); inp.focus(); }
-  });
+  chip.addEventListener('click', function(){ dpOpen(); });
   autocomplete(inp, sug, box, function(pos, lab){
     box.classList.remove('open'); chip.setAttribute('aria-expanded','false');
     setPoint('a', pos, lab);
