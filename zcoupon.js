@@ -53,6 +53,7 @@ function paint(){
     b.appendChild(el('p', null, 'Pou peye nan kès la, bay administratè a kòd ou. Li pral ba w yon nimewo aktivasyon 12 chif pou w di l.'));
   }
 }
+window.ZCoupon = { active:function(){ return ((MINE && MINE.coupons) || []).filter(function(c){ return !c.used && new Date(c.valid_until) > new Date(); }).map(function(c){ return { code:c.code, pct:Number(c.pct)||0, kind:c.kind }; }); } };
 async function load(){
   var c = client(); if(!c) return;
   try{
