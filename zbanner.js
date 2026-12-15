@@ -135,5 +135,6 @@
     });
   }
 
+  window.ZBanner = { openHow: openHow };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
