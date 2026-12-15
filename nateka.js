@@ -873,10 +873,15 @@ function lvWhere(){
   }, CALM ? 0 : 700);
 }
 function lvMapLink(){ return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Pont-Gaudin, Gonaïves, Haïti'); }
+function lvRoute(){
+  function go(){ try{ window.ZRoute.open(); }catch(e){ window.open(lvMapLink(), '_blank'); } }
+  if(window.ZRoute) return go();
+  var sc = D.createElement('script'); sc.src = 'zroute.js'; sc.onload = go; sc.onerror = function(){ window.open(lvMapLink(), '_blank'); }; D.head.appendChild(sc);
+}
 function lvBring(){
   LV.step = 'done';
-  lvSay('Ok, adrès nou se <b>' + esc(LV_ADDR) + '</b>. Nap tann ou..', 'bow', function(el){
-    addActs(el, [A('Wè l sou kat', lvMapLink(), true), A('Ekri nou sou WhatsApp', 'https://wa.me/' + LV_WA + '?text=' + encodeURIComponent('Bonjou Lavri Zetwal, mwen pral pote ' + LV.kg + ' kg rad.'))]);
+  lvSay('Ok, adrès nou se <b>' + esc(LV_ADDR) + '</b>. Nap tann ou..\nSi w vle, aktive GPS telefòn ou pou m montre w <b>wout la soti kote w ye</b> jouk rive nan magazen an.', 'bow', function(el){
+    addActs(el, [F('Ale nan magazen an (GPS)', function(){ lvRoute(); }, true), A('Wè l sou kat', lvMapLink()), A('Ekri nou sou WhatsApp', 'https://wa.me/' + LV_WA + '?text=' + encodeURIComponent('Bonjou Lavri Zetwal, mwen pral pote ' + LV.kg + ' kg rad.'))]);
     lvChips([{ l: 'Ede m fè yon lòt lesiv', fn: function(){ lvStart(false); } }]);
   });
 }

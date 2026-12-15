@@ -5398,11 +5398,15 @@ window.setAutoBusy=async(v)=>{
 
 function machState(m){
   if(m.status==='off') return {s:'off',left:0};
+  if(m.status==='busy'&&m.stage==='ready') return {s:'ready',left:0};
   if(m.status!=='busy'||!m.ends_at) return {s:'free',left:0};
   const left=Math.round((new Date(m.ends_at).getTime()-Date.now())/1000);
-  return left<=0?{s:'free',left:0}:{s:'busy',left};
+  if(left<=0) return m.stage?{s:'busy',left:0}:{s:'free',left:0};
+  return {s:'busy',left};
 }
 function mmss(x){ return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); }
+const MSTAGES=[['prep','Yap prepare machin nan',50],['start','Lesiv la kómanse',45],['rinse','Rad yo ap rense',30],['dry','rad yo ap seche',20],['ready','rad yo prè, pase pran yo',0]];
+function hms(x){ x=Math.max(0,x|0); return String(Math.floor(x/3600)).padStart(2,'0')+':'+String(Math.floor(x/60)%60).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); }
 
 function renderMachAdmin(){
   const c=document.getElementById('mach-admin'); if(!c) return;
@@ -5418,14 +5422,18 @@ function renderMachAdmin(){
   let free=0,busy=0,off=0;
   const html=machRows.map(m=>{
     const st=machState(m);
-    if(st.s==='free')free++; else if(st.s==='busy')busy++; else off++;
-    return '<div class="mcell '+st.s+'" id="mcl-'+escH(m.id)+'">'
+    if(st.s==='free')free++; else if(st.s==='busy'||st.s==='ready')busy++; else off++;
+    const lk=(st.s==='busy'||st.s==='ready');
+    return '<div class="mcell '+(st.s==='ready'?'busy':st.s)+'" id="mcl-'+escH(m.id)+'">'
       +'<div class="mcell-h"><span class="mcell-n">'+escH(m.name||m.code)+'</span><span class="mcell-c">'+escH(m.code||'')+'</span></div>'
       +'<div class="mcell-s">'+(
           st.s==='free' ? '<span style="color:var(--ok)">Disponible</span>'
-        : st.s==='busy' ? '<span style="color:var(--warn)">Occupée — '+mmss(st.left)+' restantes'+(m.load_kg?' · '+m.load_kg+' kg':'')+'</span>'
+        : st.s==='ready' ? '<span style="color:var(--ok)">Linge prêt — à récupérer'+(m.load_kg?' · '+m.load_kg+' kg':'')+'</span>'
+        : st.s==='busy' ? '<span style="color:var(--warn)">Occupée — '+hms(st.left)+' restantes'+(m.load_kg?' · '+m.load_kg+' kg':'')+'</span>'
         : '<span style="color:var(--muted)">En réparation</span>')+'</div>'
-      +(st.s==='busy'&&m.client_name
+      +(lk&&m.job_code?'<div class="mcell-cli"><b>N° '+escH(m.job_code)+'</b>'+(m.client_name?' · '+escH(m.client_name):'')+'</div>':'')
+      +(lk?'<div class="mrow" style="flex-wrap:wrap;gap:6px">'+MSTAGES.map(g=>'<button class="btn btn-sm '+(m.stage===g[0]?'btn-gold':'btn-quiet')+'" onclick="machStage(\''+escH(m.id)+'\',\''+g[0]+'\')">'+g[1]+'</button>').join('')+'</div>':'')
+      +(lk&&m.client_name
         ? '<div class="mcell-cli"><b>'+escH(m.client_name)+'</b>'+(m.picked_up_at?' · linge pris '+timeAgo(m.picked_up_at):'')
           +'<span class="chip '+(m.client_show?'chip-gold':'')+'">'+(m.client_show?'Nom visible sur le site':'Nom privé')+'</span>'
           +'<button class="btn btn-quiet btn-sm" onclick="machToggleShow(\''+escH(m.id)+'\')">'+(m.client_show?'Masquer le nom':'Afficher le nom')+'</button></div>'
@@ -5438,12 +5446,12 @@ function renderMachAdmin(){
           +'<option value="75">1 h 15</option><option value="90">1 h 30</option></select></div>'
           +'<div class="mrow"><input type="text" class="input" id="mcn-'+escH(m.id)+'" placeholder="Nom du client (facultatif)" maxlength="60" autocomplete="off"></div>'
           +'<div class="mrow"><input type="datetime-local" class="input" id="mpk-'+escH(m.id)+'" aria-label="Linge pris à" title="Heure à laquelle le linge a été pris (laissé vide = maintenant)"></div>'
-          +'<label class="mchk"><input type="checkbox" id="mcs-'+escH(m.id)+'"><span>Afficher le nom sur la page publique <em>(seulement avec l\'accord du client)</em></span></label>'
+          +'<label class="mchk"><input type="checkbox" id="mcs-'+escH(m.id)+'" checked><span>Afficher la fiche client (nom) sur la page publique <em>(décocher si le client refuse)</em></span></label>'
         : '')
       +'<div class="mcell-b">'
         +(st.s==='free'?'<button class="btn btn-gold btn-sm" onclick="machStart(\''+escH(m.id)+'\')">'+icon('bolt','sm')+' Lancer</button>':'')
-        +(st.s==='busy'?'<button class="btn btn-ghost btn-sm" onclick="machFree(\''+escH(m.id)+'\')">'+icon('check','sm')+' Libérer</button>'
-                       +'<button class="btn btn-quiet btn-sm" onclick="machExtend(\''+escH(m.id)+'\',10)">+10 min</button>':'')
+        +(lk?'<button class="btn btn-ghost btn-sm" onclick="machFree(\''+escH(m.id)+'\')">'+icon('check','sm')+(st.s==='ready'?' Linge récupéré':' Libérer')+'</button>'
+                       +(st.s==='busy'?'<button class="btn btn-quiet btn-sm" onclick="machExtend(\''+escH(m.id)+'\',10)">+10 min</button>':''):'')
         +(st.s==='off'?'<button class="btn btn-ghost btn-sm" onclick="machFree(\''+escH(m.id)+'\')">'+icon('check','sm')+' Remettre en service</button>'
                       :'<button class="btn btn-quiet btn-sm" onclick="machOff(\''+escH(m.id)+'\')">'+icon('ban','sm')+' Panne</button>')
       +'</div></div>';
@@ -5472,7 +5480,7 @@ function machTick(){
     const st=machState(m);
     if(st.s!=='busy') return;
     const el=document.querySelector('#mcl-'+CSS.escape(m.id)+' .mcell-s span');
-    if(el) el.textContent='Occupée — '+mmss(st.left)+' restantes'+(m.load_kg?' · '+m.load_kg+' kg':'');
+    if(el) el.textContent='Occupée — '+hms(st.left)+' restantes'+(m.load_kg?' · '+m.load_kg+' kg':'');
   });
 }
 
@@ -5484,20 +5492,30 @@ async function machSave(id,patch){
     renderMachAdmin();
   }catch(e){ toast('Modification impossible : '+rlsHint(e),'error'); }
 }
-window.machStart=(id)=>{
+window.machStart=async(id)=>{
   const kg=parseFloat(document.getElementById('mkg-'+id)?.value)||null;
   const min=parseInt(document.getElementById('mdur-'+id)?.value||'45',10);
   const now=new Date();
   const nm=(document.getElementById('mcn-'+id)?.value||'').trim().slice(0,60);
   const pk=document.getElementById('mpk-'+id)?.value;
   const show=!!(nm&&document.getElementById('mcs-'+id)?.checked);
+  let code=null;
+  try{ const r=await db.rpc('wash_next_code'); if(r.error) throw r.error; code=r.data; }
+  catch(e){ toast('Numéro de lessive indisponible : '+rlsHint(e),'error'); return; }
   machSave(id,{status:'busy',load_kg:kg,started_at:now.toISOString(),
     ends_at:new Date(now.getTime()+min*60000).toISOString(),
+    job_code:code,stage:'prep',stage_at:now.toISOString(),
     client_name:nm||null,client_show:show,picked_up_at:nm?(pk?new Date(pk).toISOString():now.toISOString()):null});
-  toast('Cycle lancé pour '+min+' minutes','success');
+  toast('Lessive '+code+' lancée ('+min+' min)','success');
 };
-window.machFree=(id)=>{ machSave(id,{status:'available',load_kg:null,started_at:null,ends_at:null,client_name:null,client_show:false,picked_up_at:null}); toast('Machine libérée','success'); };
-window.machOff=(id)=>{ machSave(id,{status:'off',load_kg:null,started_at:null,ends_at:null,client_name:null,client_show:false,picked_up_at:null}); toast('Machine marquée en panne','success'); };
+window.machStage=(id,stage)=>{
+  const g=MSTAGES.find(x=>x[0]===stage); if(!g) return;
+  const now=Date.now();
+  machSave(id,{stage:stage,stage_at:new Date(now).toISOString(),ends_at:new Date(now+g[2]*60000).toISOString()});
+  toast('État : '+g[1],'success');
+};
+window.machFree=(id)=>{ machSave(id,{status:'available',load_kg:null,started_at:null,ends_at:null,job_code:null,stage:null,stage_at:null,client_name:null,client_show:false,picked_up_at:null}); toast('Machine libérée','success'); };
+window.machOff=(id)=>{ machSave(id,{status:'off',load_kg:null,started_at:null,ends_at:null,job_code:null,stage:null,stage_at:null,client_name:null,client_show:false,picked_up_at:null}); toast('Machine marquée en panne','success'); };
 window.machExtend=(id,min)=>{
   const r=machRows.find(x=>x.id===id); if(!r||!r.ends_at) return;
   machSave(id,{ends_at:new Date(new Date(r.ends_at).getTime()+min*60000).toISOString()});
