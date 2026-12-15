@@ -3756,10 +3756,14 @@ function payDone(o){
         ? '<p class="hintline">Prezante w nan kès magazen an epi peye <b>'+fmt(o.total)+' HTG</b> kach bay yon anplwaye. Kòmand ou a make « peman annatant » jiskaske li konfime lajan an.</p>'
         : '<p class="hintline">Peye <b>'+fmt(o.total)+' HTG</b> kach nan magazen an, oswa lè kòmand lan rive. Kòmand ou a make « peman annatant » jiskaske yon anplwaye konfime l.</p>');
   }
+  if(o.mode === 'pickup') h += '<button class="btn btn-o" id="pd-route" type="button" style="width:100%;margin-top:14px">Wè wout pou ale nan magazen an</button>';
   h += '<button class="btn btn-g" id="pd-ok" type="button" style="width:100%;margin-top:18px">Wè kòmand mwen yo</button></div>';
   $('#o-body').innerHTML = h;
   $('#pd-ok').addEventListener('click', function(){ closeOrder(); ordersOpen(); });
+  if($('#pd-route')) $('#pd-route').addEventListener('click', function(){ if(window.ZPick) ZPick.route(); });
   $('#omask').classList.add('open'); document.body.classList.add('lock');
+  /* « M ap vin chèche l » : apre peman an, kat la louvri pou montre wout la jiska magazen an */
+  if(o.mode === 'pickup' && window.ZPick) setTimeout(function(){ ZPick.route(); }, 500);
 }
 
 function paintPointsLine(){
@@ -3775,6 +3779,23 @@ $('#cart-clr').addEventListener('click', function(){
   CART.clear(); ids.forEach(paintCardCart);
   paintCartBtn(); renderCart(); cartSave(); toast('Panye a vid');
 });
+
+/* Livrezon : lè kliyan an peze sou « adrès », kat la louvri pou l make pozisyon li oswa chèche adrès li */
+(function(){
+  var last = 0;
+  function openFor(inp){
+    if(!window.ZPick || Date.now() - last < 700) return; last = Date.now();
+    try{ inp.blur(); }catch(e){}
+    var st = (inp.dataset && inp.dataset.lat) ? { lat:+inp.dataset.lat, lng:+inp.dataset.lng, label:inp.value } : null;
+    ZPick.open({ title:'Kote pou nou livre', start:st, onDone:function(pos, lab){
+      inp.value = lab;
+      if(pos){ inp.dataset.lat = pos.lat; inp.dataset.lng = pos.lng; } else { delete inp.dataset.lat; delete inp.dataset.lng; }
+      try{ inp.dispatchEvent(new Event('input', { bubbles:true })); inp.dispatchEvent(new Event('change', { bubbles:true })); }catch(e){}
+    }});
+  }
+  function hit(e){ var t = e.target; if(t && t.id && /^(ck-addr|o-addr|rq-addr)$/.test(t.id)) openFor(t); }
+  document.addEventListener('focusin', hit); document.addEventListener('click', hit);
+})();
 $('#cart-go').addEventListener('click', async function(){
   var s = cartTotals(); if(!s.n) return;
   if(!window._me){ toast('Konekte pou w kòmande'); return; }
@@ -7607,5 +7628,6 @@ function zrBuild(rec){
 })();
 </script>
 <script src="zbanner.js" defer></script>
+<script src="zpick.js" defer></script>
 </body>
 </html>
