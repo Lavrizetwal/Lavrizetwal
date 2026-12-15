@@ -1588,15 +1588,15 @@ header.hero{background:transparent!important}
           </svg>
         </div>
         <div class="mid">
-          <h3>Kreyasyon sit entènèt</h3>
-          <p>Nou kreye sit entènèt modèn pou ou menm, pou biznis ou oswa pou pwojè ou. Depi 2 500 USD pou yon sit pou yon moun. Nou fè CV ak flyer pwofesyonèl tou. Gade yo nan kategori Services nan Shop la.</p>
-          <div class="svcs">
-            <span>Depi 2 500 USD</span>
+          <h3>Kreyasyon dijital</h3>
+          <p id="dig-p">Nou kreye sit entènèt, CV ak flyer pwofesyonèl pou ou menm, pou biznis ou oswa pou pwojè ou. Gade yo nan kategori Services nan Shop la.</p>
+          <div class="svcs" id="dig-s">
+            <span>Sit entènèt</span><span>CV</span><span>Flyer</span>
             <span>Kreyòl · Fransè · Anglè · Ris</span>
           </div>
         </div>
         <div class="card-foot">
-          <span class="chip">Depi 2 500 USD</span>
+          <span class="chip">Sèvis dijital</span>
           <span class="go">Gade egzanp yo <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
         </div>
       </a>
@@ -2105,6 +2105,33 @@ async function applyMedia(){
   });
 }
 applyMedia();
+
+/* ── Kreyasyon dijital : sèvis yo sòti nan kategori « Services » nan Shop la.
+   Chak nouvo sèvis ki ajoute la parèt otomatikman nan deskripsyon an (san pri). ── */
+async function digitalServices(){
+  var p = $('#dig-p'), sv = $('#dig-s'); if(!p || !sv || !sb) return;
+  try{
+    var r = await sb.from('products').select('name,created_at').eq('category','Services').eq('status','available').order('created_at', { ascending: true });
+    if(r.error || !r.data || !r.data.length) return;
+    function lab(n){
+      n = String(n || '');
+      if(/\bsite\b|sit web|website/i.test(n)) return 'sit entènèt';
+      if(/\bcv\b/i.test(n)) return 'CV';
+      if(/flyer|afich/i.test(n)) return 'flyer';
+      return n.replace(/^cr[ée]ation d[e']\s*/i, '').replace(/\s+professionnel(le)?s?$/i, '').trim().toLowerCase();
+    }
+    var seen = {}, names = [];
+    r.data.forEach(function(x){ var l = lab(x.name); if(l && !seen[l]){ seen[l] = 1; names.push(l); } });
+    if(!names.length) return;
+    var list = names.length > 1 ? names.slice(0, -1).join(', ') + ' ak ' + names[names.length - 1] : names[0];
+    p.textContent = 'Nou kreye ' + list + ' pwofesyonèl pou ou menm, pou biznis ou oswa pou pwojè ou. Gade yo nan kategori Services nan Shop la.';
+    var lang = sv.lastElementChild;
+    sv.innerHTML = '';
+    names.forEach(function(n){ var sp = document.createElement('span'); sp.textContent = n.charAt(0).toUpperCase() + n.slice(1); sv.appendChild(sp); });
+    sv.appendChild(lang);
+  }catch(e){}
+}
+digitalServices();
 
 async function storeStatus(){
   var b = $('#badge'), t = $('#badge-t'), force = null;
