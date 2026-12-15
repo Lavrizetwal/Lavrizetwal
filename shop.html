@@ -2513,6 +2513,7 @@ var LS_CART = 'zetwal_shop_cart_v1', LS_SEEN = 'zetwal_shop_seen_v1';
 
 function ref(id){ return (id||'').replace(/-/g,'').slice(0,8).toUpperCase(); }
 function usd(h){ return (Number(h||0)/RATES.usd).toFixed(2); }
+function isUsd(p){ return !!p && p.currency==='USD'; }
 function dop(h){ return fmt(Number(h||0)/RATES.dop); }
 function haitiHour(){
   return window.ZHT ? ZHT.hour() : new Date(Date.now()-5*3600000).getUTCHours();
@@ -2814,8 +2815,10 @@ function card(p){
     +'<div class="pc-body">'
       +(p.category?'<div class="pc-cat">'+esc(p.category)+'</div>':'')
       +'<h3 class="pc-name">'+esc(p.name||'San non')+'</h3>'
-      +'<div class="pc-price">'+fmt(p.price)+'<s>HTG</s></div>'
-      +'<div class="pc-alt"><span><b>$'+usd(p.price)+'</b></span><span><b>'+dop(p.price)+'</b> RD$</span></div>'
+      +(isUsd(p)
+        ? '<div class="pc-price">$'+fmt(Number(usd(p.price)))+'<s>USD</s></div><div class="pc-alt"><span>≈ <b>'+fmt(p.price)+'</b> HTG</span></div>'
+        : '<div class="pc-price">'+fmt(p.price)+'<s>HTG</s></div>'
+          +'<div class="pc-alt"><span><b>$'+usd(p.price)+'</b></span><span><b>'+dop(p.price)+'</b> RD$</span></div>')
       +(metas.length?'<div class="pc-meta">'+metas.join('')+'</div>':'')
       +acts
       +'<div class="qtybox" style="display:'+(inC?'flex':'none')+'" data-box="'+p.id+'">'
@@ -3416,8 +3419,10 @@ function openDetail(id){
      '<div class="dtop">'+(p.category?'<span class="tagx gold">'+esc(p.category)+'</span>':'')+badge
        +'<span class="tagx">#'+ref(p.id)+'</span></div>'
     +'<h2 class="dname" id="d-name">'+esc(p.name||'San non')+'</h2>'
-    +'<div class="dprice">'+fmt(p.price)+'<s>HTG</s></div>'
-    +'<div class="dalt"><span>≈ <b>$'+usd(p.price)+'</b> ameriken</span><span><b>'+dop(p.price)+'</b> RD$</span></div>'
+    +(isUsd(p)
+      ? '<div class="dprice">$'+fmt(Number(usd(p.price)))+'<s>USD</s></div><div class="dalt"><span>≈ <b>'+fmt(p.price)+'</b> HTG</span></div>'
+      : '<div class="dprice">'+fmt(p.price)+'<s>HTG</s></div>'
+        +'<div class="dalt"><span>≈ <b>$'+usd(p.price)+'</b> ameriken</span><span><b>'+dop(p.price)+'</b> RD$</span></div>')
     +(s==='coming' && d!==null
       ? '<div class="tagx gold" style="align-self:flex-start;padding:8px 14px">'
         +(d>0?'Disponib nan '+d+' jou':'Disponib byen vit')
