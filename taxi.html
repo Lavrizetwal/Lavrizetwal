@@ -4217,6 +4217,18 @@ var MAPLIB = {
 };
 var STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/positron';
 var STYLE_DARK  = 'https://tiles.openfreemap.org/styles/dark';
+var ZET = { lat:19.440369, lng:-72.661991 };   /* Kowòdone Zetwal Organisation */
+function zetMark(map){
+  try{
+    if(!map || map.__zet) return; map.__zet = 1;
+    var d = document.createElement('div');
+    d.setAttribute('aria-label','Zetwal Organisation');
+    d.style.cssText = 'display:flex;flex-direction:column;align-items:center;pointer-events:none;font:700 12px/1.1 system-ui,-apple-system,sans-serif';
+    d.innerHTML = '<svg width="30" height="38" viewBox="0 0 24 30" aria-hidden="true"><path d="M12 29S2 19.5 2 11.5a10 10 0 0 1 20 0C22 19.5 12 29 12 29Z" fill="#D4AF37" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11.5" r="4" fill="#161a2c"/></svg>'
+      + '<span style="margin-top:1px;padding:2px 7px;border-radius:99px;background:#fff;color:#161a2c;box-shadow:0 1px 6px rgba(0,0,0,.3);white-space:nowrap">Zetwal Organisation</span>';
+    new maplibregl.Marker({ element:d, anchor:'bottom' }).setLngLat([-72.661991, 19.440369]).addTo(map);
+  }catch(e){}
+}
 var HAITI = { bbox:[-74.75,17.6,-71.3,20.3] };       /* lonmin, latmin, lonmax, latmax */
 var PHOTON = 'https://photon.komoot.io';
 var ROUTERS = [
@@ -4288,7 +4300,7 @@ async function openMap(){
   var touch = matchMedia('(pointer:coarse)').matches;
   map = new maplibregl.Map({
     container:'map', style: wantDark() ? STYLE_DARK : STYLE_LIGHT,
-    center:[MV.city.lng, MV.city.lat], zoom:MV.city.zoom, minZoom:6.5, maxZoom:19,
+    center:[ZET.lng, ZET.lat], zoom:15, minZoom:6.5, maxZoom:19,
     maxBounds:[[HAITI.bbox[0]-.6, HAITI.bbox[1]-.6],[HAITI.bbox[2]+.6, HAITI.bbox[3]+.6]],
     attributionControl:{ compact:true }, renderWorldCopies:false,
     antialias:false, pixelRatio:Math.min(window.devicePixelRatio||1, 2), fadeDuration:120,
@@ -4301,6 +4313,7 @@ async function openMap(){
     }
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass:false }), 'bottom-right');
+  zetMark(map);
   map.on('style.load', addLayers);
   map.on('error', function(ev){
     /* si style nwit la pa disponib, nou tounen sou style klè a */
@@ -4464,7 +4477,7 @@ function pLabel(p){
 async function photonSearch(q, signal){
   var url = PHOTON + '/api/?q=' + encodeURIComponent(q) + '&limit=7&lang=fr'
     + '&bbox=' + HAITI.bbox.join(',')
-    + '&lat=' + (A ? A.lat : MV.city.lat) + '&lon=' + (A ? A.lng : MV.city.lng);
+    + '&lat=' + (A ? A.lat : ZET.lat) + '&lon=' + (A ? A.lng : ZET.lng);
   var r = await fetch(url, { signal:signal });
   if(!r.ok) throw new Error('photon ' + r.status);
   var j = await r.json();
@@ -4804,7 +4817,7 @@ window.taxiRedeliver = async function(orderId){
   if(typeof trackClose === 'function') try{ trackClose(); }catch(e){}
   var bs = document.querySelector('#svc .sv[data-s="taksi"]'); if(bs) bs.click();
   var bm = document.querySelector('#ride-mode button[data-m="object"]'); if(bm) bm.click();
-  var dep = { lat: MV.city.lat, lng: MV.city.lng, label: 'Biwo Zetwal — kolis ou a' };
+  var dep = { lat: ZET.lat, lng: ZET.lng, label: 'Biwo Zetwal — kolis ou a' };
   try{
     var q = await sb.from('site_settings').select('value').eq('key','parcel_depot').maybeSingle();
     if(q && q.data && q.data.value){ var d = JSON.parse(q.data.value); if(isFinite(d.lat) && isFinite(d.lng)) dep = { lat:+d.lat, lng:+d.lng, label: d.label || dep.label }; }
@@ -5309,7 +5322,7 @@ async function dpOpen(onDone, opts){
   if(DP.el) dpClose();
   opts = opts || {}; var kind = opts.kind || 'deliver'; DP.opts = opts; DP.fixedLab = ''; DP.lab = '';
   var L = { a:['Pwen depa ›', 'Kote pou nou pran ou ?'], b:['Kote w prale ›', 'Kote nou prale ?'], deliver:['Kote pou nou livre ›', 'Chèche yon adrès oswa bouje kat la'] }[kind] || ['Kote ou ye ›', 'Chèche yon adrès'];
-  var start = (kind === 'b' ? (B || A) : A) || uLoc || { lat:MV.city.lat, lng:MV.city.lng };
+  var start = (kind === 'b' ? (B || A) : A) || uLoc || { lat:ZET.lat, lng:ZET.lng };
   dpCss();
   var el = document.createElement('div'); DP.el = el; el.className = 'dpx';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', L[0].replace(' ›', ''));
@@ -5337,6 +5350,7 @@ async function dpOpen(onDone, opts){
   if(window.maplibregl){
     DP.map = new maplibregl.Map({ container:el.querySelector('#dpx-map'), style: wantDark() ? STYLE_DARK : 'https://tiles.openfreemap.org/styles/bright', center:[start.lng, start.lat], zoom: (A || uLoc || kind === 'b') ? 16 : 14,
       attributionControl:{ compact:true }, pixelRatio:Math.min(window.devicePixelRatio || 1, 2) });
+    zetMark(DP.map);
     DP.map.on('movestart', function(e){ if(e.originalEvent) el.classList.add('mv'); });
     DP.map.on('moveend', function(e){
       el.classList.remove('mv');
@@ -8408,8 +8422,9 @@ function omBox(key, host){
     host.appendChild(box);
     loadMapLib().then(function(){
       try{
-        m.map = new maplibregl.Map({ container:box, style: wantDark() ? STYLE_DARK : STYLE_LIGHT, center:[MV.city.lng, MV.city.lat], zoom:13,
+        m.map = new maplibregl.Map({ container:box, style: wantDark() ? STYLE_DARK : STYLE_LIGHT, center:[ZET.lng, ZET.lat], zoom:14,
           attributionControl:{ compact:true }, cooperativeGestures:true, pixelRatio:Math.min(window.devicePixelRatio || 1, 2) });
+        zetMark(m.map);
         m.map.on('load', function(){
           m.map.addSource('rt', { type:'geojson', data:{ type:'FeatureCollection', features:[] } });
           m.map.addLayer({ id:'rt-case', type:'line', source:'rt', layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':'#14234F', 'line-width':8, 'line-opacity':.85 } });

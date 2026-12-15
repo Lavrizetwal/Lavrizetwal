@@ -939,8 +939,9 @@ function lvMapInit(box){
   lvLoadMap().then(function(){
     var dark = root.getAttribute('data-theme') === 'dark';
     LV.mk = null;
-    LV.map = new maplibregl.Map({ container: mapEl, style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'), center: [-72.69, 19.45], zoom: 12.3, cooperativeGestures: false, attributionControl: { compact: true } });
+    LV.map = new maplibregl.Map({ container: mapEl, style: 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'), center: [-72.661991, 19.440369], zoom: 14, cooperativeGestures: false, attributionControl: { compact: true } });
     LV.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    try{ var zd = document.createElement('div'); zd.style.cssText = 'display:flex;flex-direction:column;align-items:center;pointer-events:none;font:700 11px/1.1 system-ui,sans-serif'; zd.innerHTML = '<svg width="26" height="33" viewBox="0 0 24 30"><path d="M12 29S2 19.5 2 11.5a10 10 0 0 1 20 0C22 19.5 12 29 12 29Z" fill="#D4AF37" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11.5" r="4" fill="#161a2c"/></svg><span style="padding:2px 6px;border-radius:99px;background:#fff;color:#161a2c;box-shadow:0 1px 5px rgba(0,0,0,.3);white-space:nowrap">Zetwal Organisation</span>'; new maplibregl.Marker({ element: zd, anchor: 'bottom' }).setLngLat([-72.661991, 19.440369]).addTo(LV.map); }catch(e){}
     LV.map.on('click', function(e){ lvSetPos(e.lngLat.lng, e.lngLat.lat, false); lvRev(e.lngLat.lng, e.lngLat.lat); });
   }).catch(function(){ mapEl.style.display = 'none'; if(st) st.textContent = 'Kat la pa chaje. Ekri adrès ou nan bwat la epi konfime.'; });
   $('#lv-gps', box).addEventListener('click', function(){
