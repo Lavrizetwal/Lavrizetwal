@@ -7578,15 +7578,19 @@ function zrBuild(rec){
   function next(c){
     var list; try{ list = JSON.parse(c.getAttribute('data-imgs') || '[]'); }catch(e){ return; }
     var box = c.querySelector('.pc-img'); if(!box || list.length < 2) return;
-    c._i = (c._i + 1) % list.length;
+    if(c._busy) return;
+    var ni = (c._i + 1) % list.length;
     var old = box.querySelector('img.pci'); if(!old) return;
+    c._busy = 1;
     var im = new Image(); im.className = 'pci'; im.alt = old.alt; im.style.opacity = '0';
+    im.onerror = function(){ c._i = ni; c._busy = 0; };
     im.onload = function(){
+      c._i = ni; c._busy = 0;
       old.insertAdjacentElement('afterend', im);
       requestAnimationFrame(function(){ requestAnimationFrame(function(){ im.style.opacity = '1'; }); });
       setTimeout(function(){ if(old.parentNode) old.parentNode.removeChild(old); }, 1000);
     };
-    im.src = list[c._i];
+    im.src = list[ni];
   }
   setInterval(function(){
     if(document.hidden || reduce) return;
