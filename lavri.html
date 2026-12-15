@@ -2,7 +2,7 @@
 <html lang="ht">
 <head>
 <script src="haiti-time.js"></script>
-<script src="minor.js"></script><script src="zrecu.js" defer></script><script src="ztrack.js" defer></script><script src="zcoupon.js" defer></script>
+<script src="minor.js"></script><script src="zrecu.js" defer></script><script src="ztrack.js" defer></script><script src="zcoupon.js" defer></script><script src="zroute.js" defer></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
@@ -1003,6 +1003,27 @@ button{touch-action:manipulation}
 .m-cli.priv{color:var(--ink-3);font-size:.76rem;display:flex;align-items:center;gap:8px}
 .m-cli.priv span{flex-shrink:1;min-width:0}
 .m-cli.priv svg{width:14px;height:14px;stroke:var(--gold-ic);stroke-width:1.6;fill:none;flex-shrink:0}
+.m-fiche{display:grid;gap:6px;margin-top:4px;padding:10px 11px;border:1px dashed var(--gold-ic,#b8923a);border-radius:8px;background:rgba(212,175,55,.07)}
+.m-fiche div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:.76rem}
+.m-fiche span{color:var(--ink-3);flex-shrink:0}
+.m-fiche b{font-weight:600;color:var(--ink);text-align:right;min-width:0;overflow-wrap:anywhere}
+.m-fiche .fi-t{font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-ic,#b8923a);font-weight:700;justify-content:flex-start}
+.m-fiche .fi-st b{color:var(--gold-ic,#b8923a)}
+.fi-bar{display:flex;gap:4px;margin-top:2px}.fi-bar i{flex:1;height:5px;border-radius:3px;background:var(--line)}.fi-bar i.on{background:var(--gold-ic,#b8923a)}
+.mach.ready .m-fiche{border-color:var(--ok,#2e9b62);background:rgba(46,155,98,.09)}
+.mach.ready .fi-st b{color:var(--ok,#2e9b62)}
+.trk{margin:0 0 22px;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface,transparent)}
+.trk-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.trk-h b{font-size:.95rem}
+.trk form{display:flex;gap:8px;flex:1 1 260px;justify-content:flex-end}
+.trk input{flex:1;min-width:0;max-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:600 .85rem inherit;text-transform:uppercase;letter-spacing:.08em}
+.trk button,.trk .trk-go{padding:10px 16px;border-radius:99px;border:1px solid var(--gold-ic,#b8923a);background:var(--gold-ic,#b8923a);color:#111;font:700 .72rem inherit;letter-spacing:.06em;cursor:pointer;text-decoration:none}
+.trk .trk-go{background:transparent;color:var(--ink);display:inline-block}
+.trk-res{margin-top:12px}.trk-res .m-fiche{margin:0}.trk-big{font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums}
+.trk-steps{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}.trk-steps li{display:flex;gap:10px;align-items:center;font-size:.82rem;color:var(--ink-3)}
+.trk-steps li i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);flex:0 0 14px}
+.trk-steps li.done{color:var(--ink)}.trk-steps li.done i{background:var(--gold-ic,#b8923a);border-color:var(--gold-ic,#b8923a)}
+.trk-steps li.cur{color:var(--ink);font-weight:700}.trk-steps li.cur i{border-color:var(--gold-ic,#b8923a);box-shadow:0 0 0 4px rgba(212,175,55,.25)}
 .m-go{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;padding:10px;min-height:42px;border-radius:4px;
   font-size:.74rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:#17703F}
 .m-go svg{width:14px;height:14px;fill:currentColor}
@@ -1404,6 +1425,12 @@ header.hero{background:transparent!important}
       <div><div class="shut-t" id="shut-t">Magazen nou yo fèmen kounye a</div>
         <div class="shut-d" id="shut-d">Nou louvri chak jou 8:00 nan maten rive 8:00 nan aswè. Ekri nou sou WhatsApp, n ap reponn ou.</div></div>
       <a class="btn btn-wa" href="https://wa.me/79961103506" target="_blank" rel="noopener" style="flex:0 0 auto">Ekri nou</a>
+    </div>
+    <div class="trk" id="trk">
+      <div class="trk-h"><b>Swiv lesiv mwen an dirèk</b>
+        <form id="trk-f" autocomplete="off"><input id="trk-in" type="text" placeholder="Nimewo lesiv (ex: LZ0065)" maxlength="10" aria-label="Nimewo lesiv"><button type="submit">Swiv</button></form>
+        <a class="trk-go" href="#" data-zroute>Ale nan magazen an</a></div>
+      <div class="trk-res" id="trk-res"></div>
     </div>
     <div class="mgrid" id="mgrid"></div>
     <p class="mnote up d3">Klike sou yon machin ki lib pou w rezève l sou WhatsApp. Enfòmasyon kliyan yo parèt sèlman si kliyan an te bay pèmisyon an.</p>
@@ -2270,6 +2297,12 @@ function padTen(list){
   }
   return out;
 }
+var STAGES = [['prep','Yap prepare machin nan'],['start','Lesiv la kòmanse'],['rinse','Rad yo ap rense'],['dry','Rad yo ap seche'],['ready','Rad yo prè, pase pran yo']];
+var SUR = ['JULES','PIERRE','JOSEPH','LOUIS','JEAN-BAPTISTE','DORSAINVIL','ESTIMÉ','BAPTISTE','FRANÇOIS','CHARLES','DÉSIR','SAINT-FLEUR','ÉTIENNE','NOËL','MICHEL','LAURENT','THÉLUSMA','ALEXIS','CIVIL','DUVERGER'];
+var PRE = ['Alexandre','Marie-Claire','Rose-Andrée','Wilner','Stéphanie','Kevin','Nadège','Jean-Marc','Fabiola','Mackenson'];
+function fakeName(k){ return SUR[k % 20] + ' ' + PRE[Math.floor(k / 20) % 10]; }   /* 20 × 10 = 200 noms */
+function hsh(n){ n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0; }
+function autoStage(f){ return f < .06 ? 'prep' : f < .35 ? 'start' : f < .62 ? 'rinse' : f < .9 ? 'dry' : 'ready'; }
 function autoMachines(){
   var base = padTen(machines);
   if(!base.length) return [];
@@ -2281,12 +2314,16 @@ function autoMachines(){
   return base.map(function(m,i){
     if(i >= busyWanted) return { code:m.code, name:m.name, status:'available', position:m.position };
     var offset = (i * CYCLE) / Math.max(1, busyWanted);
-    var elapsed = (now + offset) % CYCLE;
-    var loads = [6,8,9,11,12,14,7,10,13,5];
+    var t = now + offset, elapsed = t % CYCLE, cyc = Math.floor(t / CYCLE);
+    var loads = [21,12,9,15,18,7,10,13,5,16,24,8];
+    var seed = cyc * 13 + i * 7 + 1;
     return { code:m.code, name:m.name, status:'busy', position:m.position,
-      load_kg: loads[i % loads.length],
+      load_kg: loads[hsh(seed + 2) % loads.length],
       started_at: new Date(now - elapsed).toISOString(),
-      ends_at:   new Date(now + (CYCLE - elapsed)).toISOString() };
+      ends_at:   new Date(now + (CYCLE - elapsed)).toISOString(),
+      job_code: 'LZ9' + String(hsh(seed + 5) % 1000).padStart(3,'0'),
+      client_name: fakeName(hsh(seed) % 200), client_show: true,
+      stage: autoStage(elapsed / CYCLE), fake: true };
   });
 }
 function shown(){ return LAVRI.mode === 'auto' ? autoMachines() : machines; }
@@ -2294,11 +2331,12 @@ function shown(){ return LAVRI.mode === 'auto' ? autoMachines() : machines; }
 function stateOf(m){
   if(m.status === 'closed') return { s:'closed', left:0, pct:0 };
   if(m.status === 'off') return { s:'off', left:0, pct:0 };
+  if(m.status === 'busy' && m.stage === 'ready') return { s:'ready', left:0, pct:100 };
   if(m.status !== 'busy' || !m.ends_at) return { s:'free', left:0, pct:100 };
   var end = new Date(m.ends_at).getTime();
   var start = m.started_at ? new Date(m.started_at).getTime() : (end - 45*60000);
   var now = Date.now();
-  if(now >= end) return { s:'free', left:0, pct:100 };
+  if(now >= end) return m.stage ? { s:'soon', left:0, pct:100 } : { s:'free', left:0, pct:100 };
   var left = Math.max(0, Math.round((end - now) / 1000));
   var pct = Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100));
   return { s: left <= CONFIG.soonMin * 60 ? 'soon' : 'busy', left:left, pct:pct };
@@ -2317,6 +2355,22 @@ function pickFmt(iso){
   return (day === today ? 'Jodi a, ' : d.toLocaleDateString('fr-FR', { timeZone:'America/Port-au-Prince', day:'2-digit', month:'2-digit' }) + ' · ') + hm;
 }
 var LOCK_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function hms(x){ x = Math.max(0, x|0); return String(Math.floor(x/3600)).padStart(2,'0') + ':' + String(Math.floor(x/60)%60).padStart(2,'0') + ':' + String(x%60).padStart(2,'0'); }
+function stageKey(m, st){ return st.s === 'ready' ? 'ready' : (m.stage || 'start'); }
+function stageIdx(k){ for(var i = 0; i < STAGES.length; i++) if(STAGES[i][0] === k) return i; return 1; }
+function ficheBlock(m, st, i){
+  if(st.s !== 'busy' && st.s !== 'soon' && st.s !== 'ready') return '';
+  var k = stageKey(m, st), ix = stageIdx(k);
+  var cli = (m.client_show === true && m.client_name) ? esc(m.client_name) : '<i style="font-weight:400">prive</i>';
+  var bar = '<div class="fi-bar">' + STAGES.map(function(g, j){ return '<i class="' + (j <= ix ? 'on' : '') + '"></i>'; }).join('') + '</div>';
+  return '<div class="m-fiche" data-fi="' + i + '" data-sv="' + k + '">'
+    + '<div class="fi-t">Machin ' + esc(String(m.position || (i + 1))) + '</div>'
+    + '<div><span>Nimewo lesiv</span><b>' + esc(m.job_code || '—') + '</b></div>'
+    + '<div><span>Kliyan</span><b>' + cli + '</b></div>'
+    + '<div><span>Kantite lesiv</span><b>' + (m.load_kg ? esc(m.load_kg) + ' kg' : '—') + '</b></div>'
+    + '<div><span>Disponib nan apeprè</span><b data-cdf="' + i + '">' + (st.s === 'ready' ? 'Kounye a' : hms(st.left)) + '</b></div>'
+    + '<div class="fi-st"><span>Eta</span><b>' + esc(STAGES[ix][1]) + '</b></div>' + bar + '</div>';
+}
 function cliBlock(m, st){
   if(st.s !== 'busy' && st.s !== 'soon') return '';
   if(LAVRI.mode === 'auto') return '';
@@ -2338,20 +2392,23 @@ function renderMachines(){
   }
   g.innerHTML = list.map(function(m,i){
     var st = stateOf(m);
-    var cls = st.s === 'free' ? 'free' : st.s === 'busy' ? 'busy' : st.s === 'soon' ? 'soon' : st.s === 'closed' ? 'off closed' : 'off';
-    var bad = st.s === 'free' ? '<span class="m-bad free">Disponib</span>'
+    var cls = (st.s === 'free' || st.s === 'ready') ? 'free' : st.s === 'busy' ? 'busy' : st.s === 'soon' ? 'soon' : st.s === 'closed' ? 'off closed' : 'off';
+    var bad = st.s === 'ready' ? '<span class="m-bad free">Rad yo prè</span>'
+            : st.s === 'free' ? '<span class="m-bad free">Disponib</span>'
             : st.s === 'soon' ? '<span class="m-bad soon">Byento lib</span>'
             : st.s === 'busy' ? '<span class="m-bad busy">Okipe</span>'
             : st.s === 'closed' ? '<span class="m-bad off">Fèmen</span>'
             :                   '<span class="m-bad off">Nan reparasyon</span>';
     var scr = st.s === 'free' ? '<div class="wm-scr">LIB</div>'
+            : st.s === 'ready' ? '<div class="wm-scr">PRÈ</div>'
             : st.s === 'busy' || st.s === 'soon' ? '<div class="wm-scr" data-cd="'+i+'">'+mmss(st.left)+'</div>'
             : '<div class="wm-scr dim">' + (st.s === 'closed' ? 'FÈMEN' : '— —') + '</div>';
-    var sub = st.s === 'free' ? 'Prè pou itilize'
+    var sub = st.s === 'ready' ? 'Pase pran rad ou yo'
+            : st.s === 'free' ? 'Prè pou itilize'
             : st.s === 'closed' ? 'N ap louvri pi ta'
             : st.s === 'off' ? 'Machin nan an reparasyon'
             : (m.load_kg ? esc(m.load_kg) + ' kg nan machin nan' : 'Lavaj ap fèt');
-    return '<div class="mach ' + (st.s === 'free' ? 'free' : (st.s === 'off' || st.s === 'closed') ? 'off' : '') + '"'
+    return '<div class="mach ' + (st.s === 'ready' ? 'ready ' : '') + (st.s === 'free' ? 'free' : (st.s === 'off' || st.s === 'closed') ? 'off' : '') + '"'
       + (st.s === 'free' ? ' role="button" tabindex="0" data-book="' + esc(m.name || m.code) + '"' : '') + '>'
       + '<div class="m-top"><span class="m-id">' + esc(m.code || ('MCH-' + (i+1))) + '</span>' + bad + '</div>'
       + '<div class="wm ' + cls + '" aria-hidden="true">'
@@ -2361,7 +2418,7 @@ function renderMachines(){
         + '<span class="wm-water"></span><span class="wm-spin"><i></i><i></i><i></i></span></div></div></div>'
         + '<span class="wm-foot"></span></div>'
       + '<div class="m-info"><div class="m-name">' + esc(m.name || ('Machin ' + (i+1))) + '</div>'
-      + '<div class="m-sub">' + sub + '</div>' + cliBlock(m, st)
+      + '<div class="m-sub">' + sub + '</div>' + (m.job_code ? ficheBlock(m, st, i) : cliBlock(m, st))
       + (st.s === 'free'
           ? '<div class="m-go"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1.1.1-1.7-.1-.4-.1-.9-.3-1.6-.6-2.7-1.2-4.5-4-4.6-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 .9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.3.5-.3.3c-.1.1-.2.3-.1.5.1.3.8 1.3 1.8 2.1 1.2 1.1 2.3 1.4 2.6 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.8.9c.3.1.5.2.6.3.1.2.1.8-.1 1.4Z"/></svg>Rezève sou WhatsApp</div>'
           : '')
@@ -2378,7 +2435,34 @@ function renderMachines(){
     el.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); book(); } });
   });
   updateLive();
+  paintTrack();
 }
+
+/* ══ Swiv lesiv mwen (nimewo lesiv) ══ */
+function findJob(code){
+  code = String(code || '').trim().toUpperCase(); if(!code) return null;
+  var l = shown();
+  for(var i = 0; i < l.length; i++) if(String(l[i].job_code || '').toUpperCase() === code) return { m:l[i], i:i };
+  return null;
+}
+function paintTrack(){
+  var box = $('#trk-res'); if(!box) return;
+  var code = ''; try{ code = localStorage.getItem('zt_lz_code') || ''; }catch(e){}
+  if(!code){ box.innerHTML = '<p class="m-sub" style="margin:10px 0 0">Antre nimewo lesiv ou a (ou jwenn li sou fich la oswa sou machin nan) pou w wè kote rad ou yo rive.</p>'; return; }
+  var h = findJob(code);
+  if(!h){ box.innerHTML = '<p class="m-sub" style="margin:10px 0 0">Nou pa jwenn lesiv <b>' + esc(code) + '</b> kounye a. Petèt li poko kòmanse, oswa rad yo gentan pran. Verifye nimewo a.</p>'; return; }
+  var st = stateOf(h.m), k = stageKey(h.m, st), ix = stageIdx(k);
+  box.innerHTML = '<div class="m-fiche" id="trk-fi"><div class="fi-t">Lesiv ' + esc(h.m.job_code) + ' · Machin ' + esc(String(h.m.position || (h.i + 1))) + '</div>'
+    + '<div class="trk-big" data-cdt>' + (st.s === 'ready' ? 'Rad yo prè !' : hms(st.left)) + '</div>'
+    + '<ul class="trk-steps">' + STAGES.map(function(g, j){ return '<li class="' + (j < ix ? 'done' : j === ix ? 'cur' : '') + '"><i></i>' + esc(g[1]) + '</li>'; }).join('') + '</ul></div>';
+  box.setAttribute('data-sv', k);
+}
+(function(){
+  var f = document.getElementById('trk-f'); if(!f) return;
+  var inp = document.getElementById('trk-in');
+  try{ inp.value = localStorage.getItem('zt_lz_code') || ''; }catch(e){}
+  f.addEventListener('submit', function(e){ e.preventDefault(); var v = inp.value.trim().toUpperCase(); try{ if(v) localStorage.setItem('zt_lz_code', v); else localStorage.removeItem('zt_lz_code'); }catch(x){} paintTrack(); });
+})();
 
 function updateLive(){
   var list = shown();
@@ -2415,12 +2499,26 @@ function tickMachines(){
     var t = $('[data-cd="' + i + '"]');
     if(t && (st.s === 'busy' || st.s === 'soon')) t.textContent = mmss(st.left);
     else if(t) redraw = true;
+    var cf = $('[data-cdf="' + i + '"]');
+    if(cf && (st.s === 'busy' || st.s === 'soon')) cf.textContent = hms(st.left);
+    var fi = $('[data-fi="' + i + '"]');
+    if(fi && fi.getAttribute('data-sv') !== stageKey(m, st)) redraw = true;
     var ring = $('[data-ring="' + i + '"]');
     if(ring){
       var C = 2 * Math.PI * 46;
       ring.setAttribute('stroke-dashoffset', (C - (st.pct / 100) * C).toFixed(1));
     }
   });
+  var tr = $('#trk-res'), code = ''; try{ code = localStorage.getItem('zt_lz_code') || ''; }catch(e){}
+  if(tr && code){
+    var h = findJob(code);
+    if(!h) { if(tr.getAttribute('data-sv') !== 'none'){ paintTrack(); tr.setAttribute('data-sv', 'none'); } }
+    else {
+      var st2 = stateOf(h.m);
+      if(tr.getAttribute('data-sv') !== stageKey(h.m, st2)) paintTrack();
+      else { var t2 = tr.querySelector('[data-cdt]'); if(t2 && st2.s !== 'ready') t2.textContent = hms(st2.left); }
+    }
+  }
   if(redraw) renderMachines(); else updateLive();
 }
 
