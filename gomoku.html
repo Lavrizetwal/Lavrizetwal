@@ -1813,7 +1813,7 @@ function goLogin(){
 function rpc(name,args){
   if(!sb) return Promise.reject({error:'offline'});
   return sb.rpc(name,args||{}).then(function(r){
-    if(r.error){ var m=String(r.error.message||''); throw {error:/login/i.test(m)?'login':'rpc',msg:m}; }
+    if(r.error){ var m=String(r.error.message||''); var mm=m.match(/\b(trop_vite|plafond)\b/); throw {error:mm?mm[1]:(/login/i.test(m)?'login':'rpc'),msg:m}; }
     return r.data;
   },function(e){ throw {error:'offline',msg:String(e&&e.message||e)}; });
 }
@@ -1902,7 +1902,7 @@ function verifyResend(){
    .catch(function(e){ verifyMsg(e&&e.code==='auth/too-many-requests'?'Trop de demandes. Patientez quelques minutes puis réessayez.':'Envoi impossible pour le moment. Réessayez plus tard.'); });
 }
 var ERRS={ consentement:'Confirmez d’abord votre consentement pour jouer.', ferme:'Les jeux sont fermés pour le moment.', age:'Confirmez votre âge pour jouer.', autre_partie:'Vous avez déjà une partie en cours.', niveau:'Niveau inconnu.', choix:'Choix invalide.',
-  plafond:'Plafond quotidien atteint : vous avez gagné le maximum autorisé aujourd’hui. Revenez demain.', mythique_jour:'Le niveau Mythique est limité à une partie par jour.',
+  trop_vite:'Trop de parties en peu de temps. Faites une pause et revenez un peu plus tard.', plafond:'Plafond quotidien atteint : vous avez gagné le maximum autorisé aujourd’hui. Revenez demain.', mythique_jour:'Le niveau Mythique est limité à une partie par jour.',
   banque:'Aucune question disponible pour ce choix pour le moment. Choisissez-en un autre.', terminee:'Cette partie est terminée.', ordre:'Réponse déjà prise en compte.', session:'Partie introuvable.' };
 function errMsg(r){
   if(!r) return 'Une erreur est survenue.';
@@ -2123,6 +2123,7 @@ function finishIA(r){
   if(won){ ic='<path d="M12 2.5l2.6 6.1 6.4.6-4.9 4.2 1.5 6.3L12 16.4 6.4 19.7l1.5-6.3L3 9.2l6.4-.6z"/>'; title=G.level>=5?'Légende !':'Victoire'; sub='Cinq pierres alignées. Vous recevez '+half(r.gain!=null?r.gain:G.win)+' jeton'+((r.gain!=null?r.gain:G.win)>1?'s':'')+'.'; }
   else if(st==='draw'){ ic='<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'; title='Partie nulle'; sub='Le plateau est plein. Votre mise est rendue.'; }
   else if(st==='timeout'){ ic='<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'; title='Temps écoulé'; sub='Vos deux étoiles de marge sont épuisées et le délai de 10 secondes a encore été dépassé : la partie est perdue.'; }
+  else if(st==='review'){ ic='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'; title='Victoire en vérification'; sub='Cette partie a été terminée de façon inhabituellement rapide. Le gain est retenu le temps que l’administration la vérifie.'; cls=''; }
   else if(st==='forfeit'){ ic='<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'; title='Partie abandonnée'; sub='Vous avez quitté la partie : la mise est perdue.'; }
   else { ic='<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>'; title='Partie perdue'; sub='L’ordinateur a aligné cinq pierres.'; }
   var extra='';
@@ -2444,5 +2445,6 @@ window.__gk={G:function(){return G;},INFO:function(){return INFO;}};
 </script>
 <script src="adrese.js" defer></script>
 <script src="zlink.js" defer></script>
+<script src="zshield.js"></script>
 </body>
 </html>

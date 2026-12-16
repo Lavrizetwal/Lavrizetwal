@@ -1845,7 +1845,7 @@ function goLogin(){
 function rpc(name,args){
   if(!sb) return Promise.reject({error:'offline'});
   return sb.rpc(name,args||{}).then(function(r){
-    if(r.error){ var m=String(r.error.message||''); throw {error:/login/i.test(m)?'login':'rpc',msg:m}; }
+    if(r.error){ var m=String(r.error.message||''); var mm=m.match(/\b(trop_vite|plafond)\b/); throw {error:mm?mm[1]:(/login/i.test(m)?'login':'rpc'),msg:m}; }
     return r.data;
   },function(e){ throw {error:'offline',msg:String(e&&e.message||e)}; });
 }
@@ -1934,7 +1934,7 @@ function verifyResend(){
    .catch(function(e){ verifyMsg(e&&e.code==='auth/too-many-requests'?'Trop de demandes. Patientez quelques minutes puis réessayez.':'Envoi impossible pour le moment. Réessayez plus tard.'); });
 }
 var ERRS={ consentement:'Confirmez d’abord votre consentement pour jouer.', ferme:'Les jeux sont fermés pour le moment.', age:'Confirmez votre âge pour jouer.', autre_partie:'Vous avez déjà une partie en cours.', niveau:'Niveau inconnu.', choix:'Choix invalide.',
-  plafond:'Plafond quotidien atteint : vous avez gagné le maximum autorisé aujourd’hui. Revenez demain.', mythique_jour:'Le niveau Mythique est limité à une partie par jour.',
+  trop_vite:'Trop de parties en peu de temps. Faites une pause et revenez un peu plus tard.', plafond:'Plafond quotidien atteint : vous avez gagné le maximum autorisé aujourd’hui. Revenez demain.', mythique_jour:'Le niveau Mythique est limité à une partie par jour.',
   banque:'Aucune question disponible pour ce choix pour le moment. Choisissez-en un autre.', salon_ferme:'Les salons sont fermés pour le moment.', meme_adversaire:'Vous avez déjà joué plusieurs salons aujourd’hui avec ce joueur. Jouez avec d’autres joueurs, ou revenez demain.', deja_salon:'Vous êtes déjà dans un salon.', joueurs:'Nombre de joueurs invalide.', plein:'Ce salon est complet.', introuvable:'Salon introuvable ou déjà commencé. Vérifiez le code.', seul:'Il faut au moins 2 joueurs.', hote:'Seul l’organisateur peut faire cela.', aucun:'Salon introuvable.', terminee:'Cette partie est terminée.', ordre:'Réponse déjà prise en compte.', session:'Partie introuvable.' };
 function errMsg(r){
   if(!r) return 'Une erreur est survenue.';
@@ -2548,5 +2548,6 @@ window.__dl={D:function(){return D;}};
 </script>
 <script src="adrese.js" defer></script>
 <script src="zlink.js" defer></script>
+<script src="zshield.js"></script>
 </body>
 </html>
