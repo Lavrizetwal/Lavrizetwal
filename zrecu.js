@@ -63,30 +63,35 @@ function store(k, v){ try{ if(v === undefined) return JSON.parse(localStorage.ge
 var AC = null;
 try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}
 function ctx(){ if(!AC){ try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} } return AC; }
-function wav(notes, type){
-  var sr = 22050, tot = 0, i, n, k;
-  notes.forEach(function(x){ tot = Math.max(tot, x[1] + x[2]); });
-  var len = Math.ceil((tot + .05) * sr), pcm = new Int16Array(len);
-  notes.forEach(function(x){
-    var f = x[0], t0 = Math.floor(x[1] * sr), d = Math.floor(x[2] * sr);
-    for(i = 0; i < d && t0 + i < len; i++){
-      var t = i / sr, env = Math.min(1, i / (sr * .012)) * Math.exp(-4.2 * i / d);
-      var ph = 2 * Math.PI * f * t, v = type === 'tri' ? (2 / Math.PI) * Math.asin(Math.sin(ph)) : Math.sin(ph);
-      pcm[t0 + i] = Math.max(-32767, Math.min(32767, pcm[t0 + i] + v * env * 15000));
-    }
-  });
-  var buf = new ArrayBuffer(44 + len * 2), dv = new DataView(buf);
+function pack(pcm){
+  var len = pcm.length, i, buf = new ArrayBuffer(44 + len * 2), dv = new DataView(buf);
   function ws(o, s2){ for(var q = 0; q < s2.length; q++) dv.setUint8(o + q, s2.charCodeAt(q)); }
   ws(0, 'RIFF'); dv.setUint32(4, 36 + len * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, len * 2, true);
-  for(i = 0; i < len; i++) dv.setInt16(44 + i * 2, pcm[i], true);
+  dv.setUint32(24, 22050, true); dv.setUint32(28, 22050 * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, len * 2, true);
+  for(i = 0; i < len; i++) dv.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, pcm[i])), true);
   return URL.createObjectURL(new Blob([buf], { type:'audio/wav' }));
+}
+/* Son de caisse enregistreuse : déclic mécanique + « ka » grave + « tching » de clochette + petites pièces */
+function cashWav(){
+  var sr = 22050, len = Math.ceil(1.5 * sr), pcm = new Float32Array(len), i, seed = 7;
+  function rnd(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647 * 2 - 1; }
+  function ping(f, t0, d, amp, inh){ var s0 = Math.floor(t0 * sr), n = Math.floor(d * sr);
+    for(var k = 0; k < n && s0 + k < len; k++){ var t = k / sr, e = Math.min(1, k / (sr * .004)) * Math.exp(-5 * k / n);
+      pcm[s0 + k] += amp * e * (Math.sin(2 * Math.PI * f * t) + (inh ? .45 * Math.sin(2 * Math.PI * f * 2.76 * t) + .2 * Math.sin(2 * Math.PI * f * 5.4 * t) : 0)); } }
+  var n1 = Math.floor(.05 * sr), lp = 0;                                  /* « cha » : déclic de tiroir */
+  for(i = 0; i < n1; i++){ lp += (rnd() - lp) * .35; pcm[i] += lp * 9000 * Math.exp(-6 * i / n1); }
+  ping(170, .045, .09, 9000, false);                                       /* « ka » : tiroir qui s'ouvre */
+  ping(2093, .13, .9, 5200, true); ping(2637, .21, .8, 3600, true);        /* « tching » : clochette */
+  ping(3136, .52, .16, 2200, false); ping(3520, .6, .16, 2000, false); ping(4186, .68, .22, 2000, false);  /* pièces */
+  var mx = 1; for(i = 0; i < len; i++) mx = Math.max(mx, Math.abs(pcm[i]));
+  var out = new Int16Array(len); for(i = 0; i < len; i++) out[i] = pcm[i] * 22000 / mx; return pack(out);
 }
 var SND = {};
 function snd(name){
   if(SND[name]) return SND[name];
   try{
-    var url = name === 'coin' ? wav([[988, 0, .2], [659, .11, .2], [494, .22, .3]], 'tri') : wav([[587, 0, .3], [880, .13, .3], [1175, .26, .45]], 'sin');
+    if(name !== 'coin') return null;
+    var url = cashWav();
     var a = new Audio(url); a.preload = 'auto'; a.setAttribute('playsinline', ''); SND[name] = a;
   }catch(e){ SND[name] = null; }
   return SND[name];
@@ -95,7 +100,7 @@ var unlocked = false;
 function unlock(){
   var a = ctx(); if(a && a.state === 'suspended'){ try{ a.resume(); }catch(e){} }
   if(unlocked) return; unlocked = true;
-  ['coin', 'chime'].forEach(function(n){
+  ['coin'].forEach(function(n){
     var el = snd(n); if(!el) return;
     try{ el.muted = true; var p = el.play(); var done = function(){ try{ el.pause(); el.currentTime = 0; el.muted = false; }catch(e){} }; if(p && p.then) p.then(done, function(){ el.muted = false; unlocked = false; }); else done(); }catch(e){ unlocked = false; }
   });
@@ -114,14 +119,14 @@ function webBeep(notes, type){
   });
 }
 function play(name){
-  if(muted()) return;
-  var el = snd(name), ok = false;
-  if(el){ try{ el.muted = false; el.currentTime = 0; var p = el.play(); if(p && p.catch) p.catch(function(){ webBeep(name === 'coin' ? [[988, 0, .2], [659, .11, .2], [494, .22, .3]] : [[587, 0, .3], [880, .13, .3], [1175, .26, .4]], name === 'coin' ? 'triangle' : 'sine'); }); ok = true; }catch(e){} }
-  if(!ok) webBeep(name === 'coin' ? [[988, 0, .2], [659, .11, .2], [494, .22, .3]] : [[587, 0, .3], [880, .13, .3], [1175, .26, .4]], name === 'coin' ? 'triangle' : 'sine');
+  if(name !== 'coin' || muted()) return;
+  var el = snd('coin'), ok = false;
+  if(el){ try{ el.muted = false; el.currentTime = 0; var p = el.play(); if(p && p.catch) p.catch(function(){ webBeep([[2093, 0, .5], [2637, .1, .5]], 'sine'); }); ok = true; }catch(e){} }
+  if(!ok) webBeep([[2093, 0, .5], [2637, .1, .5]], 'sine');
 }
 function coin(){ play('coin'); }
-function chime(){ play('chime'); }
-window.addEventListener('pageshow', function(){ try{ snd('coin'); snd('chime'); }catch(e){} });
+function chime(){ /* sons retirés : seul le son de dépense est conservé */ }
+window.addEventListener('pageshow', function(){ try{ snd('coin'); }catch(e){} });
 
 /* ── style ── */
 var css = [
