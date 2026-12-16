@@ -1900,7 +1900,7 @@ function goLogin(){
 function rpc(name,args){
   if(!sb) return Promise.reject({error:'offline'});
   return sb.rpc(name,args||{}).then(function(r){
-    if(r.error){ var m=String(r.error.message||''); var mm=m.match(/\b(trop_vite|plafond)\b/); throw {error:mm?mm[1]:(/login/i.test(m)?'login':'rpc'),msg:m}; }
+    if(r.error){ var m=String(r.error.message||''); var mm=m.match(/\b(trop_vite|plafond|suspendu)\b/); throw {error:mm?mm[1]:(/login/i.test(m)?'login':'rpc'),msg:m}; }
     return r.data;
   },function(e){ throw {error:'offline',msg:String(e&&e.message||e)}; });
 }
@@ -1989,7 +1989,7 @@ function verifyResend(){
    .catch(function(e){ verifyMsg(e&&e.code==='auth/too-many-requests'?'Trop de demandes. Patientez quelques minutes puis réessayez.':'Envoi impossible pour le moment. Réessayez plus tard.'); });
 }
 var ERRS={ consentement:'Confirmez d’abord votre consentement pour jouer.', ferme:'Les jeux sont fermés pour le moment.', age:'Confirmez votre âge pour jouer.', autre_partie:'Vous avez déjà une partie en cours.', niveau:'Niveau inconnu.', choix:'Choix invalide.',
-  trop_vite:'Trop de parties en peu de temps. Faites une pause et revenez un peu plus tard.', plafond:'Plafond quotidien atteint : vous avez gagné le maximum autorisé aujourd’hui. Revenez demain.', mythique_jour:'Le niveau Mythique est limité à une partie par jour.',
+  suspendu:'Vos jeux sont suspendus à cause d’un comportement automatisé détecté (robot ou IA). Réessayez plus tard.', trop_vite:'Trop de parties en peu de temps. Faites une pause et revenez un peu plus tard.', plafond:'Plafond quotidien atteint : vous avez gagné le maximum autorisé aujourd’hui. Revenez demain.', mythique_jour:'Le niveau Mythique est limité à une partie par jour.',
   banque:'Aucune question disponible pour ce choix pour le moment. Choisissez-en un autre.', terminee:'Cette partie est terminée.', ordre:'Réponse déjà prise en compte.', session:'Partie introuvable.' };
 function errMsg(r){
   if(!r) return 'Une erreur est survenue.';
