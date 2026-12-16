@@ -3600,17 +3600,57 @@ window.toggleAvailFields = ()=>{
   if(fl) fl.style.display = val==='coming'?'none':'flex';
   updatePricePreview();
 };
-window.handleImageSelect = (e)=>{
-  let files=Array.from((e.target&&e.target.files)||[]).filter(f=>/^image\//.test(f.type));
-  if(!files.length) return;
-  const room=8-currentImages.length;
+/* Photos produit : tout fichier image (même sans type MIME, HEIC d'iPhone, très lourd) est converti en JPEG 1800 px avant envoi */
+const IMG_EXT=/\.(jpe?g|png|gif|webp|avif|heic|heif|jfif|bmp)$/i;
+function isImgFile(f){ return /^image\//.test(f.type||'') || IMG_EXT.test(f.name||''); }
+async function prodPrep(f){
+  if(f.size>40*1024*1024) throw new Error('trop lourde (40 Mo maximum)');
+  const decode=async()=>{
+    if(window.createImageBitmap){ try{ return await createImageBitmap(f,{imageOrientation:'from-image'}); }catch(_){} }
+    return await new Promise((res,rej)=>{ const u=URL.createObjectURL(f), im=new Image(); im.onload=()=>{ URL.revokeObjectURL(u); res(im); }; im.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error('illisible')); }; im.src=u; });
+  };
+  let src;
+  try{ src=await decode(); }
+  catch(_){
+    if(/^image\/(jpeg|png|webp|gif)$/.test(f.type||'') && f.size<=8*1024*1024) return f;
+    throw new Error('format non lisible (HEIC ou autre) : convertissez-la en JPEG');
+  }
+  const w0=src.width||src.naturalWidth, h0=src.height||src.naturalHeight, sc=Math.min(1,1800/Math.max(w0,h0));
+  const w=Math.max(1,Math.round(w0*sc)), h=Math.max(1,Math.round(h0*sc));
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+  const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,w,h); cx.drawImage(src,0,0,w,h);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.88));
+  if(!blob) throw new Error('conversion impossible');
+  const base=((f.name||'photo').replace(/\.[^.]+$/,'')||'photo').replace(/[^a-z0-9_-]/gi,'').slice(0,30)||'photo';
+  return new File([blob],base+'.jpg',{type:'image/jpeg'});
+}
+async function upProd(path,f){
+  let last;
+  for(let t=0;t<2;t++){
+    const {error}=await db.storage.from('product-images').upload(path,f,{cacheControl:'3600',upsert:false,contentType:'image/jpeg'});
+    if(!error) return; last=error; await new Promise(r=>setTimeout(r,700));
+  }
+  throw last;
+}
+async function prodAdd(list,files,room){
+  const skipped=files.filter(f=>!isImgFile(f)); if(skipped.length) toast(skipped.length+' fichier(s) ignoré(s) : ce ne sont pas des images','error');
+  files=files.filter(isImgFile);
   if(files.length>room){ toast('8 photos maximum par produit','error'); files=files.slice(0,Math.max(room,0)); }
-  files.forEach(file=>{
-    if(file.size>5*1024*1024){toast('« '+file.name+' » est trop lourde : 5 Mo maximum','error');return;}
-    currentImages.push({file, url:URL.createObjectURL(file)});
-  });
-  currentImageFile=currentImages[0]?currentImages[0].file:null;
+  if(!files.length) return 0;
+  toast('Préparation de '+files.length+' photo'+(files.length>1?'s':'')+'…','success');
+  let ok=0;
+  for(const f of files){
+    try{ const p=await prodPrep(f); list.push({file:p,url:URL.createObjectURL(p)}); ok++; }
+    catch(e){ toast('« '+(f.name||'photo')+' » : '+(e.message||'échec'),'error'); }
+  }
+  return ok;
+}
+window.handleImageSelect = async (e)=>{
+  const files=Array.from((e.target&&e.target.files)||[]);
   try{ if(e.target&&e.target.tagName==='INPUT') e.target.value=''; }catch(_){}
+  if(!files.length) return;
+  await prodAdd(currentImages,files,8-currentImages.length);
+  currentImageFile=currentImages[0]?currentImages[0].file:null;
   renderImgGrid();
 };
 function renderImgGrid(){
@@ -3651,10 +3691,9 @@ window.saveProduct = async ()=>{
     let imageUrl=null; const gallery=[];
     for(let k=0;k<currentImages.length;k++){
       const f=currentImages[k].file;
-      const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-      const path='products/'+Date.now()+'_'+k+'_'+Math.random().toString(36).slice(2)+'.'+ext;
-      const {error:upErr}=await db.storage.from('product-images').upload(path,f,{cacheControl:'3600',upsert:false});
-      if(upErr) throw upErr;
+      const path='products/'+Date.now()+'_'+k+'_'+Math.random().toString(36).slice(2)+'.jpg';
+      btn.innerHTML='<span class="spinner"></span> Photo '+(k+1)+'/'+currentImages.length+'…';
+      await upProd(path,f);
       const u=db.storage.from('product-images').getPublicUrl(path).data.publicUrl;
       if(k===0) imageUrl=u; else gallery.push(u);
     }
@@ -3819,10 +3858,10 @@ function epGrid(){
   g.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click',()=>{ epImgs.splice(+b.getAttribute('data-rm'),1); epGrid(); }));
   g.querySelectorAll('[data-mk]').forEach(im=>im.addEventListener('click',()=>{ const i=+im.getAttribute('data-mk'); if(i){ epImgs.unshift(epImgs.splice(i,1)[0]); epGrid(); } }));
 }
-window.epPick=(inp)=>{
-  let files=Array.from(inp.files||[]).filter(f=>/^image\//.test(f.type)); inp.value='';
-  if(files.length>8-epImgs.length){ toast('8 photos maximum par produit','error'); files=files.slice(0,Math.max(8-epImgs.length,0)); }
-  files.forEach(f=>{ if(f.size>5*1024*1024){toast('« '+f.name+' » est trop lourde : 5 Mo maximum','error');return;} epImgs.push({file:f,url:URL.createObjectURL(f)}); });
+window.epPick=async(inp)=>{
+  const files=Array.from(inp.files||[]); inp.value='';
+  if(!files.length) return;
+  await prodAdd(epImgs,files,8-epImgs.length);
   epGrid();
 };
 window.editProductForm=(id)=>{
@@ -3855,10 +3894,8 @@ window.saveProductEdit=async()=>{
     for(let k=0;k<epImgs.length;k++){
       const x=epImgs[k];
       if(x.remote){ urls.push(x.url); continue; }
-      const ext=(x.file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-      const path='products/'+Date.now()+'_'+k+'_'+Math.random().toString(36).slice(2)+'.'+ext;
-      const {error:upErr}=await db.storage.from('product-images').upload(path,x.file,{cacheControl:'3600',upsert:false});
-      if(upErr) throw upErr;
+      const path='products/'+Date.now()+'_'+k+'_'+Math.random().toString(36).slice(2)+'.jpg';
+      await upProd(path,x.file);
       urls.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);
     }
     const qty=Math.max(0,parseInt(g('ep-qty').value)||0);
