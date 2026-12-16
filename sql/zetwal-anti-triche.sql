@@ -213,3 +213,9 @@ begin
   return jsonb_build_object('ok', true, 'over', true, 'status', st, 'won', won, 'review', hold, 'entry', ent, 'gain', case when won then pay else 0 end, 'net', net, 'balance', bal,
     'level', s.level, 'last', p_last, 'blocked', blk, 'half', case when won then hf % 2 else null end);
 end $function$;
+
+-- ===== Détection de robots côté page + sanctions (migration anti_triche_bot_signal_2026_12_16) =====
+-- Table zj_strike(uid, n, last_at, blocked_until) ; RPC zj_bot_signal(kind, detail) appelée par zshield.js.
+-- Sanctions : 1 avertissement ; 2 partie perdue + 1 h ; 3-4 suspension 24 h ; 5+ suspension 7 jours (erreur 'suspendu' à l'ouverture d'une partie).
+-- Lever une suspension : delete from zj_strike where uid = '...';
+-- (définition complète de zj_bot_signal et du trigger zj_guard_session mis à jour : voir la migration appliquée)
