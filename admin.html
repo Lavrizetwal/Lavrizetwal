@@ -2579,6 +2579,22 @@ tbody tr:last-child td{border-bottom:none}
         <button class="btn btn-gold btn-block" id="jt-t-add" style="margin-top:var(--s4)" onclick="jtTesterAdd()"><span data-icon="plus" data-size="sm"></span> Donner l'accès</button>
         <div id="jt-testers" style="margin-top:var(--s5)"></div>
       </div>
+      <div class="card" id="jt-sanc-card">
+        <div class="card-head"><h3><span data-icon="alert"></span> Sanctions et bannissement</h3>
+          <button class="btn btn-ghost btn-sm" onclick="jsList()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button></div>
+        <p class="card-sub">Les sanctions viennent de la détection de robots (avertissement, partie perdue, suspension). Vous pouvez tout lever, suspendre quelques jours ou bannir un joueur des jeux.</p>
+        <div class="form-grid">
+          <div class="field span2"><label for="js-mail">Adresse e-mail du joueur</label>
+            <div style="display:flex;gap:var(--s3);flex-wrap:wrap">
+              <input type="email" id="js-mail" class="input" style="flex:1 1 220px" placeholder="joueur@gmail.com" autocomplete="off" onkeydown="if(event.key==='Enter'){jsFind();}">
+              <button class="btn btn-quiet" onclick="jsFind()"><span data-icon="search" data-size="sm"></span> Voir</button>
+            </div></div>
+        </div>
+        <div id="js-one" style="margin-top:var(--s5)"></div>
+        <h4 style="margin:var(--s6) 0 var(--s3)">Joueurs sanctionnés</h4>
+        <div id="js-list"></div>
+        <button class="btn btn-ghost" id="js-clear" style="margin-top:var(--s4)" onclick="jsClearAll()">Lever toutes les sanctions (sauf bannissements)</button>
+      </div>
       <div class="card" id="jt-salon-card">
         <div class="card-head"><h3><span data-icon="settings"></span> Salons Duel Mental et défis du jour</h3>
           <button class="btn btn-ghost btn-sm" onclick="jtSalon()"><span data-icon="refresh" data-size="sm"></span> Actualiser</button></div>
@@ -5693,7 +5709,57 @@ window.jfRun=async()=>{
   jfBusy=false; document.getElementById('jf-go').disabled=false; document.getElementById('jf-st').hidden=true;
   toast(kept+' faits ajoutés','success'); const keep=log.innerHTML; await jfStats(); document.getElementById('jf-log').innerHTML=keep;
 };
-window.initJetons=()=>{ jtRecent(); jtTesters(); jtSalon(); jfStats(); };
+
+/* ── Sanctions & bannissement des jeux ── */
+window.jsList=async()=>{
+  const el=document.getElementById('js-list'); if(!el) return;
+  try{
+    const {data,error}=await db.rpc('zj_admin_sanction_list'); if(error) throw error;
+    const rows=data||[];
+    el.innerHTML=rows.length?'<table class="table stack"><thead><tr><th>Joueur</th><th>Détections</th><th>État</th><th></th></tr></thead><tbody>'
+      +rows.map(r=>'<tr><td data-l="Joueur">'+escH(r.name||r.email||'—')+'<div style="color:var(--muted);font-size:.8rem">'+escH(r.email||'')+'</div></td>'
+      +'<td data-l="Détections">'+(r.strikes||0)+'</td>'
+      +'<td data-l="État">'+(r.banned?'<b style="color:var(--bad)">Banni</b>':(r.until&&new Date(r.until)>new Date()?'Suspendu jusqu’au '+jtD(r.until):'Avertissement'))+(r.reason?'<div style="color:var(--muted);font-size:.8rem">'+escH(r.reason)+'</div>':'')+'</td>'
+      +'<td><button class="btn btn-quiet btn-sm" data-m="'+escH(r.email||'')+'" onclick="jsPick(this.dataset.m)">Gérer</button></td></tr>').join('')+'</tbody></table>'
+      :emptyState('check','Aucune sanction en cours','Les joueurs détectés ou bannis apparaîtront ici.');
+  }catch(e){ el.innerHTML=emptyState('alert','Liste indisponible',jtErr(e)); }
+};
+window.jsPick=m=>{ document.getElementById('js-mail').value=m; jsFind(); };
+window.jsFind=async()=>{
+  const mail=(document.getElementById('js-mail').value||'').trim().toLowerCase(), box=document.getElementById('js-one');
+  if(!mail||mail.indexOf('@')<0){ toast("Entrez l'adresse e-mail du joueur",'error'); return; }
+  try{
+    const {data,error}=await db.rpc('zj_admin_sanction_get',{p_email:mail}); if(error) throw error;
+    if(!data||!data.ok){ box.innerHTML=emptyState('alert','Joueur introuvable','Aucun compte Zetwal avec cette adresse.'); return; }
+    const d=data, susp=d.until&&new Date(d.until)>new Date();
+    box.dataset.mail=d.email;
+    box.innerHTML='<div style="font-weight:600;font-size:1.05rem">'+escH(d.name||d.email)+'</div><div style="color:var(--muted)">'+escH(d.email)+'</div>'
+      +'<div style="margin:10px 0">Détections : <b>'+d.strikes+'</b> · État : <b>'+(d.banned?'banni':susp?'suspendu jusqu’au '+jtD(d.until):'aucune restriction')+'</b>'+(d.gomoku_block?' · <b>bloqué au Gomoku</b>':'')+(d.reason?' · '+escH(d.reason):'')+'</div>'
+      +'<div class="field"><label for="js-why">Motif (facultatif)</label><input class="input" id="js-why" maxlength="150" placeholder="Ex : robot détecté, triche"></div>'
+      +'<div style="display:flex;gap:var(--s3);flex-wrap:wrap;margin-top:var(--s4)">'
+      +'<button class="btn btn-gold" onclick="jsAct(\'lift\')">Tout lever</button>'
+      +'<select id="js-days" class="input" style="width:auto"><option value="1">1 jour</option><option value="7" selected>7 jours</option><option value="30">30 jours</option></select>'
+      +'<button class="btn btn-quiet" onclick="jsAct(\'suspend\')">Suspendre</button>'
+      +'<button class="btn btn-quiet" style="color:var(--bad)" id="js-ban" onclick="jsAct(\'ban\')">Bannir</button></div>'
+      +'<div id="js-ev" style="margin-top:var(--s5)">'+((d.events&&d.events.length)?'<div style="color:var(--muted);font-size:.85rem;margin-bottom:6px">Dernières alertes</div>'+d.events.map(e=>'<div style="font-size:.85rem;padding:4px 0;border-bottom:1px solid var(--line)">'+jtD(e.at)+' · '+escH(e.kind)+(e.game?' ('+escH(e.game)+')':'')+'</div>').join(''):'')+'</div>';
+  }catch(e){ toast('Recherche impossible : '+jtErr(e),'error'); }
+};
+window.jsAct=async(a)=>{
+  const box=document.getElementById('js-one'), mail=box.dataset.mail; if(!mail) return;
+  if(a==='ban'){ const b=document.getElementById('js-ban'); if(b.dataset.arm!=='1'){ b.dataset.arm='1'; b.textContent='Confirmer le bannissement'; return; } }
+  try{
+    const {data,error}=await db.rpc('zj_admin_sanction_set',{p_email:mail,p_action:a,p_days:parseInt((document.getElementById('js-days')||{}).value||'7',10),p_reason:(document.getElementById('js-why')||{}).value||null});
+    if(error) throw error; if(!data||!data.ok) throw new Error('refusé');
+    toast(a==='lift'?'Toutes les sanctions sont levées':a==='ban'?'Joueur banni des jeux':'Joueur suspendu','success'); jsFind(); jsList();
+  }catch(e){ toast('Opération impossible : '+jtErr(e),'error'); }
+};
+window.jsClearAll=async()=>{
+  const b=document.getElementById('js-clear'); if(b.dataset.arm!=='1'){ b.dataset.arm='1'; b.textContent='Cliquez encore pour confirmer'; setTimeout(()=>{ b.dataset.arm=''; b.textContent='Lever toutes les sanctions (sauf bannissements)'; },6000); return; }
+  b.dataset.arm=''; b.textContent='Lever toutes les sanctions (sauf bannissements)';
+  try{ const {data,error}=await db.rpc('zj_admin_sanction_clear_all'); if(error) throw error; toast('Sanctions levées ('+(data.cleared||0)+')','success'); jsList(); }
+  catch(e){ toast('Opération impossible : '+jtErr(e),'error'); }
+};
+window.initJetons=()=>{ jtRecent(); jtTesters(); jtSalon(); jfStats(); jsList(); };
 
 
 

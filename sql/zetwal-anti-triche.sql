@@ -219,3 +219,9 @@ end $function$;
 -- Sanctions : 1 avertissement ; 2 partie perdue + 1 h ; 3-4 suspension 24 h ; 5+ suspension 7 jours (erreur 'suspendu' à l'ouverture d'une partie).
 -- Lever une suspension : delete from zj_strike where uid = '...';
 -- (définition complète de zj_bot_signal et du trigger zj_guard_session mis à jour : voir la migration appliquée)
+
+-- ===== Admin : sanctions & bannissement (migration admin_sanctions_2026_12_16) =====
+-- zj_strike += banned, reason, by_admin ; zj_can_play et zj_guard_session refusent banni/suspendu (admins exemptés).
+-- RPC admin (is_admin) : zj_admin_sanction_get(email), zj_admin_sanction_set(email, 'lift'|'suspend'|'ban', days, reason),
+--   zj_admin_sanction_list(), zj_admin_sanction_clear_all() (lève tout sauf les bannissements, et les blocages Gomoku).
+-- UI : admin.html > onglet Jetons > carte « Sanctions et bannissement ».
