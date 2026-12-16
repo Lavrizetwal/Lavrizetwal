@@ -429,7 +429,7 @@ var INTENTS = [
   { id: 'pwen', kw: ['pwen', 'pwen*', 'point', 'points', 'solde', 'balans', 'konbyen pwen', 'pwen mwen', 'jwenn pwen'], w: 1.1,
     a: function(c, q, asp){
       var how = 'Pwen Zetwal yo sèvi pou peye kòmand. Ou jwenn yo <b>sèlman de fason</b> : lè w <b>achte nan magazen nou yo</b>, oswa lè w <b>pale ak ekip nou an</b>. Jwèt yo pa bay pwen : yo bay <b>jeton jwèt</b>.';
-      var wa = A('Pale ak ekip la (WhatsApp)', 'https://wa.me/79961103506', true);
+      var wa = A('Pale ak ekip la (WhatsApp)', 'https://wa.me/50937148195', true);
       if(c.auth) return { t: 'Ou gen <b>' + fmtPts(c.pts) + ' pwen</b> sou kont ou, ' + esc(c.name || 'zanmi') + '.\n\n' + how, acts: [wa], chips: [Q('Kijan pou m genyen jeton jwèt ?', 'jeton'), Q('Kijan pou m peye ?', 'peye')] };
       if(c.unknown) return { t: how, acts: [wa], chips: [Q('Kijan pou m genyen jeton jwèt ?', 'jeton')] };
       return { t: how + '\n\n<b>Kreye yon kont</b> pou w ka wè pwen ou yo ak peye kòmand ou yo.', acts: [signup(), signin(), wa], chips: [Q('Kijan pou m genyen jeton jwèt ?', 'jeton')] };
@@ -450,7 +450,7 @@ var INTENTS = [
       return { t: (b ? 'Kounye a : <b>' + esc(b) + '</b>.\n\n' : '') + 'Orè nòmal la se <b>8:00 nan maten rive 8:00 nan aswè</b>, lè Ayiti. Si yon magazen fèmen oswa prèt pou fèmen, ou ka toujou <b>pwograme yon kòmand</b> pou lè l ouvè (chwazi dat ak lè resepsyon).', chips: [Q('Kòmande manje', 'manje'), Q('Pran yon taxi', 'taxi')] };
     } },
   { id: 'kontak', kw: ['kontak', 'kontakte', 'whatsapp', 'telegram', 'telefon', 'nimewo', 'adres', 'adrès', 'kote nou ye', 'kote nou', 'contact', 'phone', 'address', 'rele nou', 'ekri nou', 'ekip', 'sipò', 'sipo', 'support', 'èd', 'ed', 'help', 'aide', 'pwoblèm', 'pwoblem', 'problem'], w: 1,
-    a: function(c){ return { t: 'Ou jwenn nou konsa :\n\n• <b>WhatsApp</b> : +7 996 110 35 06\n• <b>Telegram</b> : @MikeNestor14\n• <b>Adrès</b> : Wout Nasyonal #1, nan antre ri Jean Pierre a, zòn Pont-Gaudin, Gonayiv, Ayiti.\n\nSeksyon « Kontak » anba paj la gen tout lyen yo.', acts: [A('Ekri sou WhatsApp', 'https://wa.me/79961103506', true)] }; } },
+    a: function(c){ return { t: 'Ou jwenn nou konsa :\n\n• <b>WhatsApp</b> : +509 37 14 8195\n• <b>Telegram</b> : @MikeNestor14\n• <b>Adrès</b> : Wout Nasyonal #1, nan antre ri Jean Pierre a, zòn Pont-Gaudin, Gonayiv, Ayiti.\n\nSeksyon « Kontak » anba paj la gen tout lyen yo.', acts: [A('Ekri sou WhatsApp', 'https://wa.me/50937148195', true)] }; } },
   { id: 'regle', kw: ['regleman', 'règ', 'reg', 'entèdi', 'entedi', 'pa gen dwa', 'bloke', 'mesaj bloke', 'bay nimewo', 'pataje', 'regle', 'rules', 'interdit', 'pwoblèm mesaj'], w: 1,
     a: function(c){ return { t: 'Pou pwoteje tout moun, mesaj, kòmantè ak deskripsyon <b>pa dwe gen</b> nimewo telefòn, imèl, lyen oswa rezo sosyal — sistèm nan bloke yo otomatikman. Tout kòmand pase atravè Zetwal.', chips: [Q('Kijan pou m kontakte nou ?', 'kontak')] }; } },
   { id: 'edu', kw: ['edu', 'aprann', 'aprann*', 'leson', 'lekòl', 'lekol', 'etid', 'etidye', 'matyè', 'matye', 'atik', 'learn', 'cours', 'apprendre', 'gratis', 'gratuit', 'free'], w: 1,
@@ -474,7 +474,7 @@ var INTENTS = [
       return { t: 'Ou ka swiv kòmand ou nan <b>« Kòmand mwen yo »</b> : w ap wè eta l (annatant, aksepte, an wout, livre) ak chofè a sou kat la.', acts: [F('Louvri kòmand mwen yo', function(){ shut(); var b = $('#a-rides') || $('#a-orders') || $('#dr-rides') || $('#dr-orders'); if(b) b.click(); else location.href = 'taxi.html'; }, true)], chips: [Q('Si kòmand lan anile ?', 'anile'), Q('Si m absan ?', 'absan')] };
     } },
   { id: 'problem', kw: ['pwoblèm koneksyon', 'pwoblem koneksyon', 'koneksyon', 'entenet', 'entènèt', 'pa gen entènèt', 'pa mache', 'pa fonksyone', 'erè', 'ere', 'erreur', 'error', 'bug', 'pa chaje', 'paj la pa', 'bloke', 'bloke*', 'pa ka konekte', 'pa kapab', 'pa ka antre', 'pa ka voye', 'ap tann', 'frize', 'fige', 'lant', 'lent', 'slow'], w: 1.1,
-    a: function(c){ return { t: 'Eseye sa yo, nan lòd la :\n\n<b>1.</b> Tann 10 segonn epi <b>rechaje paj la</b> (tire anba pou rechaje sou telefòn).\n<b>2.</b> Verifye <b>entènèt ou</b> (wifi oswa done).\n<b>3.</b> Fèmen paj la nèt epi louvri l ankò.\n<b>4.</b> Si w pa ka konekte : itilize « Ou bliye modpas ou ? » oswa Google.\n\nSi pwoblèm nan rete, ekri ekip la — di nou sa w te ap fè, nou ap ede w vit.', acts: [A('Ekri ekip la sou WhatsApp', 'https://wa.me/79961103506', true)], g: 'think' }; } },
+    a: function(c){ return { t: 'Eseye sa yo, nan lòd la :\n\n<b>1.</b> Tann 10 segonn epi <b>rechaje paj la</b> (tire anba pou rechaje sou telefòn).\n<b>2.</b> Verifye <b>entènèt ou</b> (wifi oswa done).\n<b>3.</b> Fèmen paj la nèt epi louvri l ankò.\n<b>4.</b> Si w pa ka konekte : itilize « Ou bliye modpas ou ? » oswa Google.\n\nSi pwoblèm nan rete, ekri ekip la — di nou sa w te ap fè, nou ap ede w vit.', acts: [A('Ekri ekip la sou WhatsApp', 'https://wa.me/50937148195', true)], g: 'think' }; } },
   { id: 'notif', kw: ['notifikasyon', 'notifikasyon*', 'notification', 'notifications', 'alèt', 'alert', 'push', 'avètisman', 'avertissement', 'rapèl', 'rappel'], w: 1,
     a: function(c){ return { t: 'Pou resevwa <b>notifikasyon</b> (kòmand ou, enigm jounen an…), aksepte notifikasyon yo lè navigatè a mande w, epi kenbe sit la enstale sou telefòn ou. Si ou te refize, ou ka reaktive yo nan paramèt sit la nan navigatè a.' + (c.auth ? '' : '\n\nNotifikasyon kòmand yo mache sèlman ak yon <b>kont</b>.'), acts: c.auth ? [] : [signup()] }; } },
   { id: 'zetwal', kw: ['zetwal', 'konpayi', 'organisation', 'oganizasyon', 'nou ye', 'ki moun ki fè', 'fondatè', 'fondate', 'mike', 'about', 'apropo'], w: .9,
@@ -598,7 +598,7 @@ function reply(q){
     SESSION.last = r.it.id; MEM.last = r.it.id; MEM.t[r.it.id] = (MEM.t[r.it.id] || 0) + 1; saveMem();
   } else {
     var sug = r.near.map(function(x){ return Q(LABEL[x.id] || x.id, QOF[x.id] || x.id); });
-    res = { t: 'Mwen pa sèten mwen konprann ' + (r.c.name ? esc(r.c.name) : 'ou') + '. Mwen pa vle ba w yon move enfòmasyon.\n\n' + (sug.length ? 'Èske w vle di youn nan sa yo ?' : 'Men sa mwen ka fè pou ou :'), chips: sug.length ? sug : (pageChips().length ? pageChips() : smartChips(r.c, 4)), acts: [A('Ekri ekip la sou WhatsApp', 'https://wa.me/79961103506')], g: 'shrug' };
+    res = { t: 'Mwen pa sèten mwen konprann ' + (r.c.name ? esc(r.c.name) : 'ou') + '. Mwen pa vle ba w yon move enfòmasyon.\n\n' + (sug.length ? 'Èske w vle di youn nan sa yo ?' : 'Men sa mwen ka fè pou ou :'), chips: sug.length ? sug : (pageChips().length ? pageChips() : smartChips(r.c, 4)), acts: [A('Ekri ekip la sou WhatsApp', 'https://wa.me/50937148195')], g: 'shrug' };
   }
   return res;
 }
@@ -760,7 +760,7 @@ function shut(){ pan.classList.remove('open'); veil.classList.remove('open'); pa
    page (par personne), puis via le bouton « Ede m fè yon lesiv » du panneau. 100 % local. */
 var LV = { order: null, on: false, step: '', kg: 0, q: null, pendingGuide: false, pos: null, addr: '', map: null, mk: null };
 var LV_ADDR = 'Wout Nasyonal #1, nan antre ri Jean Pierre a, zòn Pont-Gaudin, Gonayiv, Ayiti W.I';
-var LV_WA = '79961103506';
+var LV_WA = '50937148195';
 function lvChips(list){
   chips.innerHTML = '';
   list.forEach(function(c){
