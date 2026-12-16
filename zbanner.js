@@ -9,7 +9,7 @@
   try { if (window.top !== window.self) return; } catch (e) { return; }
 
   var MIN_PTS = 500;
-  var WA = 'https://wa.me/79961103506?text=' + encodeURIComponent('Bonjou Zetwal, mwen vle ajoute pwen sou kont mwen.');
+  var WA = 'https://wa.me/50937148195?text=' + encodeURIComponent('Bonjou Zetwal, mwen vle ajoute pwen sou kont mwen.');
   var MAP = 'https://www.google.com/maps/dir/?api=1&destination=19.440369,-72.661991';
   var FB_CFG = { apiKey: 'AIzaSyAjCnmtvu0tqlsNDEtKraKBG79y12qYeCQ', authDomain: 'lavrizetwal.firebaseapp.com', projectId: 'lavrizetwal', storageBucket: 'lavrizetwal.firebasestorage.app', messagingSenderId: '291921316186', appId: '1:291921316186:web:f55e8b34526960df394b63' };
   var DISMISS = 'zt_banner_x';
@@ -55,7 +55,7 @@
       + '<h3>Kijan pou w ajoute pwen sou kont ou</h3>'
       + '<p>Chwazi sa ki pi fasil pou ou.</p>'
       + '<a class="zo" href="' + MAP + '" target="_blank" rel="noopener">Ale nan magazen an<small>Wout Nasyonal #1, Pont-Gaudin, Gonayiv. Kat la ap louvri.</small></a>'
-      + '<a class="zo" href="' + WA + '" target="_blank" rel="noopener">Ekri nou sou WhatsApp si’w pa swete deplase<small>+7 996 110 35 06</small></a>'
+      + '<a class="zo" href="' + WA + '" target="_blank" rel="noopener">Ekri nou sou WhatsApp si’w pa swete deplase<small>+509 37 14 8195</small></a>'
       + '<button class="zc2" type="button">Fèmen</button></div>';
     document.body.appendChild(m);
     function close() { m.remove(); document.removeEventListener('keydown', onKey); }
