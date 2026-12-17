@@ -4,7 +4,7 @@
    move koneksyon. Li PA JANM kenbe done : pri, kòmand, pwen ak
    machin yo toujou soti dirèk nan sèvè a.
    ════════════════════════════════════════════════════════════════ */
-const VERSION = 'zetwal-v262';
+const VERSION = 'zetwal-v263';
 
 /* Paj ak fichye ki chaje depi telefòn nan */
 const SHELL = [
@@ -159,6 +159,7 @@ self.addEventListener('push', function(e){
     body: String(d.body || '').slice(0, 200),
     icon: '/logo-192.png',
     badge: '/logo-192.png',
+    image: (typeof d.image === 'string' && /^https:\/\//.test(d.image)) ? d.image : undefined,
     tag: String(d.tag || 'zetwal'),
     renotify: true,
     requireInteraction: !!d.urgent,
