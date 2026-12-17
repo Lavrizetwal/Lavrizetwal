@@ -3580,12 +3580,25 @@ function shipBar(sub, mode){
   var left = SHOP_FREE_MIN - sub;
   return '<div class="ship">Ajoute <b>' + fmt(left) + ' HTG</b> ankò pou livrezon an gratis<i><u style="width:' + Math.round(sub / SHOP_FREE_MIN * 100) + '%"></u></i></div>';
 }
+/* Kat Zetwal : rabè a vini nan sèvè a (ZCard.quote → rpc card_quote) epi sèvè a verifye l ankò lè kòmand lan antre. */
+var CARDQ = { id:null, disc:0, pct:0, name:'' };
+function fmtd(n){ return Number(n||0).toLocaleString('fr-FR', { maximumFractionDigits:2 }).replace(/[\u202f\u00a0]/g, ' '); }
 function cartTotals(){
   var n=0, t=0;
   CART.forEach(function(it){ n+=it.qty; t+=it.qty*(it.p.price||0); });
   var deliv = shopDeliv(t, ckMode);
-  return { n:n, t:t, deliv:deliv, total:t+deliv };
+  var disc = Math.min(CARDQ.disc || 0, t);
+  return { n:n, t:t, deliv:deliv, disc:disc, total:Math.round((t - disc + deliv)*100)/100 };
 }
+async function cardRefresh(){
+  if(!window.ZCard || !window._me){ var had = CARDQ.disc > 0; CARDQ = { id:null, disc:0, pct:0, name:'' }; return had; }
+  var list = []; CART.forEach(function(it){ list.push({ id:it.p.id, q:it.qty }); });
+  var q = list.length ? await ZCard.quote(list) : { discount:0 };
+  var d = Math.round((q.discount || 0) * 100) / 100, changed = d !== CARDQ.disc;
+  CARDQ = { id:q.card_id || null, disc:d, pct:q.pct || 0, name:q.name || '' };
+  return changed;
+}
+function cardSoon(){ clearTimeout(cardSoon._t); cardSoon._t = setTimeout(async function(){ try{ if(await cardRefresh()) renderCart(); }catch(e){} }, 250); }
 function paintCartBtn(){
   var s = cartTotals();
   $('#cart-total').textContent = s.n ? fmt(s.t)+' HTG' : '0';
@@ -3616,7 +3629,7 @@ function renderCart(){
   if(!CART.size){
     body.innerHTML = '<div class="nulle"><svg viewBox="0 0 24 24"><path d="M6 7h13l-1.4 10.2a2 2 0 0 1-2 1.8H9.4a2 2 0 0 1-2-1.8L6 7Z"/><path d="M9 7V5.6a3.4 3.4 0 0 1 7 0V7"/></svg>'
       +'Panye ou vid.<br>Ajoute yon pwodwi pou w kòmanse.</div>';
-    foot.style.display='none'; return;
+    foot.style.display='none'; CARDQ = { id:null, disc:0, pct:0, name:'' }; return;
   }
   var rows = [];
   CART.forEach(function(it,id){
@@ -3639,6 +3652,7 @@ function renderCart(){
   $('#cart-sum').innerHTML =
      '<div class="sum"><span>Atik</span><span>'+s.n+'</span></div>'
     +'<div class="sum"><span>Sou-total</span><span>'+fmt(s.t)+' HTG</span></div>'
+    +(s.disc ? '<div class="sum"><span>Rabè kat '+esc(CARDQ.name)+' (−'+fmtd(CARDQ.pct)+' %)</span><span>−'+fmtd(s.disc)+' HTG</span></div>' : '')
     +(s.deliv ? '<div class="sum"><span>Livrezon</span><span>'+fmt(s.deliv)+' HTG</span></div>' : '')
     +'<div class="sum"><span>An dola</span><span>≈ $'+usd(s.total)+'</span></div>'
     +'<div class="sum"><span>An peso</span><span>'+dop(s.total)+' RD$</span></div>'
@@ -3646,6 +3660,7 @@ function renderCart(){
     + shipBar(s.t, ckMode);
   foot.style.display='block';
   paintPointsLine();
+  cardSoon();
 }
 var usePoints = false, cartPay = 'points';
 
@@ -3822,6 +3837,7 @@ $('#cart-go').addEventListener('click', async function(){
   if(!chk.ok){
     toast(chk.msg); btn.disabled = false; paint(); renderCart(); return;
   }
+  try{ await cardRefresh(); }catch(e){}
   s = cartTotals();
   var items = []; CART.forEach(function(it){ items.push({ id:it.p.id, name:it.p.name, price:it.p.price, q:it.qty }); });
   var method = payChoice(cartPay, s.total).method;
@@ -3835,6 +3851,7 @@ $('#cart-go').addEventListener('click', async function(){
   var row = {
     kind:'shop', partner_id:null, partner_name:'Zetwal Shop', order_mode: ckMode,
     items: items, subtotal: s.t, service_fee: 0, delivery_fee: s.deliv, total: s.total,
+    card_id: s.disc > 0 ? CARDQ.id : null, card_discount: s.disc > 0 ? s.disc : 0,
     paid_with: method === 'points' ? 'pwen' : 'cash', points_used: method === 'points' ? ptsNeeded : null,
     payment_status: method === 'points' ? 'paid' : 'pending',
     pay_location: method === 'cash' ? (ckMode === 'pickup' ? 'store' : 'delivery') : null,
@@ -3855,6 +3872,7 @@ $('#cart-go').addEventListener('click', async function(){
     return;
   }
   if(method === 'points') logShopPayment(savedRow, ptsNeeded, s.total, items.map(function(i){ return i.name+' ×'+i.q; }).join(', '));
+  if(window.ZCard && s.disc > 0){ try{ ZCard.reload(); }catch(e){} }
 
   var done = { method:method, total:s.total, pts:ptsNeeded, mode:ckMode, ref:ref(savedRow && savedRow.id) };
   var clearedIds = []; CART.forEach(function(v,k){ clearedIds.push(k); });
@@ -3961,17 +3979,27 @@ function openOrder(id){
   }
   $('#omask').classList.add('open'); document.body.classList.add('lock');
 }
+var ODQ = { pid:null, q:0, d:0, id:null, pct:0, name:'' };
+async function odQuote(){
+  if(!oProd || !window.ZCard || !window._me){ var had = ODQ.d > 0; ODQ = { pid:null, q:0, d:0, id:null, pct:0, name:'' }; return had; }
+  var r = await ZCard.quote([{ id:oProd.id, q:oQty }]);
+  var d = Math.round((r.discount || 0) * 100) / 100, ch = d !== ODQ.d || ODQ.pid !== oProd.id || ODQ.q !== oQty;
+  ODQ = { pid:oProd.id, q:oQty, d:d, id:r.card_id || null, pct:r.pct || 0, name:r.name || '' };
+  return ch;
+}
 function oPaint(){
   $('#o-q').textContent = oQty;
   var sub = oQty*(oProd.price||0);
   var s = window._oGetMode ? window._oGetMode() : { mode:'delivery', pay:null };
   var deliv = shopDeliv(sub, s.mode);
-  var total = sub + deliv;
-  $('#o-t').textContent = fmt(total)+' HTG'+(deliv?' (+'+fmt(deliv)+' livrezon)':'');
+  var disc = (ODQ.pid === oProd.id && ODQ.q === oQty) ? Math.min(ODQ.d, sub) : 0;
+  var total = Math.round((sub - disc + deliv)*100)/100;
+  $('#o-t').textContent = fmt(total)+' HTG'+(disc?' (rabè kat −'+fmtd(disc)+')':'')+(deliv?' (+'+fmt(deliv)+' livrezon)':'');
   if(s.pay && $('#o-pay')){
     var m = payPaint('o', s.pay, total, s.mode, $('#o-send'));
     if(window._oSetPay) window._oSetPay(m);
   }
+  if(!oPaint._q){ oPaint._q = 1; odQuote().then(function(ch){ oPaint._q = 0; if(ch && oProd) oPaint(); }, function(){ oPaint._q = 0; }); }
 }
 function closeOrder(){ $('#omask').classList.remove('open'); document.body.classList.remove('lock'); }
 $('#o-x').addEventListener('click', closeOrder);
@@ -4004,9 +4032,11 @@ async function sendOrder(){
     var chk = await verifyFresh([{ id:oProd.id, q:oQty }]);
     if(!chk.ok){ toast(chk.msg); btn.disabled = false; oPaint(); return; }
   }
+  try{ await odQuote(); }catch(e){}
   var sub = oQty*(oProd.price||0);
   var deliv = shopDeliv(sub, s.mode);
-  var total = sub + deliv;
+  var disc = (ODQ.pid === oProd.id && ODQ.q === oQty) ? Math.min(ODQ.d, sub) : 0;
+  var total = Math.round((sub - disc + deliv)*100)/100;
   var method = s.pay ? payChoice(s.pay, total).method : null;
   var ptsNeeded = method === 'points' ? +(total / PTS_RATE_SHOP).toFixed(2) : 0;
   btn.textContent = 'K ap voye…';
@@ -4019,6 +4049,7 @@ async function sendOrder(){
     kind:'shop', partner_id:null, partner_name:'Zetwal Shop', order_mode: s.mode,
     items:[{ id:oProd.id, name:oProd.name, price:oProd.price, q:oQty }],
     subtotal: sub, service_fee: 0, delivery_fee: deliv, total: total,
+    card_id: disc > 0 ? ODQ.id : null, card_discount: disc > 0 ? disc : 0,
     paid_with: method === 'points' ? 'pwen' : (method === 'cash' ? 'cash' : null),
     points_used: method === 'points' ? ptsNeeded : null,
     payment_status: method === 'points' ? 'paid' : (method === 'cash' ? 'pending' : null),
@@ -4063,6 +4094,7 @@ function zxDetail(o){
       row(q + ' × ' + (x.name || 'Atik'), ((x.price != null && isFinite(p)) ? fmt(p) + ' HTG × ' + q + ' = ' + fmt(p * q) + ' HTG' : '') + (x.avail === false ? ' · pa disponib' : (x.avail === true ? ' · disponib ✓' : '')));
     });
     if(Number(o.subtotal)) row('Sou-total', fmt(o.subtotal) + ' HTG');
+    if(Number(o.card_discount) > 0) row('Rabè kat Zetwal', '−' + fmtd(o.card_discount) + ' HTG');
     if(Number(o.service_fee)) row('Frè sèvis', fmt(o.service_fee) + ' HTG');
     if(Number(o.delivery_fee)) row('Frè livrezon', fmt(o.delivery_fee) + ' HTG');
     row('Total', fmt(o.total != null ? o.total : o.total_estimated) + ' HTG');
@@ -7585,6 +7617,7 @@ function zrBuild(rec){
 </script>
 <script src="zcontract.js" defer></script>
 <script src="zretrait.js" defer></script>
+<script src="zcard.js" defer></script>
 <script src="zhours.js" defer></script>
 <script src="zchat.js" defer></script>
 <script src="zstore.js" defer></script>
