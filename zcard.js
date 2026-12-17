@@ -68,6 +68,7 @@
       + '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + g1 + '"/><stop offset=".38" stop-color="' + g2 + '"/><stop offset=".62" stop-color="' + g3 + '"/><stop offset="1" stop-color="' + g1 + '"/></linearGradient>'
       + '<clipPath id="' + id + 'c"><rect width="640" height="404" rx="26"/></clipPath>'
       + '<linearGradient id="' + id + 'v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".58"/><stop offset=".34" stop-color="#000" stop-opacity=".10"/><stop offset=".56" stop-color="#000" stop-opacity=".10"/><stop offset="1" stop-color="#000" stop-opacity=".72"/></linearGradient>'
+      + '<linearGradient id="' + id + 'n" x1="0" y1="0" x2="0" y2="1"><stop offset=".38" stop-color="#0B1F4D" stop-opacity="0"/><stop offset=".72" stop-color="#0B1F4D" stop-opacity=".62"/><stop offset="1" stop-color="#07133A" stop-opacity=".94"/></linearGradient>'
       + '<radialGradient id="' + id + 'r" cx=".86" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
       + '<filter id="' + id + 'd" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="1.6" stdDeviation="2.2" flood-color="#000" flood-opacity=".75"/></filter>'
       + '<pattern id="' + id + 'p" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M0 44 Q22 -4 44 44" fill="none" stroke="' + gl + '" stroke-width=".9" opacity=".32"/><path d="M-22 44 Q0 -4 22 44" fill="none" stroke="' + gl + '" stroke-width=".9" opacity=".32"/><circle cx="22" cy="13" r="1.7" fill="' + gl + '" opacity=".5"/></pattern>'
@@ -103,6 +104,7 @@
       s += '<g transform="translate(196 92) scale(1.2)" opacity="' + (light ? '.3' : '.22') + '"><g fill="none" stroke="url(#' + id + 'g)" stroke-width="1.4"><path d="M0 162 L18 32 L58 98 L108 4 L158 98 L198 32 L216 162Z"/><path d="M0 162 H216 M4 184 H212"/></g>'
         + '<g fill="url(#' + id + 'g)"><circle cx="18" cy="30" r="6"/><circle cx="108" cy="0" r="7"/><circle cx="198" cy="30" r="6"/></g></g>';
     }
+    s += '<rect width="640" height="404" fill="url(#' + id + 'n)"/>';
     s += '</g>';
 
     /* Bordures : plus riches à chaque niveau */
@@ -120,16 +122,18 @@
     /* Textes */
     if (ph) s += '<g filter="url(#' + id + 'd)">';
     s += '<text x="606" y="74" text-anchor="end" font-size="36" font-weight="700" letter-spacing="7" fill="url(#' + id + 'g)">' + esc(name) + '</text>';
-    s += '<text x="606" y="98" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="5" fill="' + gl + '" opacity=".9">KAT FIDELITE</text>';
+    s += '<text x="606" y="98" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="12.5" font-weight="600" letter-spacing="4.6" fill="' + gl + '" opacity=".95">KAT FIDELITE</text>';
     for (var k = 0; k < TIERS[t].stars; k++) s += '<path d="' + star(598 - k * 22, 120, 8.5, 3.4, 5) + '" fill="url(#' + id + 'g)"/>';
     if (pctTxt) {
-      s += '<text x="606" y="216" text-anchor="end" font-size="66" font-weight="700" fill="url(#' + id + 'g)">' + esc(pctTxt) + '</text>';
-      s += '<text x="606" y="240" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="3.6" fill="' + gl + '" opacity=".9">REMIZ SOU SHOP</text>';
+      s += '<text x="606" y="206" text-anchor="end" font-size="66" font-weight="700" fill="url(#' + id + 'g)">' + esc(pctTxt) + '</text>';
+      s += '<text x="606" y="232" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="12.5" font-weight="600" letter-spacing="3.2" fill="' + gl + '" opacity=".95">REMIZ SOU SHOP</text>';
     }
-    s += '<text x="40" y="304" font-size="32" font-weight="700" letter-spacing="3.2" fill="url(#' + id + 'g)" stroke="' + (light ? '#fff' : '#000') + '" stroke-opacity=".25" stroke-width=".6" paint-order="stroke">' + esc(grp(o.number)) + '</text>';
-    s += '<text x="40" y="356" font-family="Montserrat,system-ui,sans-serif" font-size="17" font-weight="600" letter-spacing="2.6" fill="' + (light ? '#3a2c08' : '#F6E9B5') + '">' + esc(holder) + '</text>';
-    s += '<text x="606" y="338" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.4" fill="' + gl + '" opacity=".9">VALAB JIS</text>';
-    s += '<text x="606" y="360" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="18" font-weight="600" letter-spacing="2" fill="' + (light ? '#3a2c08' : '#F6E9B5') + '">' + esc(expTxt(o.exp, o.months)) + '</text>';
+    /* Infos personnelles : panneau sombre semi-transparent, numéro sur toute la largeur */
+    s += '<rect x="26" y="262" width="588" height="116" rx="14" fill="#040A1F" fill-opacity=".62" stroke="url(#' + id + 'g)" stroke-opacity=".55" stroke-width=".8"/>';
+    s += '<text x="44" y="318" font-size="42" font-weight="700" letter-spacing="3" fill="url(#' + id + 'g)" stroke="#000" stroke-opacity=".35" stroke-width=".7" paint-order="stroke">' + esc(grp(o.number)) + '</text>';
+    s += '<text x="44" y="360" font-family="Montserrat,system-ui,sans-serif" font-size="19" font-weight="600" letter-spacing="2.6" fill="#F6E9B5">' + esc(holder) + '</text>';
+    s += '<text x="596" y="341" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="11" font-weight="600" letter-spacing="2.4" fill="#E8C763">VALAB JIS</text>';
+    s += '<text x="596" y="363" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="20" font-weight="600" letter-spacing="2" fill="#F6E9B5">' + esc(expTxt(o.exp, o.months)) + '</text>';
     if (ph) s += '</g>';
     return s + '</svg>';
   }
@@ -155,11 +159,11 @@
       + '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="url(#' + id + 'b)"/>' + (ph ? '<image href="kat/' + ph + '.webp" width="640" height="404" preserveAspectRatio="xMidYMid slice" opacity=".34" filter="url(#' + id + 'z)"/><rect width="640" height="404" fill="#050813" opacity=".5"/>' : '') + '<rect y="38" width="640" height="52" fill="#000" opacity="' + (light ? '.1' : '.32') + '"/></g>'
       + '<rect x="13" y="13" width="614" height="378" rx="17" fill="none" stroke="url(#' + id + 'g)" stroke-width="1.6"/>'
       + '<text x="40" y="72" font-size="26" font-weight="700" letter-spacing="6" fill="url(#' + id + 'g)">ZETWAL</text>'
-      + '<text x="600" y="70" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="4" fill="' + gl + '">KAT FIDELITE</text>';
+      + '<text x="600" y="70" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="12.5" font-weight="600" letter-spacing="3.6" fill="' + gl + '">KAT FIDELITE</text>';
     s += '<rect x="40" y="130" width="170" height="170" rx="14" fill="#fff" stroke="url(#' + id + 'g)" stroke-width="2"/>';
     s += qp ? '<path d="' + qp + '" fill="#0B1F4D"/>' : '<text x="125" y="222" text-anchor="middle" font-size="14" fill="#0B1F4D">QR</text>';
     var L = ['Kat fidelite pa yon kat bankè.', 'Ou pa ka retire, ni transfere', 'lajan avèk li.', 'Ou ka itilize l jis pou w achte', 'nan magazen an oswa sou sit nou', 'an an liy.', 'L ap garanti w yon rabè a chak', 'fwa ou achte.'];
-    s += '<g font-family="Montserrat,system-ui,sans-serif" fill="' + ink + '" font-size="12.5" font-weight="500">';
+    s += '<g font-family="Montserrat,system-ui,sans-serif" fill="' + ink + '" font-size="13.5" font-weight="500">';
     L.forEach(function (t, i) { s += '<text x="240" y="' + (148 + i * 18) + '"' + (i === 0 ? ' font-weight="700"' : '') + '>' + esc(t) + '</text>'; });
     s += '<text x="240" y="306" font-weight="700" fill="' + gl + '" letter-spacing="2">zetwal.org</text></g>';
     s += '<image href="' + LOGO + '" x="484" y="104" width="112" height="137" preserveAspectRatio="xMidYMid meet"/>';
@@ -171,6 +175,34 @@
     if (!back) return '<div class="zk-card ' + (cls || '') + '"><div class="zk-in">' + svg(o) + '<i class="zk-gl"></i><i class="zk-sw"></i></div></div>';
     return '<div class="zk-card zk-flipable ' + (cls || '') + '" tabindex="0" role="button" aria-label="Vire kat la pou wè QR la"><div class="zk-in"><div class="zk-fl"><div class="zk-f">' + svg(o) + '</div><div class="zk-b">' + svgBack(o) + '</div></div><i class="zk-gl"></i><i class="zk-sw"></i></div></div>';
   }
+  /* Aperçu : face, dos, ou les deux en même temps (choix du client, mémorisé) */
+  var VIEW = 'face'; try { var sv = G.localStorage.getItem('zk_view'); if (sv === 'dos' || sv === 'tou') VIEW = sv; } catch (e) {}
+  var PVM = null;
+  function backOnly(o) { return '<div class="zk-card"><div class="zk-in">' + svgBack(o) + '</div></div>'; }
+  function pvHtml(o, flip) {
+    if (VIEW === 'dos') return backOnly(o);
+    if (VIEW === 'tou') return '<div class="zk-two">' + cardHtml(o, 'zk-tilt') + backOnly(o) + '</div>';
+    return cardHtml(o, 'zk-tilt', !!flip);
+  }
+  function viewBar() {
+    return '<div class="zk-vw" role="group" aria-label="Ki bò kat la">' + [['face', 'Devan'], ['dos', 'Dèyè'], ['tou', 'De bò yo']].map(function (x) {
+      return '<button type="button" data-v="' + x[0] + '"' + (x[0] === VIEW ? ' class="on"' : '') + '>' + x[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function mountPv(b, getO, flip) {
+    PVM = { b: b, getO: getO, flip: flip };
+    var pv = b.querySelector('#zk-pv'); if (!pv) return;
+    pv.innerHTML = pvHtml(getO(), flip); wireTilt(pv); wireFlip(pv);
+    Array.prototype.forEach.call(b.querySelectorAll('.zk-vw button'), function (x) {
+      x.classList.toggle('on', x.getAttribute('data-v') === VIEW);
+      if (x._w) return; x._w = 1;
+      x.addEventListener('click', function () {
+        VIEW = x.getAttribute('data-v'); try { G.localStorage.setItem('zk_view', VIEW); } catch (e) {}
+        if (PVM) mountPv(PVM.b, PVM.getO, PVM.flip);
+      });
+    });
+  }
+
   function wireFlip(root) {
     Array.prototype.forEach.call(root.querySelectorAll('.zk-flipable'), function (el) {
       if (el._f) return; el._f = 1;
@@ -248,6 +280,8 @@
     + '.zk-act{display:flex;flex-direction:column;gap:10px;margin-top:16px}.zk-act .zk-btn{width:100%}'
     + '.zk-note{margin:10px 0 0;font-size:.74rem;line-height:1.5;color:rgba(255,255,255,.65)}.zk-err{margin:10px 0 0;font-size:.82rem;color:#ff9b9b}'
     + '.zk-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0 0;font-size:.84rem}.zk-kv dt{color:rgba(255,255,255,.62)}.zk-kv dd{margin:0;font-weight:600;text-align:right}'
+    + '.zk-two{display:grid;grid-template-columns:1fr;gap:12px}@media(min-width:760px){.zk-two{grid-template-columns:1fr 1fr}}'
+    + '.zk-vw{display:flex;gap:6px;margin:12px 0 0;justify-content:center}.zk-vw button{flex:1;max-width:130px;min-height:38px;border-radius:99px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font:600 .76rem Montserrat,system-ui,sans-serif;cursor:pointer}.zk-vw button.on{border-color:#D4AF37;background:rgba(212,175,55,.18);color:#F0D98A}'
     + '.zk-big{margin:14px 0}.zk-ok{color:#7fe3b0;font-weight:700}';
   function css() { if (document.getElementById('zk-css')) return; var s = document.createElement('style'); s.id = 'zk-css'; s.textContent = CSS; document.head.appendChild(s); }
 
@@ -347,7 +381,7 @@
     var defName = ((me() || {}).displayName || '').toUpperCase().replace(/[^A-ZÀ-ÖØ-Ý' .-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 26);
     if (st.holder == null) st.holder = defName;
     b.innerHTML = '<h3>Kat Zetwal</h3><p class="zk-lead">Chwazi nivo, dizay ak koulè kat ou. Chak achat nan Shop la ba w yon rabè otomatik.</p>'
-      + '<div class="zk-big" id="zk-pv"></div>'
+      + viewBar() + '<div class="zk-big" id="zk-pv"></div>'
       + '<div class="zk-lab">Nivo</div><div class="zk-tiers">' + info.tiers.map(function (x) {
         return '<button type="button" class="zk-tier' + (x.id === st.tier ? ' on' : '') + '" data-t="' + x.id + '"><b>' + esc(x.name) + '</b><span>−' + fmt(x.pct) + ' %</span><em>' + fmt(x.price) + ' pwen</em></button>';
       }).join('') + '</div>'
@@ -360,7 +394,7 @@
       + '<p class="zk-note">Apre w fin achte l, n ap mande w si w vle enprime kat la.</p>';
     function paint() {
       t = tierOf(st.tier);
-      var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml({ tier: st.tier, design: st.design, color: st.color, name: t.name, holder: st.holder || 'NON OU', number: '0000000000000000', pct: t.pct, months: info.months }, 'zk-tilt'); wireTilt(pv);
+      mountPv(b, function () { return { tier: st.tier, design: st.design, color: st.color, name: t.name, holder: st.holder || 'NON OU', number: '0000000000000000', pct: t.pct, months: info.months }; }, false);
       b.querySelector('#zk-sm').innerHTML = 'Kat <b>' + esc(t.name) + '</b> · <b>' + fmt(t.price) + ' pwen</b> · rabè <b>' + fmt(t.pct) + ' %</b> · valab ' + (info.months || 12) + ' mwa'
         + '<small>Kat la peye tèt li apre apeprè ' + fmt(breakEven(t)) + ' G achat nan Shop la.</small>';
       b.querySelector('#zk-cd').innerHTML = conditions(t, info);
@@ -382,7 +416,7 @@
     var hi = b.querySelector('#zk-h');
     hi.addEventListener('input', function () {
       var v = hi.value.toUpperCase().replace(/[^A-ZÀ-ÖØ-Ý' .-]/g, ''); if (v !== hi.value) hi.value = v; st.holder = v.replace(/\s+/g, ' ');
-      var pv = b.querySelector('#zk-pv svg text[font-family*="Montserrat"][font-size="17"]'); if (pv) pv.textContent = (st.holder || 'NON OU');
+      if (PVM) mountPv(PVM.b, PVM.getO, PVM.flip);
       var go = b.querySelector('#zk-go'); if (logged && !closed) go.disabled = !b.querySelector('#zk-ack').checked || !st.holder.trim();
     });
     b.querySelector('#zk-ack').addEventListener('change', paint);
@@ -430,10 +464,10 @@
   function viewDone() {
     var b = body(), c = card(); if (!b || !c) return;
     b.innerHTML = '<h3>Kat ou prè ✓</h3><p class="zk-lead">Kat <b>' + esc(c.name) + '</b> aktif touswit. Rabè a aplike otomatikman sou pwodwi Zetwal nan Shop la.</p>'
-      + '<div class="zk-big" id="zk-pv"></div>'
+      + viewBar() + '<div class="zk-big" id="zk-pv"></div>'
       + '<div class="zk-lab">Enprime kat la ?</div><p class="zk-lead">Ou ka resevwa kat la enprime (' + fmt((S.info || DEF_INFO).print_price) + ' pwen). Si w pa vle, kat vityèl la ase : ou toujou jwenn li nan Shop la.</p>'
       + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-pr">Wi, mwen vle l enprime</button><button type="button" class="zk-btn zk-2" id="zk-no">Non, kat vityèl la ase</button></div>';
-    var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(cardOf(), 'zk-tilt', true); wireTilt(pv); wireFlip(pv);
+    mountPv(b, cardOf, true);
     b.querySelector('#zk-pr').addEventListener('click', viewPrint);
     b.querySelector('#zk-no').addEventListener('click', function () { viewHome(); });
   }
@@ -443,12 +477,12 @@
     var replace = c.print_status === 'delivered', price = replace ? info.print_replace_price : info.print_price;
     var nm = ((me() || {}).displayName || '').slice(0, 60);
     b.innerHTML = '<h3>Enprime kat la</h3><p class="zk-lead">' + (replace ? 'Yon lòt kopi enprime : ' : 'Enprime kat la : ') + '<b>' + fmt(price) + ' pwen</b>. Nou kontakte w pou konfime livrezon an. Apre demann nan, dizay an pa ka chanje ankò.</p>'
-      + '<div class="zk-big" id="zk-pv"></div>'
+      + viewBar() + '<div class="zk-big" id="zk-pv"></div>'
       + '<div class="zk-lab">Non</div><input id="zk-n" class="zk-in2" maxlength="60" autocomplete="name" value="' + esc(nm) + '">'
       + '<div class="zk-lab">Telefòn</div><input id="zk-p" class="zk-in2" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="+509…">'
       + '<div class="zk-lab">Kote pou nou livre l (oswa « M ap pran l nan magazen an »)</div><input id="zk-w" class="zk-in2" maxlength="160" autocomplete="street-address">'
       + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-pg">Konfime — ' + fmt(price) + ' pwen</button><button type="button" class="zk-btn zk-2" id="zk-bk">Retounen</button></div><div class="zk-err" id="zk-er"></div>';
-    var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(cardOf()); 
+    mountPv(b, cardOf, false);
     b.querySelector('#zk-bk').addEventListener('click', viewHome);
     b.querySelector('#zk-pg').addEventListener('click', async function () {
       if (busy) return; var er = b.querySelector('#zk-er'), btn = this;
@@ -472,12 +506,12 @@
   function viewEdit() {
     var b = body(), c = card(); if (!b || !c) return;
     var st = { design: c.design, color: c.color };
-    b.innerHTML = '<h3>Chanje dizay</h3><p class="zk-lead">Ou ka chanje dizay ak koulè gratis jiskaske ou mande enprime kat la.</p><div class="zk-big" id="zk-pv"></div>'
+    b.innerHTML = '<h3>Chanje dizay</h3><p class="zk-lead">Ou ka chanje dizay ak koulè gratis jiskaske ou mande enprime kat la.</p>' + viewBar() + '<div class="zk-big" id="zk-pv"></div>'
       + pickerHtml(st)
       + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-sv">Sove</button><button type="button" class="zk-btn zk-2" id="zk-bk">Retounen</button></div><div class="zk-err" id="zk-er"></div>';
     function paint() {
       var o = cardOf(); o.design = st.design; o.color = st.color;
-      var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(o, 'zk-tilt'); wireTilt(pv);
+      mountPv(b, function () { return o; }, false);
       Array.prototype.forEach.call(b.querySelectorAll('[data-d]'), function (x) { x.classList.toggle('on', x.getAttribute('data-d') === st.design); });
       Array.prototype.forEach.call(b.querySelectorAll('[data-c]'), function (x) { x.classList.toggle('on', x.getAttribute('data-c') === st.color); });
       syncColors(b, st);
@@ -504,7 +538,7 @@
     else if (ps === 'ready') pr = '<p class="zk-lead zk-ok">Kat enprime ou prè. N ap kontakte w pou livrezon an.</p>';
     else if (ps === 'delivered') pr = '<p class="zk-lead">Kat enprime a livre.</p>';
     b.innerHTML = '<h3>Kat mwen</h3>' + (justPrinted === true ? '<p class="zk-lead zk-ok">Demann enpresyon an anrejistre ✓</p>' : '')
-      + '<div class="zk-big" id="zk-pv"></div>'
+      + viewBar() + '<div class="zk-big" id="zk-pv"></div>'
       + (c.status === 'suspended' ? '<p class="zk-err">Kat sa a sispann pou kounye a. Kontakte Zetwal.</p>' : '')
       + '<dl class="zk-kv"><dt>Nivo</dt><dd>' + esc(c.name) + ' · −' + fmt(c.applied_pct) + ' %</dd><dt>Valab jiska</dt><dd>' + esc(exp) + '</dd>'
       + '<dt>Ou ekonomize</dt><dd>' + fmt(sav) + ' G' + (n ? ' sou ' + n + ' kòmand' : '') + '</dd>'
@@ -513,7 +547,7 @@
       + (ps === 'none' ? '<button type="button" class="zk-btn zk-2" id="zk-ed">Chanje dizay / koulè</button>' : '')
       + (ps === 'none' || ps === 'delivered' ? '<button type="button" class="zk-btn" id="zk-pr">' + (ps === 'delivered' ? 'Yon lòt kopi enprime — ' + fmt(info.print_replace_price) + ' pwen' : 'Enprime kat la — ' + fmt(info.print_price) + ' pwen') + '</button>' : '')
       + '</div><p class="zk-note">Rabè a aplike otomatikman lè w peye nan Shop la (sèlman pwodwi Zetwal). Kat fidelite, pa yon kat bankè.</p>';
-    var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(cardOf(), 'zk-tilt', true); wireTilt(pv); wireFlip(pv);
+    mountPv(b, cardOf, true);
     var ed = b.querySelector('#zk-ed'); if (ed) ed.addEventListener('click', viewEdit);
     var pb = b.querySelector('#zk-pr'); if (pb) pb.addEventListener('click', viewPrint);
   }
