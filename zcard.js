@@ -1,0 +1,478 @@
+/* ZETWAL — Kat fidelite Polaris / Vega / Sirius (Shop).
+   · Dessin de la carte en SVG (3 directions × 6 couleurs, logo officiel du site, or sur chaque niveau).
+   · Achat avec les points (débit « charge » raison « carte », puis RPC card_buy qui revérifie le débit).
+   · Remise : calculée par le serveur (card_quote / contrôle à l'insertion de la commande). Ce fichier n'invente aucun montant.
+   · Impression : proposée après l'achat (débit « carte-impression », puis card_print_request).
+   Dépend de shop.html : window.sb (client Supabase), window._me, window.ZB (pont points), toast(). */
+(function (G) {
+  'use strict';
+  if (G.ZCard) return;
+
+  var LOGO = 'logo-card.webp';
+  var COLORS = {
+    bleu:     { n: 'Ble nwit',      a: '#071638', b: '#1D4AA6', sw: '#1D3F94' },
+    grenat:   { n: 'Grena',         a: '#3C0A18', b: '#8E2040', sw: '#7B1A36' },
+    emeraude: { n: 'Emwod',         a: '#042A25', b: '#117A61', sw: '#0E6A54' },
+    violet:   { n: 'Vyolèt wayal',  a: '#220C4A', b: '#6532B3', sw: '#552A9A' },
+    onyx:     { n: 'Onis',          a: '#08080A', b: '#34343C', sw: '#26262C' },
+    nacre:    { n: 'Nakre',         a: '#F4EFE6', b: '#CBBFA5', sw: '#D9CFB8', light: true }
+  };
+  var DESIGNS = { nuit: 'Nwit wayal', etoile: 'Etwal lò', couronne: 'Kouwòn' };
+  var TIERS = { polaris: { stars: 1 }, vega: { stars: 2 }, sirius: { stars: 3 } };
+  var DEF_INFO = { open: false, cap: 5, months: 12, print_price: 750, print_replace_price: 300, rate: 1, tiers: [
+    { id: 'polaris', name: 'Polaris', price: 350, pct: 0.5 }, { id: 'vega', name: 'Vega', price: 2500, pct: 1.5 }, { id: 'sirius', name: 'Sirius', price: 11000, pct: 3 } ] };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return (Math.round(Number(n) * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, ' '); }
+  function rng(seed) { var a = seed >>> 0; return function () { a += 0x6D2B79F5; var t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function star(cx, cy, R, r, n) {
+    var p = [], a = -Math.PI / 2;
+    for (var i = 0; i < n * 2; i++) { var rad = i % 2 ? r : R; p.push((cx + Math.cos(a) * rad).toFixed(1) + ',' + (cy + Math.sin(a) * rad).toFixed(1)); a += Math.PI / n; }
+    return 'M' + p.join('L') + 'Z';
+  }
+  function grp(num) { return String(num || '0000000000000000').replace(/\D/g, '').padEnd(16, '0').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 '); }
+  function expTxt(iso, months) {
+    var d = iso ? new Date(iso) : new Date(Date.now() + (months || 12) * 30.4375 * 864e5);
+    if (isNaN(d)) return 'MM/AA';
+    return ('0' + (d.getMonth() + 1)).slice(-2) + '/' + String(d.getFullYear()).slice(-2);
+  }
+
+  /* ───────── Dessin ───────── */
+  var CONST = {
+    polaris: { pts: [[250, 238], [292, 218], [328, 202], [362, 172], [398, 156], [432, 190], [406, 226]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]], big: 4 },
+    vega:    { pts: [[340, 132], [318, 188], [366, 182], [378, 230], [330, 238]], lines: [[0, 1], [0, 2], [1, 2], [2, 3], [3, 4], [4, 1]], big: 0 },
+    sirius:  { pts: [[330, 150], [298, 202], [350, 206], [384, 170], [332, 252], [290, 242], [402, 236]], lines: [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5], [4, 6], [0, 3]], big: 0 }
+  };
+  var seq = 0;
+  function svg(o) {
+    o = o || {};
+    var id = 'zk' + (++seq), c = COLORS[o.color] || COLORS.bleu, light = !!c.light, d = DESIGNS[o.design] ? o.design : 'nuit', t = TIERS[o.tier] ? o.tier : 'polaris';
+    var g1 = light ? '#8A6914' : '#FFF1B8', g2 = light ? '#A9822A' : '#E6C25E', g3 = light ? '#5E440A' : '#A8841F', gl = light ? '#7A5A10' : '#E8C763';
+    var name = String(o.name || t).toUpperCase(), pct = Number(o.pct);
+    var pctTxt = isFinite(pct) && pct > 0 ? (Math.round(pct * 100) / 100).toLocaleString('fr-FR') + ' %' : '';
+    var holder = String(o.holder || 'NON SOU KAT LA').toUpperCase();
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 404" role="img" aria-label="Kat fidelite Zetwal ' + esc(name) + '" font-family="\'Cormorant Garamond\',Georgia,serif">';
+    s += '<defs>'
+      + '<linearGradient id="' + id + 'b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c.a + '"/><stop offset="1" stop-color="' + c.b + '"/></linearGradient>'
+      + '<radialGradient id="' + id + 'h" cx=".22" cy=".12" r=".9"><stop offset="0" stop-color="#fff" stop-opacity="' + (light ? '.55' : '.16') + '"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+      + '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + g1 + '"/><stop offset=".38" stop-color="' + g2 + '"/><stop offset=".62" stop-color="' + g3 + '"/><stop offset="1" stop-color="' + g1 + '"/></linearGradient>'
+      + '<clipPath id="' + id + 'c"><rect width="640" height="404" rx="26"/></clipPath>'
+      + '<pattern id="' + id + 'p" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M0 44 Q22 -4 44 44" fill="none" stroke="' + gl + '" stroke-width=".9" opacity=".32"/><path d="M-22 44 Q0 -4 22 44" fill="none" stroke="' + gl + '" stroke-width=".9" opacity=".32"/><circle cx="22" cy="13" r="1.7" fill="' + gl + '" opacity=".5"/></pattern>'
+      + '</defs>';
+    s += '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="url(#' + id + 'b)"/><rect width="640" height="404" fill="url(#' + id + 'h)"/>';
+
+    if (d === 'nuit') {
+      var r = rng(t === 'polaris' ? 11 : t === 'vega' ? 23 : 37), i, x, y, rr;
+      for (i = 0; i < 58; i++) {
+        x = r() * 640; y = r() * 404; rr = 0.5 + r() * 1.2;
+        s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + rr.toFixed(2) + '" fill="' + (light ? '#8A6914' : '#FFF4C8') + '" opacity="' + (0.25 + r() * 0.6).toFixed(2) + '"/>';
+      }
+      var K = CONST[t];
+      s += '<g stroke="' + gl + '" stroke-width="1" opacity="' + (light ? '.55' : '.42') + '" fill="none">';
+      K.lines.forEach(function (l) { s += '<line x1="' + K.pts[l[0]][0] + '" y1="' + K.pts[l[0]][1] + '" x2="' + K.pts[l[1]][0] + '" y2="' + K.pts[l[1]][1] + '"/>'; });
+      s += '</g>';
+      K.pts.forEach(function (p, k) {
+        s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (k === K.big ? 4.2 : 2.4) + '" fill="' + (light ? '#7A5A10' : '#FFF1B8') + '" opacity=".9"/>';
+        if (k === K.big) s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="11" fill="none" stroke="' + gl + '" opacity=".4"/>';
+      });
+      s += '<path d="M-20 404 Q320 250 660 404Z" fill="#000" opacity="' + (light ? '.04' : '.16') + '"/>';
+    } else if (d === 'etoile') {
+      s += '<g stroke="url(#' + id + 'g)" fill="none" opacity="' + (light ? '.34' : '.28') + '">';
+      for (var a = 0; a < 24; a++) {
+        var an = a * Math.PI / 12, long = a % 2 === 0;
+        s += '<line x1="' + (500 + Math.cos(an) * 46).toFixed(1) + '" y1="' + (212 + Math.sin(an) * 46).toFixed(1) + '" x2="' + (500 + Math.cos(an) * (long ? 360 : 230)).toFixed(1) + '" y2="' + (212 + Math.sin(an) * (long ? 360 : 230)).toFixed(1) + '" stroke-width="' + (long ? 1.2 : .6) + '"/>';
+      }
+      s += '<circle cx="500" cy="212" r="92" stroke-width=".8"/><circle cx="500" cy="212" r="150" stroke-width=".6"/>';
+      s += '<path d="' + star(500, 212, 86, 34, 8) + '" stroke-width="1.2"/></g>';
+    } else {
+      s += '<rect width="640" height="404" fill="url(#' + id + 'p)"/>';
+      s += '<g transform="translate(196 92) scale(1.2)" opacity="' + (light ? '.3' : '.22') + '"><g fill="none" stroke="url(#' + id + 'g)" stroke-width="1.4"><path d="M0 162 L18 32 L58 98 L108 4 L158 98 L198 32 L216 162Z"/><path d="M0 162 H216 M4 184 H212"/></g>'
+        + '<g fill="url(#' + id + 'g)"><circle cx="18" cy="30" r="6"/><circle cx="108" cy="0" r="7"/><circle cx="198" cy="30" r="6"/></g></g>';
+    }
+    s += '</g>';
+
+    /* Bordures : plus riches à chaque niveau */
+    s += '<rect x="13" y="13" width="614" height="378" rx="17" fill="none" stroke="url(#' + id + 'g)" stroke-width="' + (t === 'polaris' ? 1.4 : 1.8) + '"/>';
+    if (t !== 'polaris') s += '<rect x="21" y="21" width="598" height="362" rx="12" fill="none" stroke="url(#' + id + 'g)" stroke-width=".8" opacity=".85"/>';
+    if (t === 'sirius') {
+      [[30, 30], [610, 30], [30, 374], [610, 374]].forEach(function (p) { s += '<path transform="translate(' + p[0] + ' ' + p[1] + ')" d="M0 -7 L7 0 L0 7 L-7 0Z" fill="url(#' + id + 'g)"/>'; });
+      s += '<path d="' + star(560, 33, 8, 3, 4) + '" fill="url(#' + id + 'g)" opacity=".9"/><path d="' + star(586, 35, 5, 2, 4) + '" fill="url(#' + id + 'g)" opacity=".7"/>';
+    }
+
+    /* Logo : le logo actuel du site, tel quel. Sur la couleur claire il est posé sur une plaque bleu nuit. */
+    if (light) s += '<rect x="22" y="20" width="142" height="172" rx="18" fill="#0B1F4D" stroke="url(#' + id + 'g)" stroke-width="1.4"/>';
+    s += '<image href="' + LOGO + '" x="' + (light ? 30 : 28) + '" y="' + (light ? 28 : 24) + '" width="' + (light ? 126 : 126) + '" height="' + (light ? 154 : 154) + '" preserveAspectRatio="xMidYMid meet"/>';
+
+    /* Textes */
+    s += '<text x="606" y="74" text-anchor="end" font-size="36" font-weight="700" letter-spacing="7" fill="url(#' + id + 'g)">' + esc(name) + '</text>';
+    s += '<text x="606" y="98" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="5" fill="' + gl + '" opacity=".9">KAT FIDELITE</text>';
+    for (var k = 0; k < TIERS[t].stars; k++) s += '<path d="' + star(598 - k * 22, 120, 8.5, 3.4, 5) + '" fill="url(#' + id + 'g)"/>';
+    if (pctTxt) {
+      s += '<text x="606" y="216" text-anchor="end" font-size="66" font-weight="700" fill="url(#' + id + 'g)">' + esc(pctTxt) + '</text>';
+      s += '<text x="606" y="240" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="3.6" fill="' + gl + '" opacity=".9">REMIZ SOU SHOP</text>';
+    }
+    s += '<text x="40" y="304" font-size="32" font-weight="700" letter-spacing="3.2" fill="url(#' + id + 'g)" stroke="' + (light ? '#fff' : '#000') + '" stroke-opacity=".25" stroke-width=".6" paint-order="stroke">' + esc(grp(o.number)) + '</text>';
+    s += '<text x="40" y="356" font-family="Montserrat,system-ui,sans-serif" font-size="17" font-weight="600" letter-spacing="2.6" fill="' + (light ? '#3a2c08' : '#F6E9B5') + '">' + esc(holder) + '</text>';
+    s += '<text x="606" y="338" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.4" fill="' + gl + '" opacity=".9">VALAB JIS</text>';
+    s += '<text x="606" y="360" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="18" font-weight="600" letter-spacing="2" fill="' + (light ? '#3a2c08' : '#F6E9B5') + '">' + esc(expTxt(o.exp, o.months)) + '</text>';
+    return s + '</svg>';
+  }
+
+  function cardHtml(o, cls) {
+    return '<div class="zk-card ' + (cls || '') + '"><div class="zk-in">' + svg(o) + '<i class="zk-gl"></i><i class="zk-sw"></i></div></div>';
+  }
+  var CALM = false; try { CALM = G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  function wireTilt(root) {
+    if (CALM) return;
+    Array.prototype.forEach.call(root.querySelectorAll('.zk-card.zk-tilt'), function (el) {
+      if (el._t) return; el._t = 1;
+      var inn = el.querySelector('.zk-in');
+      function mv(e) {
+        var b = el.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+        inn.style.setProperty('--ry', ((x - .5) * 16).toFixed(1) + 'deg'); inn.style.setProperty('--rx', ((.5 - y) * 12).toFixed(1) + 'deg');
+        inn.style.setProperty('--gx', (x * 100).toFixed(0) + '%'); inn.style.setProperty('--gy', (y * 100).toFixed(0) + '%'); el.classList.add('zk-live');
+      }
+      function lv() { inn.style.setProperty('--ry', '0deg'); inn.style.setProperty('--rx', '0deg'); el.classList.remove('zk-live'); }
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerleave', lv); el.addEventListener('pointercancel', lv);
+    });
+  }
+
+  var CSS = '.zk-card{position:relative;width:100%;aspect-ratio:640/404;perspective:900px;border-radius:4.06%/6.44%}'
+    + '.zk-in{position:absolute;inset:0;border-radius:4.06%/6.44%;overflow:hidden;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out;box-shadow:0 18px 40px rgba(0,0,0,.45),0 0 0 1px rgba(212,175,55,.25);will-change:transform}'
+    + '.zk-in svg{display:block;width:100%;height:100%}'
+    + '.zk-gl{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;background:radial-gradient(circle at var(--gx,30%) var(--gy,20%),rgba(255,255,255,.34),transparent 46%);mix-blend-mode:screen}'
+    + '.zk-live .zk-gl{opacity:1}'
+    + '.zk-sw{position:absolute;inset:-20% 0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.2) 50%,transparent 60%);transform:translateX(-120%);animation:zksw 7s ease-in-out 1.4s infinite}'
+    + '@keyframes zksw{0%,62%{transform:translateX(-120%)}100%{transform:translateX(120%)}}'
+    + '@media (prefers-reduced-motion:reduce){.zk-sw{animation:none;display:none}.zk-in{transition:none}}'
+    /* section de la page */
+    + '.zk-sec{max-width:1100px;margin:34px auto;padding:0 16px}'
+    + '.zk-ban{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;padding:26px;border-radius:22px;border:1px solid rgba(212,175,55,.45);background:linear-gradient(135deg,#0b1535,#101d43 60%,#0b1535);color:#fff}'
+    + '.zk-ban h2{font:600 clamp(1.9rem,5vw,2.6rem)/1.05 "Cormorant Garamond",Georgia,serif;margin:0 0 8px;color:#F0D98A}'
+    + '.zk-ban p{margin:0 0 12px;font-size:.92rem;line-height:1.6;color:rgba(255,255,255,.82)}'
+    + '.zk-pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.zk-pills span{padding:6px 12px;border-radius:99px;border:1px solid rgba(212,175,55,.5);font-size:.74rem;font-weight:600;color:#F0D98A;background:rgba(212,175,55,.08)}'
+    + '.zk-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;border-radius:99px;border:1px solid #D4AF37;background:linear-gradient(180deg,#F0D98A,#D4AF37);color:#13203f;font:700 .78rem Montserrat,system-ui,sans-serif;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer}'
+    + '.zk-btn[disabled]{opacity:.5;cursor:default}.zk-btn.zk-2{background:transparent;color:#F0D98A}'
+    + '.zk-pill{display:inline-flex;align-items:center;gap:6px;margin:12px 0 0;padding:8px 16px;border-radius:99px;border:1px solid rgba(212,175,55,.6);background:rgba(212,175,55,.1);color:#F0D98A;font:600 .74rem Montserrat,system-ui,sans-serif;letter-spacing:1px;cursor:pointer;text-decoration:none}'
+    + '@media (max-width:720px){.zk-ban{grid-template-columns:1fr;padding:18px}}'
+    /* fenêtre */
+    + '#zk-ov{position:fixed;inset:0;z-index:2147483100;background:rgba(6,10,24,.78);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px));font-family:Montserrat,system-ui,sans-serif}'
+    + '.zk-box{position:relative;width:100%;max-width:560px;margin:auto;background:#0d1634;color:#fff;border:1px solid rgba(212,175,55,.55);border-radius:20px;padding:22px 18px 20px;box-shadow:0 24px 70px rgba(0,0,0,.6)}'
+    + '.zk-x{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:16px;cursor:pointer}'
+    + '.zk-box h3{margin:0 40px 4px 0;font:600 1.7rem/1.1 "Cormorant Garamond",Georgia,serif;color:#F0D98A}'
+    + '.zk-box .zk-lead{margin:0 0 14px;font-size:.84rem;line-height:1.55;color:rgba(255,255,255,.78)}'
+    + '.zk-lab{margin:16px 0 7px;font-size:.7rem;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#D4AF37}'
+    + '.zk-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}'
+    + '.zk-tier{padding:10px 6px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.04);color:#fff;cursor:pointer;text-align:center;font:inherit}'
+    + '.zk-tier b{display:block;font:700 1.05rem "Cormorant Garamond",Georgia,serif;letter-spacing:2px;text-transform:uppercase;color:#F0D98A}'
+    + '.zk-tier span{display:block;font-size:.72rem;margin-top:2px;color:rgba(255,255,255,.8)}.zk-tier em{display:block;font-style:normal;font-size:.95rem;font-weight:700;margin-top:3px}'
+    + '.zk-tier.on{border-color:#D4AF37;background:rgba(212,175,55,.16);box-shadow:0 0 0 1px #D4AF37}'
+    + '.zk-dz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.zk-dz button{padding:10px 4px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.04);color:#fff;font:600 .76rem Montserrat,system-ui,sans-serif;cursor:pointer}'
+    + '.zk-dz button.on{border-color:#D4AF37;background:rgba(212,175,55,.16);color:#F0D98A}'
+    + '.zk-sws{display:flex;flex-wrap:wrap;gap:10px}.zk-sws button{width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.3);cursor:pointer;padding:0;position:relative}'
+    + '.zk-sws button.on{border-color:#F0D98A;box-shadow:0 0 0 2px #0d1634,0 0 0 4px #D4AF37}'
+    + '.zk-in2{width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);color:#fff;font:600 .95rem Montserrat,system-ui,sans-serif;letter-spacing:1px}'
+    + '.zk-in2::placeholder{color:rgba(255,255,255,.45)}'
+    + '.zk-sum{margin:16px 0 0;padding:12px 14px;border-radius:14px;background:rgba(212,175,55,.09);border:1px solid rgba(212,175,55,.35);font-size:.84rem;line-height:1.6}'
+    + '.zk-sum b{color:#F0D98A}.zk-sum small{display:block;margin-top:4px;color:rgba(255,255,255,.65);font-size:.74rem}'
+    + '.zk-cond{margin:14px 0 0;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.18);font-size:.76rem;line-height:1.55;color:rgba(255,255,255,.8)}'
+    + '.zk-cond ul{margin:6px 0 0;padding-left:18px}.zk-cond li{margin:3px 0}'
+    + '.zk-ck{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:12px;border:1px solid rgba(255,255,255,.28);border-radius:12px;font-size:.8rem;line-height:1.5;cursor:pointer}'
+    + '.zk-ck input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:#D4AF37}'
+    + '.zk-act{display:flex;flex-direction:column;gap:10px;margin-top:16px}.zk-act .zk-btn{width:100%}'
+    + '.zk-note{margin:10px 0 0;font-size:.74rem;line-height:1.5;color:rgba(255,255,255,.65)}.zk-err{margin:10px 0 0;font-size:.82rem;color:#ff9b9b}'
+    + '.zk-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0 0;font-size:.84rem}.zk-kv dt{color:rgba(255,255,255,.62)}.zk-kv dd{margin:0;font-weight:600;text-align:right}'
+    + '.zk-big{margin:14px 0}.zk-ok{color:#7fe3b0;font-weight:700}';
+  function css() { if (document.getElementById('zk-css')) return; var s = document.createElement('style'); s.id = 'zk-css'; s.textContent = CSS; document.head.appendChild(s); }
+
+  /* ───────── État et serveur ───────── */
+  var S = { info: null, mine: null, admin: false, uid: null, p: null };
+  function sbc() { return G.sb || null; }
+  function meUid() { return G._me && G._me.uid || null; }
+  function tierOf(id) { var t = (S.info || DEF_INFO).tiers; for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i]; return t[0]; }
+  async function load() {
+    var c = sbc();
+    if (!c) { S.info = S.info || DEF_INFO; return; }
+    try { var i = await c.rpc('card_info'); if (i && i.data && i.data.tiers) S.info = i.data; } catch (e) {}
+    if (!S.info) S.info = DEF_INFO;
+    S.uid = meUid(); S.mine = null; S.admin = false;
+    if (S.uid) {
+      try { var m = await c.rpc('card_mine'); if (m && m.data && m.data.ok) S.mine = m.data; } catch (e) {}
+      try { var a = await c.rpc('is_admin'); S.admin = !!(a && a.data === true); } catch (e) {}
+    }
+  }
+  function reload() { S.p = load(); return S.p; }
+  function card() { return S.mine && S.mine.card || null; }
+  function pts(price) { var r = Number((S.info || DEF_INFO).rate) || 1; return Math.round(price / r * 100) / 100; }
+  function toast(t) { try { if (typeof G.toast === 'function') G.toast(t); } catch (e) {} }
+
+  /* Devis de remise (serveur). Renvoie {discount, card_id, pct}. Sans carte active : remise 0. */
+  async function quote(items) {
+    try {
+      if (!sbc() || !meUid()) return { discount: 0 };
+      if (S.p) await S.p;
+      if (S.uid !== meUid()) await reload();
+      var c = card(); if (!c || c.status !== 'active') return { discount: 0 };
+      var r = await sbc().rpc('card_quote', { p_items: (items || []).map(function (x) { return { id: x.id, q: x.q }; }) });
+      var d = r && r.data || {};
+      return { discount: Number(d.discount) || 0, card_id: d.card_id || null, pct: Number(d.pct) || 0, name: c.name };
+    } catch (e) { return { discount: 0 }; }
+  }
+
+  /* ───────── Fenêtre ───────── */
+  var ov = null, prevFocus = null;
+  function closeModal() {
+    if (!ov) return; document.removeEventListener('keydown', onKey, true);
+    if (ov.parentNode) ov.parentNode.removeChild(ov); ov = null; document.body.style.overflow = '';
+    try { if (prevFocus && prevFocus.focus) prevFocus.focus(); } catch (e) {}
+  }
+  function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closeModal(); } }
+  function shell() {
+    css(); closeModal(); prevFocus = document.activeElement;
+    ov = document.createElement('div'); ov.id = 'zk-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Kat Zetwal');
+    ov.innerHTML = '<div class="zk-box"><button type="button" class="zk-x" aria-label="Fèmen">✕</button><div id="zk-b"></div></div>';
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeModal(); });
+    ov.querySelector('.zk-x').addEventListener('click', closeModal);
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+    return ov.querySelector('#zk-b');
+  }
+  function body() { return ov && ov.querySelector('#zk-b'); }
+
+  function conditions(t, info) {
+    var m = info.months || 12;
+    return '<div class="zk-cond"><b>Kondisyon kat la</b><ul>'
+      + '<li>Kat fidelite Zetwal la <b>pa yon kat labank</b>. Li pa sèvi pou peye ni pou retire lajan.</li>'
+      + '<li>Li <b>pa remèt lajan</b> (non remboursable) epi li pa ka bay yon lòt moun. Yon sèl kat pou chak kont.</li>'
+      + '<li>Li valab <b>' + m + ' mwa</b> apati jou ou achte l la, sèlman pou pwodwi Zetwal nan Shop la (pa pou pwodwi patnè yo). Livrezon pa gen rabè.</li>'
+      + '<li>Rabè a se <b>' + fmt(t.pct) + ' %</b> sou pri pwodwi yo. Rabè total pa janm depase <b>' + fmt(info.cap) + ' %</b> epi yo pa kimile ak lòt pwomosyon : se pi gwo a ki aplike.</li>'
+      + '<li>Si w anile yon kòmand, rabè kòmand sa a pa konte.</li>'
+      + '<li>Zetwal ka sispann yon kat si gen fwod.</li></ul></div>';
+  }
+  function breakEven(t) { return t.pct > 0 ? Math.round(t.price / (t.pct / 100)) : 0; }
+
+  function viewBuy(st) {
+    var b = body(), info = S.info || DEF_INFO, t = tierOf(st.tier), logged = !!meUid();
+    var closed = !info.open && !S.admin;
+    var defName = (G._me && (G._me.displayName || '') || '').toUpperCase().replace(/[^A-ZÀ-ÖØ-Ý' .-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 26);
+    if (st.holder == null) st.holder = defName;
+    b.innerHTML = '<h3>Kat Zetwal</h3><p class="zk-lead">Chwazi nivo, dezen ak koulè kat ou. Chak achte nan Shop la ba w yon rabè otomatik.</p>'
+      + '<div class="zk-big" id="zk-pv"></div>'
+      + '<div class="zk-lab">Nivo</div><div class="zk-tiers">' + info.tiers.map(function (x) {
+        return '<button type="button" class="zk-tier' + (x.id === st.tier ? ' on' : '') + '" data-t="' + x.id + '"><b>' + esc(x.name) + '</b><span>−' + fmt(x.pct) + ' %</span><em>' + fmt(x.price) + ' pwen</em></button>';
+      }).join('') + '</div>'
+      + '<div class="zk-lab">Dezen</div><div class="zk-dz">' + Object.keys(DESIGNS).map(function (k) { return '<button type="button" data-d="' + k + '" class="' + (k === st.design ? 'on' : '') + '">' + DESIGNS[k] + '</button>'; }).join('') + '</div>'
+      + '<div class="zk-lab">Koulè</div><div class="zk-sws">' + Object.keys(COLORS).map(function (k) {
+        return '<button type="button" data-c="' + k + '" class="' + (k === st.color ? 'on' : '') + '" aria-label="' + COLORS[k].n + '" title="' + COLORS[k].n + '" style="background:linear-gradient(135deg,' + COLORS[k].a + ',' + COLORS[k].b + ')"></button>';
+      }).join('') + '</div>'
+      + '<div class="zk-lab">Non sou kat la</div><input id="zk-h" class="zk-in2" maxlength="26" autocomplete="name" placeholder="NON OU" value="' + esc(st.holder) + '">'
+      + '<div class="zk-sum" id="zk-sm"></div>'
+      + '<div id="zk-cd"></div>'
+      + '<label class="zk-ck"><input type="checkbox" id="zk-ack"><span>Mwen li kondisyon yo epi mwen dakò. Mwen konprann pwen yo ap soti nan kont mwen epi kat la pa remèt lajan.</span></label>'
+      + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-go" disabled></button></div><div class="zk-err" id="zk-er"></div>'
+      + '<p class="zk-note">Apre w fin achte l, n ap mande w si w vle enprime kat la.</p>';
+    function paint() {
+      t = tierOf(st.tier);
+      var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml({ tier: st.tier, design: st.design, color: st.color, name: t.name, holder: st.holder || 'NON OU', number: '0000000000000000', pct: t.pct, months: info.months }, 'zk-tilt'); wireTilt(pv);
+      b.querySelector('#zk-sm').innerHTML = 'Kat <b>' + esc(t.name) + '</b> · <b>' + fmt(t.price) + ' pwen</b> · rabè <b>' + fmt(t.pct) + ' %</b> · valab ' + (info.months || 12) + ' mwa'
+        + '<small>Kat la peye tèt li apre apeprè ' + fmt(breakEven(t)) + ' G achte nan Shop la.</small>';
+      b.querySelector('#zk-cd').innerHTML = conditions(t, info);
+      var go = b.querySelector('#zk-go'), ack = b.querySelector('#zk-ack').checked;
+      if (!logged) { go.textContent = 'Konekte pou w achte'; go.disabled = false; }
+      else if (closed) { go.textContent = 'Vant lan poko louvri'; go.disabled = true; }
+      else { go.textContent = 'Achte kat la — ' + fmt(t.price) + ' pwen'; go.disabled = !ack || !(st.holder || '').trim(); }
+      Array.prototype.forEach.call(b.querySelectorAll('[data-t]'), function (x) { x.classList.toggle('on', x.getAttribute('data-t') === st.tier); });
+      Array.prototype.forEach.call(b.querySelectorAll('[data-d]'), function (x) { x.classList.toggle('on', x.getAttribute('data-d') === st.design); });
+      Array.prototype.forEach.call(b.querySelectorAll('[data-c]'), function (x) { x.classList.toggle('on', x.getAttribute('data-c') === st.color); });
+    }
+    paint();
+    if (closed) b.querySelector('#zk-er').textContent = 'Kat yo poko louvri pou vant. Tounen byento.';
+    else if (!info.open && S.admin) b.querySelector('#zk-er').textContent = 'Vant lan fèmen pou piblik la. Ou kapab achte pou fè yon tès (administratè).';
+    Array.prototype.forEach.call(b.querySelectorAll('[data-t]'), function (x) { x.addEventListener('click', function () { st.tier = x.getAttribute('data-t'); paint(); }); });
+    Array.prototype.forEach.call(b.querySelectorAll('[data-d]'), function (x) { x.addEventListener('click', function () { st.design = x.getAttribute('data-d'); paint(); }); });
+    Array.prototype.forEach.call(b.querySelectorAll('[data-c]'), function (x) { x.addEventListener('click', function () { st.color = x.getAttribute('data-c'); paint(); }); });
+    var hi = b.querySelector('#zk-h');
+    hi.addEventListener('input', function () {
+      var v = hi.value.toUpperCase().replace(/[^A-ZÀ-ÖØ-Ý' .-]/g, ''); if (v !== hi.value) hi.value = v; st.holder = v.replace(/\s+/g, ' ');
+      var pv = b.querySelector('#zk-pv svg text[font-family*="Montserrat"][font-size="17"]'); if (pv) pv.textContent = (st.holder || 'NON OU');
+      var go = b.querySelector('#zk-go'); if (logged && !closed) go.disabled = !b.querySelector('#zk-ack').checked || !st.holder.trim();
+    });
+    b.querySelector('#zk-ack').addEventListener('change', paint);
+    b.querySelector('#zk-go').addEventListener('click', function () {
+      if (!logged) { closeModal(); try { if (G.zOpenAuth) G.zOpenAuth('in'); } catch (e) {} return; }
+      buy(st);
+    });
+  }
+
+  var busy = false;
+  function errTxt(e) {
+    return { login: 'Konekte anvan.', closed: 'Vant lan poko louvri.', already: 'Ou gen deja yon kat aktif.', terms: 'Dakò ak kondisyon yo anvan.', holder: 'Non an dwe gen 2 a 26 lèt.',
+      no_debit: 'Pwen yo pa t retire. Eseye ankò.', duplicate: 'Achte sa a deja anrejistre.', busy: 'Sèvè a okipe. Eseye ankò.', price: 'Pri a pa disponib.', tier: 'Nivo pa bon.',
+      contact: 'Ekri non, nimewo telefòn ak kote pou nou livre l.', nocard: 'Ou pa gen kat aktif.', pending: 'Yon demann enpresyon deja ap trete.' }[e] || 'Pa ka fini kounye a. Eseye ankò.';
+  }
+  async function spendPts(amount, reason, note) {
+    if (!G.ZB || !G.ZB.pts) return { err: 'Sèvè pwen yo pa disponib kounye a.' };
+    var d = await G.ZB.pts('charge', { amount: amount, reason: reason, note: note });
+    if (d === null) return { err: 'Sèvè pwen yo pa disponib kounye a.' };
+    if (d.error === 'annule') return { err: 'Operasyon an anile. Pa gen pwen ki retire.' };
+    if (!d.ok || !d.txn) return { err: d.error === 'insufficient' ? 'Ou pa gen ase pwen. Achte pwen nan magazen an epi eseye ankò.' : 'Pwen yo pa t retire. Eseye ankò.' };
+    return { txn: d.txn };
+  }
+  async function buy(st) {
+    if (busy) return; busy = true;
+    var b = body(), go = b.querySelector('#zk-go'), er = b.querySelector('#zk-er'), t = tierOf(st.tier);
+    go.disabled = true; er.textContent = '';
+    try {
+      var sp = await spendPts(pts(t.price), 'carte', 'Kat ' + t.name);
+      if (sp.err) { er.textContent = sp.err; go.disabled = false; return; }
+      var r = null;
+      try { r = (await sbc().rpc('card_buy', { p_tier: st.tier, p_design: st.design, p_color: st.color, p_holder: st.holder, p_txn: sp.txn, p_terms: { ack: true, v: 1, via: 'web' } })).data; } catch (e) {}
+      if (!r || !r.ok) {
+        try { await G.ZB.pts('refund', { txn: sp.txn }); } catch (e) {}
+        er.textContent = errTxt(r && r.error) + (r && r.error !== 'no_debit' ? ' Pwen yo tounen sou kont ou.' : '');
+        go.disabled = false; return;
+      }
+      await reload(); paintSection();
+      viewDone();
+    } finally { busy = false; }
+  }
+
+  function cardOf() { var c = card(); return c ? { tier: c.tier, design: c.design, color: c.color, name: c.name, holder: c.holder, number: c.number, pct: c.pct, exp: c.expires_at } : null; }
+
+  function viewDone() {
+    var b = body(), c = card(); if (!b || !c) return;
+    b.innerHTML = '<h3>Kat ou prè ✓</h3><p class="zk-lead">Kat <b>' + esc(c.name) + '</b> aktif touswit. Rabè a aplike otomatikman sou pwodwi Zetwal nan Shop la.</p>'
+      + '<div class="zk-big" id="zk-pv"></div>'
+      + '<div class="zk-lab">Enprime kat la ?</div><p class="zk-lead">Ou ka resevwa kat la enprime (' + fmt((S.info || DEF_INFO).print_price) + ' pwen). Si w pa vle, kat vityèl la ase : ou toujou jwenn li nan Shop la.</p>'
+      + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-pr">Wi, mwen vle l enprime</button><button type="button" class="zk-btn zk-2" id="zk-no">Non, kat vityèl la ase</button></div>';
+    var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(cardOf(), 'zk-tilt'); wireTilt(pv);
+    b.querySelector('#zk-pr').addEventListener('click', viewPrint);
+    b.querySelector('#zk-no').addEventListener('click', function () { viewHome(); });
+  }
+
+  function viewPrint() {
+    var b = body(), c = card(), info = S.info || DEF_INFO; if (!b || !c) return;
+    var replace = c.print_status === 'delivered', price = replace ? info.print_replace_price : info.print_price;
+    var nm = (G._me && G._me.displayName || '').slice(0, 60);
+    b.innerHTML = '<h3>Enprime kat la</h3><p class="zk-lead">' + (replace ? 'Yon lòt kopi enprime : ' : 'Enprime kat la : ') + '<b>' + fmt(price) + ' pwen</b>. Nou kontakte w pou konfime livrezon an. Apre demann nan, dezen an pa ka chanje ankò.</p>'
+      + '<div class="zk-big" id="zk-pv"></div>'
+      + '<div class="zk-lab">Non</div><input id="zk-n" class="zk-in2" maxlength="60" autocomplete="name" value="' + esc(nm) + '">'
+      + '<div class="zk-lab">Telefòn</div><input id="zk-p" class="zk-in2" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="+509…">'
+      + '<div class="zk-lab">Kote pou nou livre l (oswa « M ap pran l nan magazen an »)</div><input id="zk-w" class="zk-in2" maxlength="160" autocomplete="street-address">'
+      + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-pg">Konfime — ' + fmt(price) + ' pwen</button><button type="button" class="zk-btn zk-2" id="zk-bk">Retounen</button></div><div class="zk-err" id="zk-er"></div>';
+    var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(cardOf()); 
+    b.querySelector('#zk-bk').addEventListener('click', viewHome);
+    b.querySelector('#zk-pg').addEventListener('click', async function () {
+      if (busy) return; var er = b.querySelector('#zk-er'), btn = this;
+      var n = b.querySelector('#zk-n').value.trim(), p = b.querySelector('#zk-p').value.trim(), w = b.querySelector('#zk-w').value.trim();
+      if (n.length < 2 || p.length < 6 || w.length < 2) { er.textContent = errTxt('contact'); return; }
+      busy = true; btn.disabled = true; er.textContent = '';
+      try {
+        var sp = await spendPts(pts(price), 'carte-impression', 'Enpresyon kat');
+        if (sp.err) { er.textContent = sp.err; btn.disabled = false; return; }
+        var r = null;
+        try { r = (await sbc().rpc('card_print_request', { p_txn: sp.txn, p_name: n, p_phone: p, p_where: w })).data; } catch (e) {}
+        if (!r || !r.ok) {
+          try { await G.ZB.pts('refund', { txn: sp.txn }); } catch (e) {}
+          er.textContent = errTxt(r && r.error) + ' Pwen yo tounen sou kont ou.'; btn.disabled = false; return;
+        }
+        await reload(); paintSection(); viewHome(true);
+      } finally { busy = false; }
+    });
+  }
+
+  function viewEdit() {
+    var b = body(), c = card(); if (!b || !c) return;
+    var st = { design: c.design, color: c.color };
+    b.innerHTML = '<h3>Chanje dezen</h3><p class="zk-lead">Ou ka chanje dezen ak koulè gratis jiskaske ou mande enprime kat la.</p><div class="zk-big" id="zk-pv"></div>'
+      + '<div class="zk-lab">Dezen</div><div class="zk-dz">' + Object.keys(DESIGNS).map(function (k) { return '<button type="button" data-d="' + k + '">' + DESIGNS[k] + '</button>'; }).join('') + '</div>'
+      + '<div class="zk-lab">Koulè</div><div class="zk-sws">' + Object.keys(COLORS).map(function (k) { return '<button type="button" data-c="' + k + '" aria-label="' + COLORS[k].n + '" title="' + COLORS[k].n + '" style="background:linear-gradient(135deg,' + COLORS[k].a + ',' + COLORS[k].b + ')"></button>'; }).join('') + '</div>'
+      + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-sv">Sove</button><button type="button" class="zk-btn zk-2" id="zk-bk">Retounen</button></div><div class="zk-err" id="zk-er"></div>';
+    function paint() {
+      var o = cardOf(); o.design = st.design; o.color = st.color;
+      var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(o, 'zk-tilt'); wireTilt(pv);
+      Array.prototype.forEach.call(b.querySelectorAll('[data-d]'), function (x) { x.classList.toggle('on', x.getAttribute('data-d') === st.design); });
+      Array.prototype.forEach.call(b.querySelectorAll('[data-c]'), function (x) { x.classList.toggle('on', x.getAttribute('data-c') === st.color); });
+    }
+    paint();
+    Array.prototype.forEach.call(b.querySelectorAll('[data-d]'), function (x) { x.addEventListener('click', function () { st.design = x.getAttribute('data-d'); paint(); }); });
+    Array.prototype.forEach.call(b.querySelectorAll('[data-c]'), function (x) { x.addEventListener('click', function () { st.color = x.getAttribute('data-c'); paint(); }); });
+    b.querySelector('#zk-bk').addEventListener('click', viewHome);
+    b.querySelector('#zk-sv').addEventListener('click', async function () {
+      var er = b.querySelector('#zk-er'); this.disabled = true;
+      var r = null; try { r = (await sbc().rpc('card_design', { p_design: st.design, p_color: st.color })).data; } catch (e) {}
+      if (!r || !r.ok) { er.textContent = r && r.error === 'locked' ? 'Dezen an pa ka chanje ankò.' : 'Pa ka sove kounye a.'; this.disabled = false; return; }
+      await reload(); paintSection(); viewHome();
+    });
+  }
+
+  function viewHome(justPrinted) {
+    var b = body(), c = card(); if (!b) return;
+    if (!c) { viewBuy({ tier: 'vega', design: 'nuit', color: 'bleu' }); return; }
+    var info = S.info || DEF_INFO, sav = Number(S.mine.savings) || 0, n = Number(S.mine.orders) || 0;
+    var exp = ''; try { exp = new Date(c.expires_at).toLocaleDateString('fr-FR', { timeZone: 'America/Port-au-Prince', day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) { exp = c.expires_at; }
+    var ps = c.print_status, pr = '';
+    if (ps === 'requested') pr = '<p class="zk-lead zk-ok">Demann enpresyon ou resevwa. N ap kontakte w.</p>';
+    else if (ps === 'ready') pr = '<p class="zk-lead zk-ok">Kat enprime ou prè. N ap kontakte w pou livrezon an.</p>';
+    else if (ps === 'delivered') pr = '<p class="zk-lead">Kat enprime a livre.</p>';
+    b.innerHTML = '<h3>Kat mwen</h3>' + (justPrinted === true ? '<p class="zk-lead zk-ok">Demann enpresyon an anrejistre ✓</p>' : '')
+      + '<div class="zk-big" id="zk-pv"></div>'
+      + (c.status === 'suspended' ? '<p class="zk-err">Kat sa a sispann pou kounye a. Kontakte Zetwal.</p>' : '')
+      + '<dl class="zk-kv"><dt>Nivo</dt><dd>' + esc(c.name) + ' · −' + fmt(c.applied_pct) + ' %</dd><dt>Valab jiska</dt><dd>' + esc(exp) + '</dd>'
+      + '<dt>Ou ekonomize</dt><dd>' + fmt(sav) + ' G' + (n ? ' sou ' + n + ' kòmand' : '') + '</dd></dl>' + pr
+      + '<div class="zk-act">'
+      + (ps === 'none' ? '<button type="button" class="zk-btn zk-2" id="zk-ed">Chanje dezen / koulè</button>' : '')
+      + (ps === 'none' || ps === 'delivered' ? '<button type="button" class="zk-btn" id="zk-pr">' + (ps === 'delivered' ? 'Yon lòt kopi enprime — ' + fmt(info.print_replace_price) + ' pwen' : 'Enprime kat la — ' + fmt(info.print_price) + ' pwen') + '</button>' : '')
+      + '</div><p class="zk-note">Rabè a aplike otomatikman lè w peye nan Shop la (sèlman pwodwi Zetwal). Kat fidelite, pa yon kat labank.</p>';
+    var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(cardOf(), 'zk-tilt'); wireTilt(pv);
+    var ed = b.querySelector('#zk-ed'); if (ed) ed.addEventListener('click', viewEdit);
+    var pb = b.querySelector('#zk-pr'); if (pb) pb.addEventListener('click', viewPrint);
+  }
+
+  async function open() {
+    var b = shell(); b.innerHTML = '<h3>Kat Zetwal</h3><p class="zk-lead">Chajman…</p>';
+    await reload();
+    if (!ov) return;
+    if (card()) viewHome(); else viewBuy({ tier: 'vega', design: 'nuit', color: 'bleu' });
+  }
+
+  /* ───────── Section dans la page Shop ───────── */
+  var sec = null, cyc = null;
+  var SHOW = [['sirius', 'nuit', 'bleu'], ['vega', 'etoile', 'grenat'], ['polaris', 'couronne', 'emeraude'], ['sirius', 'etoile', 'violet'], ['vega', 'nuit', 'onyx'], ['polaris', 'etoile', 'nacre']];
+  function paintSection() {
+    if (!sec) return; var info = S.info || DEF_INFO, c = card(), idx = sec._i || 0;
+    var host = sec.querySelector('.zk-prev'); if (!host) return;
+    var o;
+    if (c) o = cardOf(); else { var sh = SHOW[idx % SHOW.length], t = tierOf(sh[0]); o = { tier: sh[0], design: sh[1], color: sh[2], name: t.name, holder: 'NON OU', number: '0000000000000000', pct: t.pct, months: info.months }; }
+    host.innerHTML = cardHtml(o, 'zk-tilt'); wireTilt(host);
+    sec.querySelector('.zk-pills').innerHTML = info.tiers.map(function (x) { return '<span>' + esc(x.name) + ' · −' + fmt(x.pct) + ' %</span>'; }).join('');
+    sec.querySelector('.zk-open').textContent = c ? 'Wè kat mwen' : (info.open ? 'Chwazi kat mwen' : 'Wè kat yo');
+    sec.querySelector('.zk-sub').textContent = c ? 'Kat ' + c.name + ' aktif : rabè ' + fmt(c.applied_pct) + ' % sou pwodwi Zetwal yo.'
+      : 'Achte yon kat yon sèl fwa, epi chak achte nan Shop la ba w yon rabè otomatik pandan ' + (info.months || 12) + ' mwa. Twa nivo, dezen wayal, ou chwazi koulè a.';
+  }
+  function mountSection() {
+    css();
+    if (document.getElementById('kat')) return;
+    var anchor = document.getElementById('mande'); if (!anchor || !anchor.parentNode) return;
+    sec = document.createElement('section'); sec.className = 'zk-sec'; sec.id = 'kat';
+    sec.innerHTML = '<div class="zk-ban"><div><h2>Kat Zetwal</h2><p class="zk-sub"></p><div class="zk-pills"></div><button type="button" class="zk-btn zk-open"></button></div><div class="zk-prev" aria-hidden="true"></div></div>';
+    anchor.parentNode.insertBefore(sec, anchor);
+    sec.querySelector('.zk-open').addEventListener('click', open);
+    paintSection();
+    if (!CALM) cyc = setInterval(function () { if (document.hidden || card() || !sec.isConnected) return; sec._i = (sec._i || 0) + 1; paintSection(); }, 4200);
+    var hero = document.querySelector('#hero .tag');
+    if (hero && !document.getElementById('zk-hero')) {
+      var a = document.createElement('a'); a.id = 'zk-hero'; a.className = 'zk-pill'; a.href = '#kat'; a.textContent = '✦ Kat Zetwal : rabè sou chak achte';
+      a.addEventListener('click', function (e) { var t = document.getElementById('kat'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: CALM ? 'auto' : 'smooth', block: 'center' }); } });
+      hero.parentNode.insertBefore(a, hero.nextSibling);
+    }
+  }
+  async function boot() {
+    mountSection(); await reload(); paintSection();
+    var last = meUid();
+    setInterval(function () { var u = meUid(); if (u !== last) { last = u; reload().then(paintSection); } }, 2500);
+    if (/[?&]kat=1\b/.test(location.search) || location.hash === '#kat-open') setTimeout(open, 600);
+  }
+  G.ZCard = { svg: svg, html: cardHtml, open: open, quote: quote, reload: reload, mine: function () { return card(); }, colors: COLORS, designs: DESIGNS };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})(window);
