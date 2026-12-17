@@ -253,3 +253,9 @@ grant execute on function public.card_admin_set(uuid, text, text) to authenticat
 -- Annulation : le remboursement utilise points_used (déjà remisé) ; les économies affichées excluent les commandes annulées.
 -- Tests faits en transaction annulée : achat refusé sans débit / sans acceptation ; 2e carte refusée ; remise truquée refusée ;
 -- remise juste acceptée (Sirius 3 % sur 1 061,78 G = 31,85 G) ; économies à 0 après annulation.
+
+-- ───────── 17 déc. (2) : notifications, reçu, QR ─────────
+-- Migration cartes_notifications_recu_2026_12_17 : z_cards.last_weekly ; z_card_money ; z_card_weekly() (cron 'card_weekly', lundi 14:00 UTC,
+-- une notification user_note par carte active : économies des 7 jours + total) ; card_mine.savings_week ;
+-- card_admin_set : p_print='ready' prévient le client (z_pts_notify) ; z_tx_order renvoie card_discount et card_pct (reçu).
+-- Tests en transaction annulée : semaine sans achat, avec achat (15,93 G), pas de renvoi avant 6 jours, reçu = 15,93.
