@@ -17,7 +17,7 @@ create table if not exists public.z_cards (
   uid text not null,
   email text,
   tier text not null check (tier in ('polaris','vega','sirius')),
-  design text not null default 'nuit' check (design in ('nuit','etoile','couronne')),
+  design text not null default 'nuit' check (design in ('nuit','etoile','couronne','citadelle','sanssouci','marron','gonaives','marbre','artdeco','cristal','baie','bassin','montagnes','ciel','nebuleuse')),
   color text not null default 'bleu' check (color in ('bleu','grenat','emeraude','violet','onyx','nacre')),
   number text not null unique,
   holder text not null,
@@ -112,7 +112,7 @@ declare me text := public.z_uid(); price numeric; pct numeric; rate numeric; pts
 begin
   if me is null then return jsonb_build_object('ok', false, 'error', 'login'); end if;
   if p_tier is null or p_tier not in ('polaris','vega','sirius') then return jsonb_build_object('ok', false, 'error', 'tier'); end if;
-  if p_design is null or p_design not in ('nuit','etoile','couronne') then return jsonb_build_object('ok', false, 'error', 'design'); end if;
+  if p_design is null or p_design not in ('nuit','etoile','couronne','citadelle','sanssouci','marron','gonaives','marbre','artdeco','cristal','baie','bassin','montagnes','ciel','nebuleuse') then return jsonb_build_object('ok', false, 'error', 'design'); end if;
   if p_color is null or p_color not in ('bleu','grenat','emeraude','violet','onyx','nacre') then return jsonb_build_object('ok', false, 'error', 'color'); end if;
   if public.z_cfg('card_open','0') <> '1' and not public.is_admin() then return jsonb_build_object('ok', false, 'error', 'closed'); end if;
   if coalesce(p_terms ->> 'ack', '') <> 'true' then return jsonb_build_object('ok', false, 'error', 'terms'); end if;
@@ -157,7 +157,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare me text := public.z_uid(); n int;
 begin
   if me is null then return jsonb_build_object('ok', false, 'error', 'login'); end if;
-  if p_design is null or p_design not in ('nuit','etoile','couronne') then return jsonb_build_object('ok', false, 'error', 'design'); end if;
+  if p_design is null or p_design not in ('nuit','etoile','couronne','citadelle','sanssouci','marron','gonaives','marbre','artdeco','cristal','baie','bassin','montagnes','ciel','nebuleuse') then return jsonb_build_object('ok', false, 'error', 'design'); end if;
   if p_color is null or p_color not in ('bleu','grenat','emeraude','violet','onyx','nacre') then return jsonb_build_object('ok', false, 'error', 'color'); end if;
   update public.z_cards set design = p_design, color = p_color, updated_at = now()
    where uid = me and status = 'active' and expires_at > now() and print_status = 'none';
