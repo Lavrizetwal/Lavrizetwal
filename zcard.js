@@ -142,13 +142,11 @@
       + '<text x="600" y="70" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="4" fill="' + gl + '">KAT FIDELITE</text>';
     s += '<rect x="40" y="130" width="170" height="170" rx="14" fill="#fff" stroke="url(#' + id + 'g)" stroke-width="2"/>';
     s += qp ? '<path d="' + qp + '" fill="#0B1F4D"/>' : '<text x="125" y="222" text-anchor="middle" font-size="14" fill="#0B1F4D">QR</text>';
-    s += '<g font-family="Montserrat,system-ui,sans-serif" fill="' + ink + '" font-size="13" font-weight="500">'
-      + '<text x="240" y="156" font-weight="700" fill="' + gl + '" letter-spacing="2" font-size="12">KONDISYON</text>'
-      + '<text x="240" y="182">Kat fidelite. Pa yon kat labank.</text>'
-      + '<text x="240" y="204">Pa remèt lajan, pa ka transfere.</text>'
-      + '<text x="240" y="226">Rabè sou pwodwi Zetwal nan Shop la.</text>'
-      + '<text x="240" y="248">Montre QR a bay yon anplwaye.</text>'
-      + '<text x="240" y="288" font-weight="700" fill="' + gl + '" letter-spacing="2">zetwal.org</text></g>';
+    var L = ['Kat fidelite pa yon kat bankè.', 'Ou pa ka retire, ni transfere', 'lajan avèk li.', 'Ou ka itilize l jis pou w achte', 'nan magazen an oswa sou sit nou', 'an an liy.', 'L ap garanti w yon rabè a chak', 'fwa ou achte.'];
+    s += '<g font-family="Montserrat,system-ui,sans-serif" fill="' + ink + '" font-size="12.5" font-weight="500">';
+    L.forEach(function (t, i) { s += '<text x="240" y="' + (148 + i * 18) + '"' + (i === 0 ? ' font-weight="700"' : '') + '>' + esc(t) + '</text>'; });
+    s += '<text x="240" y="306" font-weight="700" fill="' + gl + '" letter-spacing="2">zetwal.org</text></g>';
+    s += '<image href="' + LOGO + '" x="484" y="104" width="112" height="137" preserveAspectRatio="xMidYMid meet"/>';
     s += '<text x="40" y="344" font-size="26" font-weight="700" letter-spacing="3" fill="url(#' + id + 'g)">' + esc(grp(o.number)) + '</text>';
     s += '<text x="40" y="372" font-family="Montserrat,system-ui,sans-serif" font-size="12" font-weight="600" letter-spacing="2" fill="' + ink + '">' + esc(String(o.holder || '').toUpperCase()) + '</text>';
     return s + '</svg>';
@@ -289,9 +287,9 @@
   function conditions(t, info) {
     var m = info.months || 12;
     return '<div class="zk-cond"><b>Kondisyon kat la</b><ul>'
-      + '<li>Kat fidelite Zetwal la <b>pa yon kat labank</b>. Li pa sèvi pou peye ni pou retire lajan.</li>'
+      + '<li>Kat fidelite Zetwal la <b>pa yon kat bankè</b>. Ou pa ka retire, ni transfere lajan avèk li.</li>'
       + '<li>Li <b>pa remèt lajan</b> (non remboursable) epi li pa ka bay yon lòt moun. Yon sèl kat pou chak kont.</li>'
-      + '<li>Li valab <b>' + m + ' mwa</b> apati jou ou achte l la, sèlman pou pwodwi Zetwal nan Shop la (pa pou pwodwi patnè yo). Livrezon pa gen rabè.</li>'
+      + '<li>Li valab <b>' + m + ' mwa</b> apati jou ou achte l la, sèlman pou achte nan magazen an oswa sou sit nou an an liy (pwodwi Zetwal yo, pa pwodwi patnè yo). Livrezon pa gen rabè.</li>'
       + '<li>Rabè a se <b>' + fmt(t.pct) + ' %</b> sou pri pwodwi yo. Rabè total pa janm depase <b>' + fmt(info.cap) + ' %</b> epi yo pa kimile ak lòt pwomosyon : se pi gwo a ki aplike.</li>'
       + '<li>Si w anile yon kòmand, rabè kòmand sa a pa konte.</li>'
       + '<li>Zetwal ka sispann yon kat si gen fwod.</li></ul></div>';
@@ -471,7 +469,7 @@
       + '<div class="zk-act">'
       + (ps === 'none' ? '<button type="button" class="zk-btn zk-2" id="zk-ed">Chanje dezen / koulè</button>' : '')
       + (ps === 'none' || ps === 'delivered' ? '<button type="button" class="zk-btn" id="zk-pr">' + (ps === 'delivered' ? 'Yon lòt kopi enprime — ' + fmt(info.print_replace_price) + ' pwen' : 'Enprime kat la — ' + fmt(info.print_price) + ' pwen') + '</button>' : '')
-      + '</div><p class="zk-note">Rabè a aplike otomatikman lè w peye nan Shop la (sèlman pwodwi Zetwal). Kat fidelite, pa yon kat labank.</p>';
+      + '</div><p class="zk-note">Rabè a aplike otomatikman lè w peye nan Shop la (sèlman pwodwi Zetwal). Kat fidelite, pa yon kat bankè.</p>';
     var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(cardOf(), 'zk-tilt', true); wireTilt(pv); wireFlip(pv);
     var ed = b.querySelector('#zk-ed'); if (ed) ed.addEventListener('click', viewEdit);
     var pb = b.querySelector('#zk-pr'); if (pb) pb.addEventListener('click', viewPrint);
