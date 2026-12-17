@@ -306,12 +306,12 @@
     var closed = !info.open && !S.admin;
     var defName = ((me() || {}).displayName || '').toUpperCase().replace(/[^A-ZÀ-ÖØ-Ý' .-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 26);
     if (st.holder == null) st.holder = defName;
-    b.innerHTML = '<h3>Kat Zetwal</h3><p class="zk-lead">Chwazi nivo, dezen ak koulè kat ou. Chak achat nan Shop la ba w yon rabè otomatik.</p>'
+    b.innerHTML = '<h3>Kat Zetwal</h3><p class="zk-lead">Chwazi nivo, dizay ak koulè kat ou. Chak achat nan Shop la ba w yon rabè otomatik.</p>'
       + '<div class="zk-big" id="zk-pv"></div>'
       + '<div class="zk-lab">Nivo</div><div class="zk-tiers">' + info.tiers.map(function (x) {
         return '<button type="button" class="zk-tier' + (x.id === st.tier ? ' on' : '') + '" data-t="' + x.id + '"><b>' + esc(x.name) + '</b><span>−' + fmt(x.pct) + ' %</span><em>' + fmt(x.price) + ' pwen</em></button>';
       }).join('') + '</div>'
-      + '<div class="zk-lab">Dezen</div><div class="zk-dz">' + Object.keys(DESIGNS).map(function (k) { return '<button type="button" data-d="' + k + '" class="' + (k === st.design ? 'on' : '') + '">' + DESIGNS[k] + '</button>'; }).join('') + '</div>'
+      + '<div class="zk-lab">Dizay</div><div class="zk-dz">' + Object.keys(DESIGNS).map(function (k) { return '<button type="button" data-d="' + k + '" class="' + (k === st.design ? 'on' : '') + '">' + DESIGNS[k] + '</button>'; }).join('') + '</div>'
       + '<div class="zk-lab">Koulè</div><div class="zk-sws">' + Object.keys(COLORS).map(function (k) {
         return '<button type="button" data-c="' + k + '" class="' + (k === st.color ? 'on' : '') + '" aria-label="' + COLORS[k].n + '" title="' + COLORS[k].n + '" style="background:linear-gradient(135deg,' + COLORS[k].a + ',' + COLORS[k].b + ')"></button>';
       }).join('') + '</div>'
@@ -404,7 +404,7 @@
     var b = body(), c = card(), info = S.info || DEF_INFO; if (!b || !c) return;
     var replace = c.print_status === 'delivered', price = replace ? info.print_replace_price : info.print_price;
     var nm = ((me() || {}).displayName || '').slice(0, 60);
-    b.innerHTML = '<h3>Enprime kat la</h3><p class="zk-lead">' + (replace ? 'Yon lòt kopi enprime : ' : 'Enprime kat la : ') + '<b>' + fmt(price) + ' pwen</b>. Nou kontakte w pou konfime livrezon an. Apre demann nan, dezen an pa ka chanje ankò.</p>'
+    b.innerHTML = '<h3>Enprime kat la</h3><p class="zk-lead">' + (replace ? 'Yon lòt kopi enprime : ' : 'Enprime kat la : ') + '<b>' + fmt(price) + ' pwen</b>. Nou kontakte w pou konfime livrezon an. Apre demann nan, dizay an pa ka chanje ankò.</p>'
       + '<div class="zk-big" id="zk-pv"></div>'
       + '<div class="zk-lab">Non</div><input id="zk-n" class="zk-in2" maxlength="60" autocomplete="name" value="' + esc(nm) + '">'
       + '<div class="zk-lab">Telefòn</div><input id="zk-p" class="zk-in2" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="+509…">'
@@ -434,8 +434,8 @@
   function viewEdit() {
     var b = body(), c = card(); if (!b || !c) return;
     var st = { design: c.design, color: c.color };
-    b.innerHTML = '<h3>Chanje dezen</h3><p class="zk-lead">Ou ka chanje dezen ak koulè gratis jiskaske ou mande enprime kat la.</p><div class="zk-big" id="zk-pv"></div>'
-      + '<div class="zk-lab">Dezen</div><div class="zk-dz">' + Object.keys(DESIGNS).map(function (k) { return '<button type="button" data-d="' + k + '">' + DESIGNS[k] + '</button>'; }).join('') + '</div>'
+    b.innerHTML = '<h3>Chanje dizay</h3><p class="zk-lead">Ou ka chanje dizay ak koulè gratis jiskaske ou mande enprime kat la.</p><div class="zk-big" id="zk-pv"></div>'
+      + '<div class="zk-lab">Dizay</div><div class="zk-dz">' + Object.keys(DESIGNS).map(function (k) { return '<button type="button" data-d="' + k + '">' + DESIGNS[k] + '</button>'; }).join('') + '</div>'
       + '<div class="zk-lab">Koulè</div><div class="zk-sws">' + Object.keys(COLORS).map(function (k) { return '<button type="button" data-c="' + k + '" aria-label="' + COLORS[k].n + '" title="' + COLORS[k].n + '" style="background:linear-gradient(135deg,' + COLORS[k].a + ',' + COLORS[k].b + ')"></button>'; }).join('') + '</div>'
       + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-sv">Sove</button><button type="button" class="zk-btn zk-2" id="zk-bk">Retounen</button></div><div class="zk-err" id="zk-er"></div>';
     function paint() {
@@ -451,7 +451,7 @@
     b.querySelector('#zk-sv').addEventListener('click', async function () {
       var er = b.querySelector('#zk-er'); this.disabled = true;
       var r = null; try { r = (await sbc().rpc('card_design', { p_design: st.design, p_color: st.color })).data; } catch (e) {}
-      if (!r || !r.ok) { er.textContent = r && r.error === 'locked' ? 'Dezen an pa ka chanje ankò.' : 'Pa ka sove kounye a.'; this.disabled = false; return; }
+      if (!r || !r.ok) { er.textContent = r && r.error === 'locked' ? 'Dizay an pa ka chanje ankò.' : 'Pa ka sove kounye a.'; this.disabled = false; return; }
       await reload(); paintSection(); viewHome();
     });
   }
@@ -472,7 +472,7 @@
       + '<dt>Ou ekonomize</dt><dd>' + fmt(sav) + ' G' + (n ? ' sou ' + n + ' kòmand' : '') + '</dd>'
       + '<dt>7 dènye jou</dt><dd>' + fmt(Number(S.mine.savings_week) || 0) + ' G</dd></dl><p class="zk-note">Touche kat la pou vire l epi wè QR a. Chak lendi ou resevwa yon mesaj ak sa w ekonomize.</p>' + pr
       + '<div class="zk-act">'
-      + (ps === 'none' ? '<button type="button" class="zk-btn zk-2" id="zk-ed">Chanje dezen / koulè</button>' : '')
+      + (ps === 'none' ? '<button type="button" class="zk-btn zk-2" id="zk-ed">Chanje dizay / koulè</button>' : '')
       + (ps === 'none' || ps === 'delivered' ? '<button type="button" class="zk-btn" id="zk-pr">' + (ps === 'delivered' ? 'Yon lòt kopi enprime — ' + fmt(info.print_replace_price) + ' pwen' : 'Enprime kat la — ' + fmt(info.print_price) + ' pwen') + '</button>' : '')
       + '</div><p class="zk-note">Rabè a aplike otomatikman lè w peye nan Shop la (sèlman pwodwi Zetwal). Kat fidelite, pa yon kat bankè.</p>';
     var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(cardOf(), 'zk-tilt', true); wireTilt(pv); wireFlip(pv);
@@ -499,7 +499,7 @@
     sec.querySelector('.zk-pills').innerHTML = info.tiers.map(function (x) { return '<span>' + esc(x.name) + ' · −' + fmt(x.pct) + ' %</span>'; }).join('');
     sec.querySelector('.zk-open').textContent = c ? 'Wè kat mwen' : (info.open ? 'Chwazi kat mwen' : 'Wè kat yo');
     sec.querySelector('.zk-sub').textContent = c ? 'Kat ' + c.name + ' aktif : rabè ' + fmt(c.applied_pct) + ' % sou pwodwi Zetwal yo.'
-      : 'Achte yon kat yon sèl fwa, epi chak achat nan Shop la ba w yon rabè otomatik pandan ' + (info.months || 12) + ' mwa. Twa nivo, dezen wayal, ou chwazi koulè a.';
+      : 'Achte yon kat yon sèl fwa, epi chak achat nan Shop la ba w yon rabè otomatik pandan ' + (info.months || 12) + ' mwa. Twa nivo, dizay wayal, ou chwazi koulè a.';
   }
   function mountSection() {
     css();
