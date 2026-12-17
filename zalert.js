@@ -22,7 +22,7 @@
   function busy() {
     if (document.hidden || document.getElementById('zads')) return true;
     var m = document.querySelectorAll('[role="dialog"],.modal.open,.modal.show,#zl-md,.overlay.open');
-    for (var i = 0; i < m.length; i++) { var r = m[i].getBoundingClientRect(); if (r.width > 200 && r.height > 200 && getComputedStyle(m[i]).display !== 'none') return true; }
+    for (var i = 0; i < m.length; i++) { var r = m[i].getBoundingClientRect(), c = getComputedStyle(m[i]); if (r.width > 200 && r.height > 200 && c.display !== 'none' && c.visibility !== 'hidden' && parseFloat(c.opacity) > 0.05 && m[i].getAttribute('aria-hidden') !== 'true' && !m[i].hasAttribute('hidden')) return true; }
     return false;
   }
   function css() {
