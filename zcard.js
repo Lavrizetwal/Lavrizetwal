@@ -18,6 +18,16 @@
     nacre:    { n: 'Nakre',         a: '#F4EFE6', b: '#CBBFA5', sw: '#D9CFB8', light: true }
   };
   var DESIGNS = { nuit: 'Nwit wayal', etoile: 'Etwal lò', couronne: 'Kouwòn' };
+  /* Fonds photo réalistes (dossier kat/) : choix groupés par famille */
+  var PH = {
+    citadelle: ['Sitadèl Laferyè', 'Ayiti'], sanssouci: ['Palè Sansousi', 'Ayiti'], marron: ['Nèg Mawon', 'Ayiti'], gonaives: ['Gonayiv nan solèy kouche', 'Ayiti'],
+    marbre: ['Mab wayal', 'Liks'], artdeco: ['Art dekò nwa ak lò', 'Liks'], cristal: ['Kristal ak lò', 'Liks'],
+    baie: ['Baz Karayib', 'Lanati'], bassin: ['Basen Ble', 'Lanati'], montagnes: ['Mòn ak bwouya', 'Lanati'],
+    ciel: ['Syèl Karayib', 'Espas'], nebuleuse: ['Nebilez ak planèt', 'Espas']
+  };
+  var PH_DIM = { marbre: .42, baie: .16, bassin: .16, montagnes: .12, gonaives: .1, cristal: .08, artdeco: .06 };
+  var PH_GROUPS = ['Ayiti', 'Liks', 'Lanati', 'Espas'];
+  var PH_DEF = 'citadelle';
   var TIERS = { polaris: { stars: 1 }, vega: { stars: 2 }, sirius: { stars: 3 } };
   var DEF_INFO = { open: false, cap: 5, months: 12, print_price: 750, print_replace_price: 300, rate: 1, tiers: [
     { id: 'polaris', name: 'Polaris', price: 350, pct: 0.5 }, { id: 'vega', name: 'Vega', price: 2500, pct: 1.5 }, { id: 'sirius', name: 'Sirius', price: 11000, pct: 3 } ] };
@@ -46,7 +56,7 @@
   var seq = 0;
   function svg(o) {
     o = o || {};
-    var id = 'zk' + (++seq), c = COLORS[o.color] || COLORS.bleu, light = !!c.light, d = DESIGNS[o.design] ? o.design : 'nuit', t = TIERS[o.tier] ? o.tier : 'polaris';
+    var id = 'zk' + (++seq), ph = PH[o.design] ? o.design : '', c = COLORS[o.color] || COLORS.bleu, light = !ph && !!c.light, d = ph ? 'photo' : (DESIGNS[o.design] ? o.design : 'nuit'), t = TIERS[o.tier] ? o.tier : 'polaris';
     var g1 = light ? '#8A6914' : '#FFF1B8', g2 = light ? '#A9822A' : '#E6C25E', g3 = light ? '#5E440A' : '#A8841F', gl = light ? '#7A5A10' : '#E8C763';
     var name = String(o.name || t).toUpperCase(), pct = Number(o.pct);
     var pctTxt = isFinite(pct) && pct > 0 ? (Math.round(pct * 100) / 100).toLocaleString('fr-FR') + ' %' : '';
@@ -57,9 +67,13 @@
       + '<radialGradient id="' + id + 'h" cx=".22" cy=".12" r=".9"><stop offset="0" stop-color="#fff" stop-opacity="' + (light ? '.55' : '.16') + '"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
       + '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + g1 + '"/><stop offset=".38" stop-color="' + g2 + '"/><stop offset=".62" stop-color="' + g3 + '"/><stop offset="1" stop-color="' + g1 + '"/></linearGradient>'
       + '<clipPath id="' + id + 'c"><rect width="640" height="404" rx="26"/></clipPath>'
+      + '<linearGradient id="' + id + 'v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".58"/><stop offset=".34" stop-color="#000" stop-opacity=".10"/><stop offset=".56" stop-color="#000" stop-opacity=".10"/><stop offset="1" stop-color="#000" stop-opacity=".72"/></linearGradient>'
+      + '<radialGradient id="' + id + 'r" cx=".86" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>'
+      + '<filter id="' + id + 'd" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="1.6" stdDeviation="2.2" flood-color="#000" flood-opacity=".75"/></filter>'
       + '<pattern id="' + id + 'p" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M0 44 Q22 -4 44 44" fill="none" stroke="' + gl + '" stroke-width=".9" opacity=".32"/><path d="M-22 44 Q0 -4 22 44" fill="none" stroke="' + gl + '" stroke-width=".9" opacity=".32"/><circle cx="22" cy="13" r="1.7" fill="' + gl + '" opacity=".5"/></pattern>'
       + '</defs>';
-    s += '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="url(#' + id + 'b)"/><rect width="640" height="404" fill="url(#' + id + 'h)"/>';
+    if (ph) s += '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="#0B1020"/><image href="kat/' + ph + '.webp" width="640" height="404" preserveAspectRatio="xMidYMid slice"/><rect width="640" height="404" fill="#000" opacity="' + (PH_DIM[ph] || 0) + '"/><rect width="640" height="404" fill="url(#' + id + 'v)"/><rect width="640" height="404" fill="url(#' + id + 'r)"/>';
+    else s += '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="url(#' + id + 'b)"/><rect width="640" height="404" fill="url(#' + id + 'h)"/>';
 
     if (d === 'nuit') {
       var r = rng(t === 'polaris' ? 11 : t === 'vega' ? 23 : 37), i, x, y, rr;
@@ -84,7 +98,7 @@
       }
       s += '<circle cx="500" cy="212" r="92" stroke-width=".8"/><circle cx="500" cy="212" r="150" stroke-width=".6"/>';
       s += '<path d="' + star(500, 212, 86, 34, 8) + '" stroke-width="1.2"/></g>';
-    } else {
+    } else if (d === 'couronne') {
       s += '<rect width="640" height="404" fill="url(#' + id + 'p)"/>';
       s += '<g transform="translate(196 92) scale(1.2)" opacity="' + (light ? '.3' : '.22') + '"><g fill="none" stroke="url(#' + id + 'g)" stroke-width="1.4"><path d="M0 162 L18 32 L58 98 L108 4 L158 98 L198 32 L216 162Z"/><path d="M0 162 H216 M4 184 H212"/></g>'
         + '<g fill="url(#' + id + 'g)"><circle cx="18" cy="30" r="6"/><circle cx="108" cy="0" r="7"/><circle cx="198" cy="30" r="6"/></g></g>';
@@ -104,6 +118,7 @@
     s += '<image href="' + LOGO + '" x="' + (light ? 30 : 28) + '" y="' + (light ? 28 : 24) + '" width="' + (light ? 126 : 126) + '" height="' + (light ? 154 : 154) + '" preserveAspectRatio="xMidYMid meet"/>';
 
     /* Textes */
+    if (ph) s += '<g filter="url(#' + id + 'd)">';
     s += '<text x="606" y="74" text-anchor="end" font-size="36" font-weight="700" letter-spacing="7" fill="url(#' + id + 'g)">' + esc(name) + '</text>';
     s += '<text x="606" y="98" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="5" fill="' + gl + '" opacity=".9">KAT FIDELITE</text>';
     for (var k = 0; k < TIERS[t].stars; k++) s += '<path d="' + star(598 - k * 22, 120, 8.5, 3.4, 5) + '" fill="url(#' + id + 'g)"/>';
@@ -115,6 +130,7 @@
     s += '<text x="40" y="356" font-family="Montserrat,system-ui,sans-serif" font-size="17" font-weight="600" letter-spacing="2.6" fill="' + (light ? '#3a2c08' : '#F6E9B5') + '">' + esc(holder) + '</text>';
     s += '<text x="606" y="338" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.4" fill="' + gl + '" opacity=".9">VALAB JIS</text>';
     s += '<text x="606" y="360" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="18" font-weight="600" letter-spacing="2" fill="' + (light ? '#3a2c08' : '#F6E9B5') + '">' + esc(expTxt(o.exp, o.months)) + '</text>';
+    if (ph) s += '</g>';
     return s + '</svg>';
   }
 
@@ -129,14 +145,14 @@
   }
   /* Dos de la carte : QR (numéro de carte, aucun secret), rappel des conditions */
   function svgBack(o) {
-    var id = 'zkb' + (++seq), c = COLORS[o.color] || COLORS.bleu, light = !!c.light, t = TIERS[o.tier] ? o.tier : 'polaris';
+    var id = 'zkb' + (++seq), ph = PH[o.design] ? o.design : '', c = ph ? { a: '#070B18', b: '#101A38' } : (COLORS[o.color] || COLORS.bleu), light = !ph && !!c.light, t = TIERS[o.tier] ? o.tier : 'polaris';
     var g1 = light ? '#8A6914' : '#FFF1B8', g2 = light ? '#A9822A' : '#E6C25E', g3 = light ? '#5E440A' : '#A8841F', gl = light ? '#7A5A10' : '#E8C763', ink = light ? '#3a2c08' : '#F6E9B5';
     var num = String(o.number || '').replace(/\D/g, ''), qp = num ? qrPath('ZETWAL|KAT|' + num, 52, 142, 146) : '';
     var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 404" role="img" aria-label="Dèyè kat Zetwal" font-family="\'Cormorant Garamond\',Georgia,serif"><defs>'
       + '<linearGradient id="' + id + 'b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c.a + '"/><stop offset="1" stop-color="' + c.b + '"/></linearGradient>'
       + '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + g1 + '"/><stop offset=".38" stop-color="' + g2 + '"/><stop offset=".62" stop-color="' + g3 + '"/><stop offset="1" stop-color="' + g1 + '"/></linearGradient>'
-      + '<clipPath id="' + id + 'c"><rect width="640" height="404" rx="26"/></clipPath></defs>'
-      + '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="url(#' + id + 'b)"/><rect y="38" width="640" height="52" fill="#000" opacity="' + (light ? '.1' : '.32') + '"/></g>'
+      + '<filter id="' + id + 'z"><feGaussianBlur stdDeviation="5"/></filter><clipPath id="' + id + 'c"><rect width="640" height="404" rx="26"/></clipPath></defs>'
+      + '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="url(#' + id + 'b)"/>' + (ph ? '<image href="kat/' + ph + '.webp" width="640" height="404" preserveAspectRatio="xMidYMid slice" opacity=".34" filter="url(#' + id + 'z)"/><rect width="640" height="404" fill="#050813" opacity=".5"/>' : '') + '<rect y="38" width="640" height="52" fill="#000" opacity="' + (light ? '.1' : '.32') + '"/></g>'
       + '<rect x="13" y="13" width="614" height="378" rx="17" fill="none" stroke="url(#' + id + 'g)" stroke-width="1.6"/>'
       + '<text x="40" y="72" font-size="26" font-weight="700" letter-spacing="6" fill="url(#' + id + 'g)">ZETWAL</text>'
       + '<text x="600" y="70" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="4" fill="' + gl + '">KAT FIDELITE</text>';
@@ -214,6 +230,11 @@
     + '.zk-tier.on{border-color:#D4AF37;background:rgba(212,175,55,.16);box-shadow:0 0 0 1px #D4AF37}'
     + '.zk-dz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.zk-dz button{padding:10px 4px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.04);color:#fff;font:600 .76rem Montserrat,system-ui,sans-serif;cursor:pointer}'
     + '.zk-dz button.on{border-color:#D4AF37;background:rgba(212,175,55,.16);color:#F0D98A}'
+    + '.zk-grp{margin:10px 0 6px;font-size:.72rem;font-weight:600;color:rgba(255,255,255,.7)}'
+    + '.zk-ph{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}@media(min-width:520px){.zk-ph{grid-template-columns:repeat(3,minmax(0,1fr))}}'
+    + '.zk-ph button{position:relative;aspect-ratio:640/404;border-radius:10px;border:2px solid rgba(255,255,255,.22);background-size:cover;background-position:center;cursor:pointer;padding:0;overflow:hidden;color:#fff}'
+    + '.zk-ph button span{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;font-size:.66rem;font-weight:600;text-align:left;background:linear-gradient(transparent,rgba(0,0,0,.78))}'
+    + '.zk-ph button.on{border-color:#F0D98A;box-shadow:0 0 0 2px #0d1634,0 0 0 4px #D4AF37}'
     + '.zk-sws{display:flex;flex-wrap:wrap;gap:10px}.zk-sws button{width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.3);cursor:pointer;padding:0;position:relative}'
     + '.zk-sws button.on{border-color:#F0D98A;box-shadow:0 0 0 2px #0d1634,0 0 0 4px #D4AF37}'
     + '.zk-in2{width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);color:#fff;font:600 .95rem Montserrat,system-ui,sans-serif;letter-spacing:1px}'
@@ -301,6 +322,25 @@
   }
   function breakEven(t) { return t.pct > 0 ? Math.round(t.price / (t.pct / 100)) : 0; }
 
+  /* Sélecteur de fonds : miniatures par famille + (fonds classiques) couleurs */
+  function pickerHtml(st) {
+    var h = '<div class="zk-lab">Dizay (chwazi yon background)</div>';
+    PH_GROUPS.forEach(function (g) {
+      h += '<div class="zk-grp">' + g + '</div><div class="zk-ph">';
+      Object.keys(PH).forEach(function (k) {
+        if (PH[k][1] !== g) return;
+        h += '<button type="button" data-d="' + k + '" aria-label="' + esc(PH[k][0]) + '" title="' + esc(PH[k][0]) + '" style="background-image:url(kat/t-' + k + '.webp)"><span>' + esc(PH[k][0]) + '</span></button>';
+      });
+      h += '</div>';
+    });
+    h += '<div class="zk-grp">Klasik</div><div class="zk-dz">' + Object.keys(DESIGNS).map(function (k) { return '<button type="button" data-d="' + k + '">' + DESIGNS[k] + '</button>'; }).join('') + '</div>';
+    h += '<div id="zk-colw"' + (PH[st.design] ? ' hidden' : '') + '><div class="zk-lab">Koulè</div><div class="zk-sws">' + Object.keys(COLORS).map(function (k) {
+      return '<button type="button" data-c="' + k + '" aria-label="' + COLORS[k].n + '" title="' + COLORS[k].n + '" style="background:linear-gradient(135deg,' + COLORS[k].a + ',' + COLORS[k].b + ')"></button>';
+    }).join('') + '</div></div>';
+    return h;
+  }
+  function syncColors(b, st) { var w = b.querySelector('#zk-colw'); if (w) w.hidden = !!PH[st.design]; }
+
   function viewBuy(st) {
     var b = body(), info = S.info || DEF_INFO, t = tierOf(st.tier), logged = !!meUid();
     var closed = !info.open && !S.admin;
@@ -311,10 +351,7 @@
       + '<div class="zk-lab">Nivo</div><div class="zk-tiers">' + info.tiers.map(function (x) {
         return '<button type="button" class="zk-tier' + (x.id === st.tier ? ' on' : '') + '" data-t="' + x.id + '"><b>' + esc(x.name) + '</b><span>−' + fmt(x.pct) + ' %</span><em>' + fmt(x.price) + ' pwen</em></button>';
       }).join('') + '</div>'
-      + '<div class="zk-lab">Dizay</div><div class="zk-dz">' + Object.keys(DESIGNS).map(function (k) { return '<button type="button" data-d="' + k + '" class="' + (k === st.design ? 'on' : '') + '">' + DESIGNS[k] + '</button>'; }).join('') + '</div>'
-      + '<div class="zk-lab">Koulè</div><div class="zk-sws">' + Object.keys(COLORS).map(function (k) {
-        return '<button type="button" data-c="' + k + '" class="' + (k === st.color ? 'on' : '') + '" aria-label="' + COLORS[k].n + '" title="' + COLORS[k].n + '" style="background:linear-gradient(135deg,' + COLORS[k].a + ',' + COLORS[k].b + ')"></button>';
-      }).join('') + '</div>'
+      + pickerHtml(st)
       + '<div class="zk-lab">Non sou kat la</div><input id="zk-h" class="zk-in2" maxlength="26" autocomplete="name" placeholder="NON OU" value="' + esc(st.holder) + '">'
       + '<div class="zk-sum" id="zk-sm"></div>'
       + '<div id="zk-cd"></div>'
@@ -334,6 +371,7 @@
       Array.prototype.forEach.call(b.querySelectorAll('[data-t]'), function (x) { x.classList.toggle('on', x.getAttribute('data-t') === st.tier); });
       Array.prototype.forEach.call(b.querySelectorAll('[data-d]'), function (x) { x.classList.toggle('on', x.getAttribute('data-d') === st.design); });
       Array.prototype.forEach.call(b.querySelectorAll('[data-c]'), function (x) { x.classList.toggle('on', x.getAttribute('data-c') === st.color); });
+      syncColors(b, st);
     }
     paint();
     if (closed) b.querySelector('#zk-er').textContent = 'Kat yo poko louvri pou vant. Tounen byento.';
@@ -435,14 +473,14 @@
     var b = body(), c = card(); if (!b || !c) return;
     var st = { design: c.design, color: c.color };
     b.innerHTML = '<h3>Chanje dizay</h3><p class="zk-lead">Ou ka chanje dizay ak koulè gratis jiskaske ou mande enprime kat la.</p><div class="zk-big" id="zk-pv"></div>'
-      + '<div class="zk-lab">Dizay</div><div class="zk-dz">' + Object.keys(DESIGNS).map(function (k) { return '<button type="button" data-d="' + k + '">' + DESIGNS[k] + '</button>'; }).join('') + '</div>'
-      + '<div class="zk-lab">Koulè</div><div class="zk-sws">' + Object.keys(COLORS).map(function (k) { return '<button type="button" data-c="' + k + '" aria-label="' + COLORS[k].n + '" title="' + COLORS[k].n + '" style="background:linear-gradient(135deg,' + COLORS[k].a + ',' + COLORS[k].b + ')"></button>'; }).join('') + '</div>'
+      + pickerHtml(st)
       + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-sv">Sove</button><button type="button" class="zk-btn zk-2" id="zk-bk">Retounen</button></div><div class="zk-err" id="zk-er"></div>';
     function paint() {
       var o = cardOf(); o.design = st.design; o.color = st.color;
       var pv = b.querySelector('#zk-pv'); pv.innerHTML = cardHtml(o, 'zk-tilt'); wireTilt(pv);
       Array.prototype.forEach.call(b.querySelectorAll('[data-d]'), function (x) { x.classList.toggle('on', x.getAttribute('data-d') === st.design); });
       Array.prototype.forEach.call(b.querySelectorAll('[data-c]'), function (x) { x.classList.toggle('on', x.getAttribute('data-c') === st.color); });
+      syncColors(b, st);
     }
     paint();
     Array.prototype.forEach.call(b.querySelectorAll('[data-d]'), function (x) { x.addEventListener('click', function () { st.design = x.getAttribute('data-d'); paint(); }); });
@@ -458,7 +496,7 @@
 
   function viewHome(justPrinted) {
     var b = body(), c = card(); if (!b) return;
-    if (!c) { viewBuy({ tier: 'vega', design: 'nuit', color: 'bleu' }); return; }
+    if (!c) { viewBuy({ tier: 'vega', design: 'citadelle', color: 'bleu' }); return; }
     var info = S.info || DEF_INFO, sav = Number(S.mine.savings) || 0, n = Number(S.mine.orders) || 0;
     var exp = ''; try { exp = new Date(c.expires_at).toLocaleDateString('fr-FR', { timeZone: 'America/Port-au-Prince', day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) { exp = c.expires_at; }
     var ps = c.print_status, pr = '';
@@ -484,12 +522,12 @@
     var b = shell(); b.innerHTML = '<h3>Kat Zetwal</h3><p class="zk-lead">Chajman…</p>';
     await reload();
     if (!ov) return;
-    if (card()) viewHome(); else viewBuy({ tier: 'vega', design: 'nuit', color: 'bleu' });
+    if (card()) viewHome(); else viewBuy({ tier: 'vega', design: 'citadelle', color: 'bleu' });
   }
 
   /* ───────── Section dans la page Shop ───────── */
   var sec = null, cyc = null;
-  var SHOW = [['sirius', 'nuit', 'bleu'], ['vega', 'etoile', 'grenat'], ['polaris', 'couronne', 'emeraude'], ['sirius', 'etoile', 'violet'], ['vega', 'nuit', 'onyx'], ['polaris', 'etoile', 'nacre']];
+  var SHOW = [['sirius', 'citadelle', 'bleu'], ['vega', 'nebuleuse', 'grenat'], ['polaris', 'marbre', 'emeraude'], ['sirius', 'marron', 'violet'], ['vega', 'baie', 'onyx'], ['polaris', 'artdeco', 'nacre'], ['sirius', 'cristal', 'bleu'], ['vega', 'ciel', 'grenat']];
   function paintSection() {
     if (!sec) return; var info = S.info || DEF_INFO, c = card(), idx = sec._i || 0;
     var host = sec.querySelector('.zk-prev'); if (!host) return;
