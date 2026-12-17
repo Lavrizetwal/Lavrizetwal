@@ -233,7 +233,12 @@
   /* ───────── État et serveur ───────── */
   var S = { info: null, mine: null, admin: false, uid: null, p: null };
   function sbc() { return G.sb || null; }
-  function meUid() { return G._me && G._me.uid || null; }
+  function me() {
+    if (G._me && G._me.uid) return G._me;
+    try { var u = G.firebase && G.firebase.apps && G.firebase.apps.length && G.firebase.auth().currentUser; if (u) return { uid: u.uid, email: u.email, displayName: u.displayName }; } catch (e) {}
+    return null;
+  }
+  function meUid() { var m = me(); return m && m.uid || null; }
   function tierOf(id) { var t = (S.info || DEF_INFO).tiers; for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i]; return t[0]; }
   async function load() {
     var c = sbc();
@@ -299,7 +304,7 @@
   function viewBuy(st) {
     var b = body(), info = S.info || DEF_INFO, t = tierOf(st.tier), logged = !!meUid();
     var closed = !info.open && !S.admin;
-    var defName = (G._me && (G._me.displayName || '') || '').toUpperCase().replace(/[^A-ZÀ-ÖØ-Ý' .-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 26);
+    var defName = ((me() || {}).displayName || '').toUpperCase().replace(/[^A-ZÀ-ÖØ-Ý' .-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 26);
     if (st.holder == null) st.holder = defName;
     b.innerHTML = '<h3>Kat Zetwal</h3><p class="zk-lead">Chwazi nivo, dezen ak koulè kat ou. Chak achat nan Shop la ba w yon rabè otomatik.</p>'
       + '<div class="zk-big" id="zk-pv"></div>'
@@ -398,7 +403,7 @@
   function viewPrint() {
     var b = body(), c = card(), info = S.info || DEF_INFO; if (!b || !c) return;
     var replace = c.print_status === 'delivered', price = replace ? info.print_replace_price : info.print_price;
-    var nm = (G._me && G._me.displayName || '').slice(0, 60);
+    var nm = ((me() || {}).displayName || '').slice(0, 60);
     b.innerHTML = '<h3>Enprime kat la</h3><p class="zk-lead">' + (replace ? 'Yon lòt kopi enprime : ' : 'Enprime kat la : ') + '<b>' + fmt(price) + ' pwen</b>. Nou kontakte w pou konfime livrezon an. Apre demann nan, dezen an pa ka chanje ankò.</p>'
       + '<div class="zk-big" id="zk-pv"></div>'
       + '<div class="zk-lab">Non</div><input id="zk-n" class="zk-in2" maxlength="60" autocomplete="name" value="' + esc(nm) + '">'
@@ -499,7 +504,7 @@
   function mountSection() {
     css();
     if (document.getElementById('kat')) return;
-    var anchor = document.getElementById('mande'); if (!anchor || !anchor.parentNode) return;
+    var anchor = document.getElementById('mande') || document.getElementById('zs-card'); if (!anchor || !anchor.parentNode) return;
     sec = document.createElement('section'); sec.className = 'zk-sec'; sec.id = 'kat';
     sec.innerHTML = '<div class="zk-ban"><div><h2>Kat Zetwal</h2><p class="zk-sub"></p><div class="zk-pills"></div><button type="button" class="zk-btn zk-open"></button></div><div class="zk-prev" aria-hidden="true"></div></div>';
     anchor.parentNode.insertBefore(sec, anchor);
