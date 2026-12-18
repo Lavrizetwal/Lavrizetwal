@@ -54,8 +54,59 @@
     sirius:  { pts: [[330, 150], [298, 202], [350, 206], [384, 170], [332, 252], [290, 242], [402, 236]], lines: [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5], [4, 6], [0, 3]], big: 0 }
   };
   var seq = 0;
+  /* ───────── Kat GOLD (admins seulement) : or pur, aucune remise ───────── */
+  function svgGold(o) {
+    var id = 'zkg' + (++seq), holder = String(o.holder || 'ADMIN ZETWAL').toUpperCase();
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 404" role="img" aria-label="Kat Gold Zetwal (admin)" font-family="\'Cormorant Garamond\',Georgia,serif"><defs>'
+      + '<linearGradient id="' + id + 'a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8C6612"/><stop offset=".16" stop-color="#E9C95A"/><stop offset=".3" stop-color="#FFF3B8"/><stop offset=".46" stop-color="#D4AF37"/><stop offset=".62" stop-color="#9C7418"/><stop offset=".78" stop-color="#EBCB62"/><stop offset=".9" stop-color="#FFF0A8"/><stop offset="1" stop-color="#A67C14"/></linearGradient>'
+      + '<linearGradient id="' + id + 'h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+      + '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF1B8"/><stop offset=".4" stop-color="#E6C25E"/><stop offset=".7" stop-color="#A8841F"/><stop offset="1" stop-color="#FFF1B8"/></linearGradient>'
+      + '<pattern id="' + id + 'l" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><line x1="0" y1="0" x2="0" y2="4" stroke="#5a3f05" stroke-opacity=".10" stroke-width="1"/></pattern>'
+      + '<clipPath id="' + id + 'c"><rect width="640" height="404" rx="26"/></clipPath></defs>'
+      + '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="url(#' + id + 'a)"/><rect width="640" height="404" fill="url(#' + id + 'l)"/>'
+      + '<g transform="rotate(-18 320 202)"><rect x="140" y="-60" width="120" height="520" fill="url(#' + id + 'h)"/></g></g>'
+      + '<rect x="13" y="13" width="614" height="378" rx="17" fill="none" stroke="#4A3304" stroke-opacity=".75" stroke-width="2"/>'
+      + '<rect x="19" y="19" width="602" height="366" rx="12" fill="none" stroke="#FFF6CF" stroke-opacity=".8" stroke-width="1"/>';
+    s += '<rect x="26" y="26" width="140" height="172" rx="16" fill="#0B1F4D" stroke="#4A3304" stroke-width="1.6"/><image href="' + LOGO + '" x="33" y="32" width="126" height="154" preserveAspectRatio="xMidYMid meet"/>';
+    s += '<text x="606" y="70" text-anchor="end" font-size="40" font-weight="700" letter-spacing="9" fill="#2E1F02">GOLD</text>';
+    s += '<text x="606" y="94" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="12.5" font-weight="700" letter-spacing="4.4" fill="#4A3304">KAT ZETWAL</text>';
+    for (var k = 0; k < 4; k++) s += '<path d="' + star(598 - k * 22, 116, 8.5, 3.4, 5) + '" fill="#2E1F02"/>';
+    s += '<text x="606" y="186" text-anchor="end" font-size="76" font-weight="700" letter-spacing="12" fill="#2E1F02">CEO</text>';
+    s += '<text x="606" y="214" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="12.5" font-weight="700" letter-spacing="3" fill="#4A3304">CHIEF EXECUTIVE OFFICER</text>';
+    s += '<rect x="26" y="248" width="588" height="130" rx="14" fill="#1A1000" fill-opacity=".68" stroke="#FFF1B8" stroke-opacity=".6" stroke-width=".8"/>';
+    s += '<text x="44" y="296" font-size="42" font-weight="700" letter-spacing="3" fill="url(#' + id + 'g)">' + esc(grp(o.number)) + '</text>';
+    s += '<text x="596" y="276" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="10.5" font-weight="600" letter-spacing="2.4" fill="#E8C763">VALAB</text>';
+    s += '<text x="596" y="296" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="15" font-weight="600" letter-spacing="2" fill="#FFF1B8">TOUT TAN</text>';
+    /* Nom complet (jusqu'à 45 lettres) : toute la largeur, la taille s'adapte */
+    var hl = holder.length, hs = hl > 30 ? 15 : (hl > 22 ? 17 : 20), ls = hl > 30 ? 1.4 : 2.4;
+    s += '<text x="44" y="352" font-family="Montserrat,system-ui,sans-serif" font-size="' + hs + '" font-weight="600" letter-spacing="' + ls + '" fill="#FFF1B8"' + (hl > 36 ? ' textLength="552" lengthAdjust="spacingAndGlyphs"' : '') + '>' + esc(holder) + '</text>';
+    s += '<text x="44" y="370" font-family="Montserrat,system-ui,sans-serif" font-size="10" font-weight="600" letter-spacing="2.4" fill="#E8C763" opacity=".85">CEO · ZETWAL</text>';
+    return s + '</svg>';
+  }
+  function svgBackGold(o) {
+    var id = 'zkgb' + (++seq), num = String(o.number || '').replace(/\D/g, ''), qp = num ? qrPath('ZETWAL|GOLD|' + num, 52, 142, 146) : '';
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 404" role="img" aria-label="Dèyè kat Gold Zetwal" font-family="\'Cormorant Garamond\',Georgia,serif"><defs>'
+      + '<linearGradient id="' + id + 'a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8C6612"/><stop offset=".25" stop-color="#E9C95A"/><stop offset=".5" stop-color="#FFF3B8"/><stop offset=".75" stop-color="#C9A227"/><stop offset="1" stop-color="#8C6612"/></linearGradient>'
+      + '<clipPath id="' + id + 'c"><rect width="640" height="404" rx="26"/></clipPath></defs>'
+      + '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="url(#' + id + 'a)"/><rect y="38" width="640" height="52" fill="#1A1000" opacity=".78"/></g>'
+      + '<rect x="13" y="13" width="614" height="378" rx="17" fill="none" stroke="#4A3304" stroke-opacity=".75" stroke-width="2"/>'
+      + '<text x="40" y="72" font-size="26" font-weight="700" letter-spacing="6" fill="#FFF1B8">ZETWAL</text>'
+      + '<text x="600" y="70" text-anchor="end" font-family="Montserrat,system-ui,sans-serif" font-size="12.5" font-weight="700" letter-spacing="3.6" fill="#FFF1B8">CEO · KAT GOLD</text>';
+    s += '<rect x="40" y="130" width="170" height="170" rx="14" fill="#fff" stroke="#4A3304" stroke-width="2"/>';
+    s += qp ? '<path d="' + qp + '" fill="#0B1F4D"/>' : '<text x="125" y="222" text-anchor="middle" font-size="14" fill="#0B1F4D">QR</text>';
+    var L = ['Kat Gold: CEO Zetwal.', 'Pa gen rabè, pa gen achte.', 'Pa pase l bay pesonn.'];
+    s += '<g font-family="Montserrat,system-ui,sans-serif" fill="#2E1F02" font-size="13.5" font-weight="600">';
+    L.forEach(function (t, i) { s += '<text x="240" y="' + (156 + i * 20) + '"' + (i === 0 ? ' font-weight="700"' : '') + '>' + esc(t) + '</text>'; });
+    s += '<text x="240" y="262" font-weight="700" letter-spacing="2">zetwal.org</text></g>';
+    s += '<rect x="476" y="100" width="128" height="150" rx="14" fill="#0B1F4D" stroke="#4A3304" stroke-width="1.6"/><image href="' + LOGO + '" x="484" y="106" width="112" height="137" preserveAspectRatio="xMidYMid meet"/>';
+    s += '<text x="40" y="344" font-size="26" font-weight="700" letter-spacing="3" fill="#2E1F02">' + esc(grp(o.number)) + '</text>';
+    s += '<text x="40" y="372" font-family="Montserrat,system-ui,sans-serif" font-size="12" font-weight="700" letter-spacing="1.6" fill="#2E1F02" textLength="' + Math.min(560, Math.max(60, String(o.holder || '').length * 12.5)) + '" lengthAdjust="spacingAndGlyphs">' + esc(String(o.holder || '').toUpperCase()) + '</text>';
+    return s + '</svg>';
+  }
+
   function svg(o) {
     o = o || {};
+    if (o.tier === 'gold') return svgGold(o);
     var id = 'zk' + (++seq), ph = PH[o.design] ? o.design : '', c = COLORS[o.color] || COLORS.bleu, light = !ph && !!c.light, d = ph ? 'photo' : (DESIGNS[o.design] ? o.design : 'nuit'), t = TIERS[o.tier] ? o.tier : 'polaris';
     var g1 = light ? '#8A6914' : '#FFF1B8', g2 = light ? '#A9822A' : '#E6C25E', g3 = light ? '#5E440A' : '#A8841F', gl = light ? '#7A5A10' : '#E8C763';
     var name = String(o.name || t).toUpperCase(), pct = Number(o.pct);
@@ -149,6 +200,7 @@
   }
   /* Dos de la carte : QR (numéro de carte, aucun secret), rappel des conditions */
   function svgBack(o) {
+    if (o && o.tier === 'gold') return svgBackGold(o);
     var id = 'zkb' + (++seq), ph = PH[o.design] ? o.design : '', c = ph ? { a: '#070B18', b: '#101A38' } : (COLORS[o.color] || COLORS.bleu), light = !ph && !!c.light, t = TIERS[o.tier] ? o.tier : 'polaris';
     var g1 = light ? '#8A6914' : '#FFF1B8', g2 = light ? '#A9822A' : '#E6C25E', g3 = light ? '#5E440A' : '#A8841F', gl = light ? '#7A5A10' : '#E8C763', ink = light ? '#3a2c08' : '#F6E9B5';
     var num = String(o.number || '').replace(/\D/g, ''), qp = num ? qrPath('ZETWAL|KAT|' + num, 52, 142, 146) : '';
@@ -304,6 +356,8 @@
     if (S.uid) {
       try { var m = await c.rpc('card_mine'); if (m && m.data && m.data.ok) S.mine = m.data; } catch (e) {}
       try { var a = await c.rpc('is_admin'); S.admin = !!(a && a.data === true); } catch (e) {}
+      S.gold = null;
+      if (S.admin) { try { var gd = await c.rpc('gold_card_mine'); if (gd && gd.data && gd.data.ok) S.gold = gd.data.card; } catch (e) {} }
     }
   }
   function reload() { S.p = load(); return S.p; }
@@ -552,11 +606,31 @@
     var pb = b.querySelector('#zk-pr'); if (pb) pb.addEventListener('click', viewPrint);
   }
 
+  function viewGold() {
+    var b = body(), g = S.gold; if (!b || !g) return;
+    b.innerHTML = '<h3>Kat Gold mwen</h3><p class="zk-lead">Kat sa a rezève pou admin Zetwal yo. Li pa bay rabè epi li pa sèvi pou achte.</p>'
+      + viewBar() + '<div class="zk-big" id="zk-pv"></div>'
+      + '<label class="zk-lab" for="zk-gh">Non konplè ki sou kat la (45 lèt maksimòm)</label><input id="zk-gh" class="zk-in2" maxlength="45" autocomplete="off" value="' + esc(g.holder) + '"><p class="zk-note" id="zk-gm"></p>'
+      + '<dl class="zk-kv"><dt>Nimewo</dt><dd>' + esc(grp(g.number)) + '</dd><dt>Valab</dt><dd>Tout tan</dd></dl>'
+      + '<div class="zk-act"><button type="button" class="zk-btn zk-2" id="zk-nm">Kat fidelite nòmal</button></div>';
+    mountPv(b, function () { return S.gold; }, true);
+    var gh = b.querySelector('#zk-gh'), gm = b.querySelector('#zk-gm'), gt = null;
+    gh.addEventListener('input', function () {
+      var v = gh.value.toUpperCase().replace(/[^A-ZÀ-ÖØ-Ý' .-]/g, '').replace(/\s+/g, ' ');
+      S.gold = Object.assign({}, S.gold, { holder: v || 'ADMIN ZETWAL' }); mountPv(b, function () { return S.gold; }, true);
+      clearTimeout(gt); gt = setTimeout(async function () {
+        var t = v.trim(); if (t.length < 2) { gm.textContent = 'Non an two kout.'; return; }
+        try { var r = await sbc().rpc('gold_card_set_holder', { p_holder: t }); gm.textContent = r && r.data && r.data.ok ? 'Non an anrejistre ✓' : 'Non an pa valid (lèt, espas, apostwòf, tirè sèlman).'; } catch (e) { gm.textContent = 'Erè rezo.'; }
+      }, 700);
+    });
+    b.querySelector('#zk-nm').addEventListener('click', function () { if (card()) viewHome(); else viewBuy({ tier: 'vega', design: 'citadelle', color: 'bleu' }); });
+  }
+
   async function open() {
     var b = shell(); b.innerHTML = '<h3>Kat Zetwal</h3><p class="zk-lead">Chajman…</p>';
     await reload();
     if (!ov) return;
-    if (card()) viewHome(); else viewBuy({ tier: 'vega', design: 'citadelle', color: 'bleu' });
+    if (S.admin && S.gold) viewGold(); else if (card()) viewHome(); else viewBuy({ tier: 'vega', design: 'citadelle', color: 'bleu' });
   }
 
   /* ───────── Section dans la page Shop ───────── */
