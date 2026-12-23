@@ -1108,7 +1108,7 @@ footer small{font-size:.54rem;letter-spacing:1.8px;text-transform:uppercase;colo
 .tag{font-family:var(--serif);font-style:italic;font-size:1.06rem;color:var(--ink-3)}
 
 /* Chwazi sèvis la */
-.svc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:720px;
+.svc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%;max-width:900px;
   margin:34px auto 0}
 .sv{position:relative;padding:20px 14px 17px;border-radius:12px;cursor:pointer;overflow:hidden;
   border:1px solid var(--line);background:linear-gradient(168deg,var(--fill),rgba(255,255,255,.014));
@@ -2086,7 +2086,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-6;pointer-events:none;ba
 
 /* Fèmen aksè (lè se pa ekran gwo) */
 .hero{min-height:0;padding-top:calc(var(--nav) + 40px);padding-bottom:46px;margin-bottom:min(24svh,230px)}
-.hero .svc{width:min(600px,calc(100% - 32px));margin-left:auto;margin-right:auto}
+.hero .svc{width:min(820px,calc(100% - 32px));margin-left:auto;margin-right:auto}
 .hero .big{font-size:clamp(2.6rem,9.5vw,5.4rem)}
 .hero > *{position:relative;z-index:1}
 .hero::before{content:'';position:absolute;z-index:0;left:50%;top:calc(var(--nav) + 16px);bottom:0;
@@ -2603,6 +2603,10 @@ footer #top{margin-right:76px}
       <svg viewBox="0 0 24 24"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/></svg>
       <b>Pake</b><span>Magazen ak pwodwi</span>
     </button>
+    <button class="sv" data-s="sevis" style="--sc:#B79CFF" role="tab">
+      <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5 5L4 17l3 3 5.7-5.7a4 4 0 0 0 5-5l-2.4 2.4-2.3-.7-.7-2.3 2.4-2.4Z"/></svg>
+      <b>Sèvis</b><span>Elektrisyen, plonbye…</span>
+    </button>
   </div>
   <p style="text-align:center;margin:14px 0 0"><a href="patne.html" class="btn btn-o" id="vin-patne" style="display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border:1px solid var(--gold,#D4AF37);border-radius:99px;color:var(--gold,#D4AF37);text-decoration:none;font-weight:600">Vin patnè nou !!</a></p>
   <p class="hero-hint" id="hero-hint">Mete souri a oswa dwèt ou sou wout la, machin yo ap kanpe.</p>
@@ -2758,6 +2762,18 @@ footer #top{margin-right:76px}
 </section>
 
 <!-- ══════════ PAKE ══════════ -->
+<section class="sec pane" id="pane-sevis" style="--sc:#B79CFF">
+  <div class="wrap">
+    <div class="head"><div>
+      <div class="eyebrow up">Pwofesyonèl lokal</div>
+      <h2 class="h2">Jwenn yon moun pou sèvis ou</h2>
+      <div class="draw" style="--w:110px;margin-top:14px"></div>
+    </div><div class="count up d2" id="s-count">—</div></div>
+    <div id="s-body"></div>
+    <p style="text-align:center;margin-top:18px"><a href="patne.html" class="btn btn-o" style="display:inline-block">Ofri sèvis ou sou Zetwal</a></p>
+  </div>
+</section>
+
 <section class="sec pane" id="pane-pake" style="--sc:#6FD8E8">
   <div class="wrap">
     <div class="head">
@@ -4192,10 +4208,11 @@ $$('#svc .sv').forEach(function(b){
     $$('#svc .sv').forEach(function(o){ o.classList.remove('on'); });
     b.classList.add('on');
     svc = b.getAttribute('data-s');
-    ['taksi','manje','pake'].forEach(function(k){
+    ['taksi','manje','pake','sevis'].forEach(function(k){
       $('#pane-'+k).classList.toggle('on', k === svc);
     });
     if(svc === 'manje' || svc === 'pake') loadMarket(svc);
+    if(svc === 'sevis') loadSevis();
     paintCart();
     var y = $('#pane-'+svc).getBoundingClientRect().top + scrollY - 70;
     scrollTo({ top:y, behavior: CALM ? 'auto' : 'smooth' });
@@ -4974,6 +4991,7 @@ async function loadMarket(kind){
   if(!sb){ loaded[kind] = true; renderMarket(kind); return; }
   try{
     var v = await sb.from('partners').select('*').eq('kind', kind).eq('active', true).order('name');
+    if(kind === 'pake' && v.data) v.data = v.data.filter(function(x){ return !(Array.isArray(x.tags) && x.tags.indexOf('Sèvis') >= 0); });
     var ids = (v.data||[]).map(function(x){ return x.id; });
     var it = { data:[] };
     if(ids.length) it = await sb.from('partner_items').select('*').in('partner_id', ids)
@@ -5002,6 +5020,35 @@ async function loadZetwalShelf(){
         + '<b style="display:block;padding:8px 10px;font-size:.82rem;line-height:1.25">' + esc(x.name||'') + '</b></a>'; }).join('')
       + '</div><a href="shop.html" class="btn btn-o" style="display:inline-block;margin-top:6px">Wè tout Shop la</a></div>';
   }catch(e){}
+}
+/* ══ SÈVIS : patnè ki ofri sèvis (elektrisyen, plonbye…) ══ */
+var sevisLoaded = false;
+async function loadSevis(){
+  var body = $('#s-body'); if(!body || sevisLoaded) return;
+  if(!sb){ body.innerHTML = '<div class="empty"><h3>Sèvis yo poko disponib</h3></div>'; return; }
+  body.innerHTML = '<p style="opacity:.7">K ap chaje…</p>';
+  try{
+    var v = await sb.from('partners').select('id,name,description,logo_url,address,zone,phone,tags,open_from,open_to').eq('kind','pake').eq('active',true).order('name');
+    var L = (v.data||[]).filter(function(x){ return Array.isArray(x.tags) && x.tags.indexOf('Sèvis') >= 0; });
+    var ids = L.map(function(x){ return x.id; }), cnt = {};
+    if(ids.length){ var it = await sb.from('partner_items').select('partner_id,name').in('partner_id', ids).eq('status','approved'); (it.data||[]).forEach(function(x){ cnt[x.partner_id] = (cnt[x.partner_id]||0)+1; }); }
+    $('#s-count').textContent = L.length;
+    if(!L.length){ body.innerHTML = '<div class="empty"><h3>Pa gen founisè sèvis ankò</h3><p>Se ou ki ka premye a. Enskri sou paj patnè a.</p></div>'; sevisLoaded = true; return; }
+    body.innerHTML = '<div class="shelf">' + L.map(function(x){
+      var ph = String(x.phone||'').replace(/[^\d+]/g,''), wa = ph.replace(/\D/g,''), logo = /^https:\/\//i.test(x.logo_url||'') ? x.logo_url : '';
+      var skills = (x.tags||[]).filter(function(t){ return t !== 'Sèvis'; }).join(' · ');
+      return '<article class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px">'
+        + '<div style="display:flex;gap:12px;align-items:center"><span style="width:54px;height:54px;border-radius:50%;flex:none;background:#0a1236 center/cover' + (logo ? ' url(' + esc(logo) + ')' : '') + ';border:2px solid #B79CFF"></span>'
+        + '<div><b style="font-size:1.05rem">' + esc(x.name) + '</b><div style="font-size:.78rem;opacity:.75">' + esc(skills || 'Sèvis') + '</div></div></div>'
+        + (x.description ? '<p style="margin:0;font-size:.86rem;opacity:.85">' + esc(x.description) + '</p>' : '')
+        + '<div style="font-size:.78rem;opacity:.7">' + esc(x.address || x.zone || '') + (cnt[x.id] ? ' · ' + cnt[x.id] + ' sèvis' : '') + '</div>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">'
+        + (ph ? '<a class="btn btn-g" href="tel:' + esc(ph) + '">Rele</a>' : '')
+        + (wa.length >= 7 ? '<a class="btn btn-o" target="_blank" rel="noopener" href="https://wa.me/' + wa + '">WhatsApp</a>' : '')
+        + '<a class="btn btn-o" href="shop.html#vande=' + encodeURIComponent(x.id) + '">Wè sèvis yo</a></div></article>';
+    }).join('') + '</div>';
+    sevisLoaded = true;
+  }catch(e){ body.innerHTML = '<div class="empty"><h3>Pa t ka chaje</h3><p>Eseye ankò nan yon ti moman.</p></div>'; }
 }
 function venueOpen(v){
   if(window.ZHours) return ZHours.state(v).state === 'open';
