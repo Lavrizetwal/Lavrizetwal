@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08102a">
+<title>Patnè Zetwal — Enskripsyon ak magazen</title>
+<link rel="icon" type="image/png" href="logo-s.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="minor.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js" integrity="sha384-BWcjm9OdFth9TbhCxZPdm+gAOUMAzQy9nmTs12ioXdCcbVnJaPMn+fMUoQCLt60R" crossorigin="anonymous"></script>
+<script id="zb-bridge">
+/* Zetwal — pont d'identité (Firebase → Supabase) + points sécurisés.
+   Placé juste après supabase-js : il enveloppe createClient pour que
+   chaque requête REST/Storage porte le jeton « pont » de la personne
+   connectée (RLS), et il expose ZB pour les opérations de points. */
+(function(){
+  if(window.ZB) return;
+  var ORIG = window.fetch.bind(window);
+  var SB = null, KEY = null, FN = null, clients = [];
+  /* Clé PUBLIQUE (publishable) exigée par Supabase pour appeler les fonctions Edge. Faite pour être visible. */
+  var FNKEY = 'sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85';
+  var cache = null, inflight = null, failUntil = 0;
+
+  function fbUser(){
+    try{ return (window.firebase && firebase.apps && firebase.apps.length && firebase.auth().currentUser) || null; }
+    catch(e){ return null; }
+  }
+
+  var lastReload = 0;
+  /* Jeton Firebase à jour : si l'e-mail n'est pas encore vérifié, on recharge
+     le compte (au plus 1 fois / 30 s) pour voir si la personne a cliqué le lien. */
+  async function fbToken(u){
+    try{
+      if(u.email && !u.emailVerified && typeof u.reload === 'function' && Date.now() - lastReload > 30000){
+        lastReload = Date.now();
+        await u.reload();
+        if(u.emailVerified) return await u.getIdToken(true);
+      }
+    }catch(e){}
+    return u.getIdToken();
+  }
+
+  async function bridgeToken(){
+    var u = fbUser();
+    if(!u || !FN) return null;
+    if(cache && cache.uid === u.uid && cache.ver === !!u.emailVerified && cache.exp - Date.now() > 120000) return cache.tok;
+    if(Date.now() < failUntil) return null;
+    if(inflight && inflight.uid === u.uid) return inflight.p;
+    var p = (async function(){
+      try{
+        var idt = await fbToken(u);
+        var r = await ORIG(FN + '/fb-exchange', { method:'POST',
+          headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idt, 'apikey':FNKEY }, body:'{}' });
+        if(r.status === 403){ try{ window.dispatchEvent(new Event('zmfa:required')); }catch(e){} }
+        if(!r.ok) throw new Error('exchange ' + r.status);
+        var j = await r.json();
+        if(!j || !j.token) throw new Error('exchange vide');
+        cache = { uid:u.uid, ver:!!u.emailVerified, tok:j.token, exp:Date.now() + (j.expires_in || 3600) * 1000 };
+        clients.forEach(function(c){ try{ c.realtime.setAuth(j.token); }catch(e){} });
+        return j.token;
+      }catch(e){ failUntil = Date.now() + 30000; return null; }
+      finally{ inflight = null; }
+    })();
+    inflight = { uid:u.uid, p:p };
+    return p;
+  }
+
+  function wrapFetch(base){
+    return async function(input, init){
+      try{
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        if(SB && (url.indexOf(SB + '/rest/v1') === 0 || url.indexOf(SB + '/storage/v1') === 0)){
+          var t = await bridgeToken();
+          if(t){
+            if(typeof input === 'string' || !(input instanceof Request)){
+              var h = new Headers((init && init.headers) || {});
+              h.set('Authorization', 'Bearer ' + t);
+              init = Object.assign({}, init, { headers:h });
+            } else {
+              var h2 = new Headers(input.headers); h2.set('Authorization', 'Bearer ' + t);
+              input = new Request(input, { headers:h2 });
+            }
+          }
+        }
+      }catch(e){}
+      return base(input, init);
+    };
+  }
+
+  function patch(){
+    var S = window.supabase;
+    if(!S || !S.createClient || S.__zb) return;
+    var orig = S.createClient;
+    S.createClient = function(url, key, opts){
+      SB = SB || String(url).replace(/\/+$/, ''); KEY = KEY || key; FN = SB + '/functions/v1';
+      opts = opts || {}; opts.global = opts.global || {};
+      opts.global.fetch = wrapFetch(opts.global.fetch || ORIG);
+      var c = orig.call(this, url, key, opts);
+      clients.push(c);
+      return c;
+    };
+    S.__zb = 1;
+  }
+  patch();
+
+  /* ── Appels aux fonctions serveur ── */
+  async function call(fn, body){
+    var u = fbUser();
+    if(!u || !FN) return { ok:false, error:'login' };
+    var idt; try{ idt = await fbToken(u); }catch(e){ return { ok:false, error:'login' }; }
+    var r;
+    try{
+      r = await ORIG(FN + '/' + fn, { method:'POST',
+        headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idt, 'apikey':FNKEY },
+        body:JSON.stringify(body || {}) });
+    }catch(e){ return { ok:false, error:'network', unknown:true }; }
+    var j = {}; try{ j = await r.json(); }catch(e){}
+    if(r.status === 404) return { unavailable:true };
+    if(r.status === 403 && j && j.error === 'mfa_required'){ try{ window.dispatchEvent(new Event('zmfa:required')); }catch(e){} return { ok:false, error:'mfa_required', status:403 }; }
+    if(r.status === 429) return { ok:false, error:'rate' };
+    if(!r.ok) return { ok:false, error:(j && j.error) || 'server', status:r.status };
+    return j;
+  }
+
+  /* La fonction zpoints est-elle déployée ? (une seule vérification par page) */
+  var probe = null;
+  function available(){
+    if(!fbUser()) return Promise.resolve(false);
+    if(probe) return probe;
+    probe = call('zpoints', { op:'ping' }).then(function(r){
+      if(r && r.ok) return true;
+      if(r && (r.error === 'login' || r.error === 'network')) probe = null;   /* on réessaiera */
+      return false;
+    });
+    return probe;
+  }
+
+  /* pts(op, args) → réponse du serveur, ou null si le serveur de points
+     n'est pas disponible (déploiement pas encore fait) → l'appelant
+     retombe sur l'ancien comportement. */
+  /* Consentement obligatoire avant toute dépense de points (paiement, don à un proche) — avis juridique */
+  var cancelled = false;
+  var SPEND = { charge:1, transfer_qr:1, transfer_to:1, transfer_email:1 };
+  function askSpend(op, args){
+    return new Promise(function(resolve){
+      var a = Math.round((Number(args && args.amount) || 0) * 100) / 100;
+      var amt = a.toLocaleString('fr-FR', { maximumFractionDigits:2 }).replace(/[\u202f\u00a0]/g, ' ');
+      var give = op !== 'charge';
+      var reason = args && (args.reason || args.note) ? String(args.reason || args.note).slice(0, 80) : '';
+      var prev = document.activeElement;
+      var ov = document.createElement('div'); ov.id = 'zc-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'zc-t');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,16,32,.62);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);font-family:var(--sans,Montserrat,system-ui,sans-serif)';
+      var box = document.createElement('div');
+      box.style.cssText = 'width:100%;max-width:420px;max-height:92vh;overflow:auto;background:var(--surface,#fff);color:var(--ink,#13203f);border:1px solid var(--line,#ddd);border-top:2px solid var(--gold,#D4AF37);border-radius:14px;padding:24px 22px;box-shadow:0 24px 70px rgba(0,0,0,.35)';
+      function el(t, css, txt){ var e = document.createElement(t); if(css) e.style.cssText = css; if(txt != null) e.textContent = txt; return e; }
+      var h = el('h2', 'font-family:var(--serif,Georgia,serif);font-weight:600;font-size:1.5rem;margin:0 0 8px', give ? 'Konfime don an' : 'Konfime depans lan'); h.id = 'zc-t';
+      var p1 = el('p', 'margin:6px 0;font-size:.95rem;line-height:1.6', give ? 'Ou pral bay ' + amt + ' pwen bay yon lòt moun. Pwen sa yo ap soti nan kont ou.' : 'Ou pral depanse ' + amt + ' pwen' + (reason ? ' pou : ' + reason : '') + '. Pwen sa yo ap soti nan kont ou.');
+      var p2 = el('p', 'margin:6px 0;font-size:.8rem;line-height:1.55;color:var(--ink-3,#667)', 'Yon fwa konfime, ou pa ka anile l poukont ou.' + (give ? ' Pwen yo ale dirèkteman nan kont moun nan.' : ''));
+      var lab = el('label', 'display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;padding:12px;border:1px solid var(--line-2,#ccc);border-radius:12px;cursor:pointer;font-size:.86rem;line-height:1.5;font-weight:500');
+      var cb = el('input', 'margin-top:2px;width:20px;height:20px;flex:none;accent-color:#B8912A;position:static;opacity:1'); cb.type = 'checkbox';
+      lab.appendChild(cb); lab.appendChild(el('span', '', 'Mwen konprann ' + (give ? 'don sa a' : 'depans sa a') + ' epi mwen konsanti pou pwen yo retire nan kont mwen.'));
+      var ok = el('button', 'display:block;width:100%;margin-top:14px;padding:14px 16px;border-radius:99px;border:1px solid var(--gold,#D4AF37);background:var(--gold,#D4AF37);color:var(--on-gold,#13203f);font:600 .8rem var(--sans,Montserrat,system-ui,sans-serif);letter-spacing:1px;cursor:pointer;opacity:.45', give ? 'Konfime ak bay' : 'Konfime ak depanse'); ok.type = 'button'; ok.disabled = true;
+      var no = el('button', 'display:block;width:100%;margin-top:10px;padding:14px 16px;border-radius:99px;border:1px solid var(--line-2,#ccc);background:transparent;color:var(--ink,#13203f);font:600 .8rem var(--sans,Montserrat,system-ui,sans-serif);letter-spacing:1px;cursor:pointer', 'Anile'); no.type = 'button';
+      box.appendChild(h); box.appendChild(p1); box.appendChild(p2); box.appendChild(lab); box.appendChild(ok); box.appendChild(no); ov.appendChild(box);
+      function done(v){ document.removeEventListener('keydown', key, true); if(ov.parentNode) ov.parentNode.removeChild(ov); try{ if(prev && prev.focus) prev.focus(); }catch(e){} resolve(v); }
+      function key(e){ if(e.key === 'Escape'){ e.stopPropagation(); done(false); } }
+      cb.addEventListener('change', function(){ ok.disabled = !cb.checked; ok.style.opacity = cb.checked ? '1' : '.45'; });
+      ok.addEventListener('click', function(){ if(cb.checked) done(true); });
+      no.addEventListener('click', function(){ done(false); });
+      ov.addEventListener('click', function(e){ if(e.target === ov) done(false); });
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(ov); try{ cb.focus(); }catch(e){}
+    });
+  }
+  async function pts(op, args){
+    cancelled = false;
+    if(SPEND[op] && !(await askSpend(op, args))){ cancelled = true; return { ok:false, error:'annule' }; }
+    if(!(await available())) return null;
+    var body = Object.assign({}, args || {}, { op:op });
+    if(SPEND[op]) body.consent = { ack:true, v:1, at:new Date().toISOString(), via:'web' };   /* preuve du consentement donné dans la fenêtre ci-dessus */
+    return call('zpoints', body);
+  }
+
+  /* spend(montant, raison) : compatible avec l'ancien chargePoints.
+       montant > 0  → débite (true/false)
+       montant < 0  → rembourse le dernier débit de ce montant (true/false)
+     Renvoie null si le serveur de points n'est pas disponible. */
+  var recent = [];
+  async function spend(amount, reason){
+    amount = Number(amount);
+    if(!isFinite(amount) || amount === 0) return false;
+    if(amount > 0){
+      var r = await pts('charge', { amount:amount, reason:reason || 'achat' });
+      if(r === null) return null;
+      if(r.ok && r.txn){ recent.push({ txn:r.txn, amount:amount, t:Date.now() }); if(recent.length > 20) recent.shift(); return true; }
+      return false;
+    }
+    var need = Math.round(-amount * 100) / 100;
+    for(var i = recent.length - 1; i >= 0; i--){
+      if(recent[i].amount === need){
+        var tx = recent.splice(i, 1)[0];
+        var rr = await pts('refund', { txn:tx.txn });
+        if(rr === null) return null;
+        return !!rr.ok;
+      }
+    }
+    return false;
+  }
+
+  /* notice(args) : demande au serveur d'envoyer une notification (e-mail ou SMS) pour un événement
+     (linge prêt, commande acceptée…). Le serveur revérifie tout ; renvoie null si indisponible. */
+  async function notice(args){
+    try{ if(!(await available())) return null; return await call('zpoints', Object.assign({ op:'notice' }, args || {})); }
+    catch(e){ return null; }
+  }
+
+  /* drop() : oublie le jeton en mémoire (verrouillage / déverrouillage de la seconde sécurité) */
+  function drop(){ cache = null; inflight = null; failUntil = 0; probe = null; }
+
+  window.ZB = { cancelled:function(){ return cancelled; }, drop:drop, token:bridgeToken, call:call, pts:pts, spend:spend, available:available, notice:notice,
+    fnUrl:function(){ return FN; }, fnKey:function(){ return FNKEY; }, key:function(){ return KEY; } };
+})();
+</script>
+<script id="zb-mfa">
+/* Zetwal — seconde sécurité (clé d'accès WebAuthn : empreinte ou visage de l'appareil).
+   · L'empreinte / le visage restent sur l'appareil. Zetwal ne reçoit qu'une clé publique.
+   · Compte protégé = écran de verrouillage après chaque connexion et après 5 min sans activité.
+   · Rien ne change pour les comptes qui n'ont pas activé cette option. */
+(function(){
+  if(window.ZMFA) return;
+  var IDLE = 300000, TOUCH_EVERY = 60000, ACT_KEY = 'zt_act', ENR_KEY = 'zt_mfa_enr';
+  var st = { available:true, enrolled:null, valid:null, methods:[], uid:null };
+  var uiLocked = false, lastTouch = 0, lastAct = Date.now(), timer = null, ready = false, supported = null;
+
+  function $(s, r){ return (r || document).querySelector(s); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+
+  /* ── conversions WebAuthn ── */
+  function u8(s){ s = String(s).replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4); var b = atob(s), a = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; }
+  function b64(buf){ var a = new Uint8Array(buf), s = ''; for(var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function toCreate(o){
+    var p = { challenge:u8(o.challenge), rp:o.rp, user:{ id:null, name:o.user.name, displayName:o.user.displayName },
+      pubKeyCredParams:o.pubKeyCredParams, timeout:o.timeout, attestation:o.attestation, authenticatorSelection:o.authenticatorSelection };
+    p.user.id = u8(o.user.id);
+    p.excludeCredentials = (o.excludeCredentials || []).map(function(c){ return { id:u8(c.id), type:'public-key', transports:c.transports }; });
+    return p;
+  }
+  function toGet(o){
+    return { challenge:u8(o.challenge), rpId:o.rpId, timeout:o.timeout, userVerification:o.userVerification,
+      allowCredentials:(o.allowCredentials || []).map(function(c){ return { id:u8(c.id), type:'public-key', transports:c.transports }; }) };
+  }
+  function attJson(c){
+    var r = c.response;
+    return { id:c.id, rawId:b64(c.rawId), type:c.type, clientExtensionResults:(c.getClientExtensionResults ? c.getClientExtensionResults() : {}),
+      authenticatorAttachment:c.authenticatorAttachment || undefined,
+      response:{ clientDataJSON:b64(r.clientDataJSON), attestationObject:b64(r.attestationObject), transports:(r.getTransports ? r.getTransports() : []) } };
+  }
+  function assJson(c){
+    var r = c.response;
+    return { id:c.id, rawId:b64(c.rawId), type:c.type, clientExtensionResults:(c.getClientExtensionResults ? c.getClientExtensionResults() : {}),
+      authenticatorAttachment:c.authenticatorAttachment || undefined,
+      response:{ clientDataJSON:b64(r.clientDataJSON), authenticatorData:b64(r.authenticatorData), signature:b64(r.signature), userHandle:r.userHandle ? b64(r.userHandle) : null } };
+  }
+
+  async function isSupported(){
+    if(supported !== null) return supported;
+    try{ supported = !!(window.PublicKeyCredential && window.isSecureContext !== false && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())); }
+    catch(e){ supported = false; }
+    return supported;
+  }
+
+  async function api(body){
+    if(!window.ZB) return { unavailable:true };
+    return ZB.call('zmfa', body);
+  }
+  function fbUser(){ try{ return (window.firebase && firebase.apps && firebase.apps.length && firebase.auth().currentUser) || null; }catch(e){ return null; } }
+
+  /* ── styles ── */
+  function css(){
+    if($('#zm-css')) return;
+    var s = document.createElement('style'); s.id = 'zm-css';
+    s.textContent =
+'html.zm-lock body{overflow:hidden!important}html.zm-lock body>*:not(#zm-ov):not(#zm-md):not(script):not(style){visibility:hidden!important}' +
+'#zm-ov,#zm-md{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;' +
+'background:var(--bg);color:var(--ink);font-family:var(--sans,Montserrat,system-ui,sans-serif)}' +
+'#zm-md{background:var(--scrim);backdrop-filter:blur(6px)}' +
+'.zm-card{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:14px;padding:28px 24px;box-shadow:var(--shadow-lg);text-align:center}' +
+'.zm-ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.35)}' +
+'.zm-ic svg{width:30px;height:30px;stroke:var(--gold-ic);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}' +
+'.zm-card h2{font-family:var(--serif,"Cormorant Garamond",Georgia,serif);font-weight:600;font-size:1.6rem;line-height:1.2;margin-bottom:8px}' +
+'.zm-card p{color:var(--ink-2);font-size:.86rem;line-height:1.65;margin:8px 0}' +
+'.zm-btn{display:block;width:100%;margin-top:12px;padding:15px 18px;border-radius:99px;border:1px solid var(--gold);background:var(--gold);color:var(--on-gold);font:600 .74rem var(--sans,Montserrat,system-ui,sans-serif);letter-spacing:1.4px;text-transform:uppercase;cursor:pointer;min-height:48px}' +
+'.zm-btn:disabled{opacity:.4;cursor:not-allowed}.zm-btn.o{background:transparent;color:var(--ink);border-color:var(--line-2)}' +
+'.zm-btn:focus-visible,.zm-opt:focus-within,.zm-chk:focus-within{outline:2px solid var(--gold-ic);outline-offset:2px}' +
+'.zm-err{color:var(--bad);font-size:.8rem;min-height:1.2em;margin-top:10px}.zm-ok{color:var(--ok)}' +
+'.zm-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;text-align:left}' +
+'.zm-opt{display:block;border:1px solid var(--line-2);border-radius:14px;padding:14px 12px;cursor:pointer;font-size:.8rem;line-height:1.4}' +
+'.zm-opt input{position:absolute;opacity:0}.zm-opt b{display:block;font-size:.84rem;margin-bottom:2px}' +
+'.zm-opt:has(input:checked){border-color:var(--gold-dp);background:var(--g-08)}' +
+'.zm-chk{display:flex;gap:10px;align-items:flex-start;text-align:left;font-size:.78rem;line-height:1.55;color:var(--ink-2);margin:12px 0;padding:12px;border:1px solid var(--line-2);border-radius:12px;cursor:pointer}' +
+'.zm-chk input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:#B8912A}.zm-chk a{color:var(--gold-ink)}' +
+'.zm-small{font-size:.7rem!important;color:var(--ink-3)!important}' +
+'#zt-sec-banner{width:min(560px,92vw);margin:18px auto 0}' +
+'.zm-ban{display:flex;gap:14px;align-items:center;text-align:left;border:1px solid var(--g-24);border-left:3px solid var(--gold);background:var(--surface);border-radius:10px;padding:14px 16px}' +
+'.zm-ban .zm-ic{width:44px;height:44px;margin:0;flex:none}.zm-ban .zm-ic svg{width:22px;height:22px}' +
+'.zm-ban b{display:block;font-size:.84rem;color:var(--ink)}.zm-ban span{display:block;font-size:.72rem;color:var(--ink-2);line-height:1.45}' +
+'.zm-ban .zm-btn{width:auto;margin:0 0 0 auto;padding:11px 16px;font-size:.62rem;white-space:nowrap;min-height:40px}' +
+'@media(max-width:520px){.zm-ban{flex-wrap:wrap}.zm-ban .zm-btn{width:100%;margin:6px 0 0}.zm-opts{grid-template-columns:1fr}}';
+    document.head.appendChild(s);
+  }
+  var LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2"/></svg>';
+  var FP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v3a6 6 0 0 1-.9 3.1M8 13a4 4 0 0 1 8 0v1.5a9 9 0 0 1-1.2 4.5M5 12a7 7 0 0 1 14 0M4 15.5A12 12 0 0 0 5.5 20M19 12.5c0 2-.3 3.7-.9 5.3"/></svg>';
+
+  /* ── écran de verrouillage ── */
+  function removeEl(id){ var e = document.getElementById(id); if(e && e.parentNode) e.parentNode.removeChild(e); }
+  function showLock(mode, reason){
+    css(); uiLocked = true;
+    document.documentElement.classList.add('zm-lock');
+    removeEl('zm-ov');
+    var o = document.createElement('div'); o.id = 'zm-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'zm-t');
+    var msg = reason === 'idle' ? 'Ou pa t aktif pandan plis pase 5 minit. Pou pwoteje pwen ou yo, verifye idantite w ankò.' : 'Pou pwoteje pwen ou yo ak kont ou, verifye idantite w ak anprent dwèt oswa vizaj ou.';
+    if(mode === 'check'){
+      o.innerHTML = '<div class="zm-card"><div class="zm-ic">' + LOCK_SVG + '</div><h2 id="zm-t">Sekirite Zetwal</h2><p>Verifikasyon an kou…</p></div>';
+    } else {
+      o.innerHTML = '<div class="zm-card"><div class="zm-ic">' + LOCK_SVG + '</div><h2 id="zm-t">Kont ou an sekirite</h2><p>' + msg + '</p>' +
+        '<button type="button" class="zm-btn" id="zm-go">Debloke ak anprent / vizaj</button>' +
+        '<button type="button" class="zm-btn o" id="zm-out">Dekonekte</button>' +
+        '<div class="zm-err" id="zm-e" role="alert"></div>' +
+        '<p class="zm-small">Telefòn ou a mande anprent dwèt ou oswa vizaj ou. Zetwal pa wè yo. Ou pa ka itilize aparèy sa a ? Kontakte Zetwal pou reyinisyalize sekirite a.</p></div>';
+    }
+    document.body.appendChild(o);
+    var go = $('#zm-go'); if(go){ go.addEventListener('click', unlock); try{ go.focus(); }catch(e){} }
+    var out = $('#zm-out'); if(out) out.addEventListener('click', signOut);
+  }
+  function hideLock(){ uiLocked = false; document.documentElement.classList.remove('zm-lock'); removeEl('zm-ov'); }
+  function setErr(id, m, ok){ var e = $(id); if(e){ e.textContent = m || ''; e.className = 'zm-err' + (ok ? ' zm-ok' : ''); } }
+
+  var ERR = { consent:'Ou dwe koche kazye konsantman an.', too_many:'Ou gen twòp kle anrejistre (maksimòm 5).', already_registered:'Kle sa a deja anrejistre.',
+    verification:'Verifikasyon an echwe. Eseye ankò.', challenge:'Sesyon verifikasyon an ekspire. Eseye ankò.', not_enrolled:'Ou poko aktive sekirite sa a.',
+    mfa_required:'Ou dwe debloke kont ou anvan.', network:'Pa gen koneksyon. Eseye ankò.', server:'Pwoblèm sèvè. Eseye ankò.' };
+  function domMsg(e){
+    var n = e && e.name;
+    if(n === 'NotAllowedError') return 'Ou anile oswa telefòn nan pa t aksepte verifikasyon an. Eseye ankò.';
+    if(n === 'InvalidStateError') return 'Aparèy sa a deja anrejistre.';
+    if(n === 'NotSupportedError' || n === 'SecurityError') return 'Aparèy oswa navigatè sa a pa sipòte sekirite sa a.';
+    return 'Verifikasyon an pa mache. Eseye ankò.';
+  }
+
+  async function unlock(){
+    var btn = $('#zm-go'); if(btn) btn.disabled = true; setErr('#zm-e', '');
+    try{
+      var r = await api({ op:'auth_options' });
+      if(!r || !r.ok){ setErr('#zm-e', ERR[(r && r.error)] || 'Eseye ankò.'); if(btn) btn.disabled = false; return; }
+      var cred = await navigator.credentials.get({ publicKey:toGet(r.options) });
+      var v = await api({ op:'auth_verify', response:assJson(cred) });
+      if(!v || !v.ok){ setErr('#zm-e', ERR[(v && v.error)] || 'Verifikasyon an echwe.'); if(btn) btn.disabled = false; return; }
+      st.valid = true; lastTouch = Date.now(); lastAct = Date.now(); lsSet(ACT_KEY, String(lastAct));
+      if(window.ZB && ZB.drop) ZB.drop();
+      setErr('#zm-e', 'Kont ou debloke.', true);
+      setTimeout(function(){ try{ location.reload(); }catch(e){ hideLock(); } }, 250);
+    }catch(e){ setErr('#zm-e', domMsg(e)); if(btn) btn.disabled = false; }
+  }
+  async function signOut(){
+    try{ await api({ op:'lock' }); }catch(e){}
+    try{ lsDel(ENR_KEY); await firebase.auth().signOut(); }catch(e){}
+    try{ location.reload(); }catch(e){}
+  }
+
+  /* ── état serveur ── */
+  async function refresh(){
+    var u = fbUser();
+    if(!u){ st.enrolled = null; st.valid = null; return st; }
+    var r = await api({ op:'status' });
+    if(!r || r.unavailable){ st.available = false; return st; }
+    if(!r.ok){ return st; }
+    st.available = true; st.uid = u.uid; st.enrolled = !!r.enrolled; st.valid = !!r.valid; st.methods = r.methods || [];
+    if(st.enrolled) lsSet(ENR_KEY, u.uid); else lsDel(ENR_KEY);
+    return st;
+  }
+  async function evaluate(reason){
+    await refresh();
+    if(st.enrolled && !st.valid){ if(window.ZB && ZB.drop) ZB.drop(); showLock('ask', reason); }
+    else if(uiLocked && (!st.enrolled || st.valid)) hideLock();
+    renderBanner(); emitChange();
+  }
+  function emitChange(){ try{ window.dispatchEvent(new CustomEvent('zmfa:changed', { detail:{ enrolled:st.enrolled, valid:st.valid } })); }catch(e){} }
+
+  /* ── activité et délai de 5 minutes ── */
+  function getAct(){ var s = Number(lsGet(ACT_KEY)) || 0; return Math.max(lastAct, s); }
+  function onAct(){ lastAct = Date.now(); if(lastAct - (Number(lsGet(ACT_KEY)) || 0) > 5000) lsSet(ACT_KEY, String(lastAct)); }
+  async function tick(){
+    if(!fbUser() || st.enrolled !== true || uiLocked) return;
+    var now = Date.now();
+    if(now - getAct() > IDLE){ if(window.ZB && ZB.drop) ZB.drop(); showLock('ask', 'idle'); return; }
+    if(now - lastTouch > TOUCH_EVERY && getAct() > lastTouch){
+      lastTouch = now;
+      var r = await api({ op:'touch' });
+      if(r && r.ok && r.enrolled && !r.valid){ if(window.ZB && ZB.drop) ZB.drop(); showLock('ask', r.reason === 'idle' ? 'idle' : ''); }
+    }
+  }
+
+  /* ── activation ── */
+  var PRIV = 'legal.html#confidentialite';
+  async function openEnroll(){
+    css(); removeEl('zm-md');
+    var ok = await isSupported();
+    var m = document.createElement('div'); m.id = 'zm-md'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'zm-mt');
+    m.innerHTML = '<div class="zm-card"><div class="zm-ic">' + FP_SVG + '</div><h2 id="zm-mt">Ranfòse sekirite kont mwen</h2>' +
+      '<p>Apre ou konekte, w ap oblije verifye idantite w yon dezyèm fwa ak anprent dwèt oswa vizaj ou, epi chak fwa ou pa aktif pandan 5 minit.</p>' +
+      '<div class="zm-opts" role="radiogroup" aria-label="Chwa verifikasyon"><label class="zm-opt"><input type="radio" name="zm-pref" value="fingerprint" checked><b>Anprent dwèt</b>Mwen pito anprent dwèt</label>' +
+      '<label class="zm-opt"><input type="radio" name="zm-pref" value="face"><b>Rekonesans vizaj</b>Mwen pito vizaj mwen</label></div>' +
+      '<p class="zm-small">Se telefòn (oswa òdinatè) ou ki fè verifikasyon an ak sa li sipòte. Si aparèy ou a pa gen opsyon ou chwazi a, l ap mande w sa li genyen an.</p>' +
+      '<label class="zm-chk"><input type="checkbox" id="zm-cons"><span>Mwen konprann ke <b>anprent dwèt oswa vizaj mwen pa janm kite aparèy mwen</b>: Zetwal sere sèlman yon kle piblik, dat ak vèsyon konsantman mwen. Mwen dakò pou done sa yo trete jan sa eksplike nan <a href="' + PRIV + '" target="_blank" rel="noopener">Politik konfidansyalite</a> a. Mwen ka dezaktive sa nenpòt ki lè.</span></label>' +
+      '<button type="button" class="zm-btn" id="zm-act" disabled>Aktive sekirite a</button>' +
+      '<button type="button" class="zm-btn o" id="zm-cancel">Pita</button><div class="zm-err" id="zm-me" role="alert"></div></div>';
+    document.body.appendChild(m);
+    var cons = $('#zm-cons'), act = $('#zm-act');
+    if(!ok){ setErr('#zm-me', 'Aparèy oswa navigatè sa a pa sipòte anprent/vizaj. Eseye ak yon telefòn ki gen yon kwochè ekran oswa biyometri.'); cons.disabled = true; }
+    cons.addEventListener('change', function(){ act.disabled = !cons.checked || !ok; });
+    $('#zm-cancel').addEventListener('click', function(){ removeEl('zm-md'); });
+    act.addEventListener('click', async function(){
+      act.disabled = true; setErr('#zm-me', '');
+      var pref = ($('input[name="zm-pref"]:checked') || {}).value || 'fingerprint';
+      try{
+        var r = await api({ op:'reg_options', consent:true, pref:pref });
+        if(!r || !r.ok){ setErr('#zm-me', r && r.error === 'mfa_required' ? ERR.mfa_required : (ERR[r && r.error] || 'Eseye ankò.')); act.disabled = false; return; }
+        var cred = await navigator.credentials.create({ publicKey:toCreate(r.options) });
+        var label = (navigator.userAgentData && navigator.userAgentData.platform) || (/Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone/iPad' : 'Òdinatè');
+        var v = await api({ op:'reg_verify', response:attJson(cred), label:label });
+        if(!v || !v.ok){ setErr('#zm-me', ERR[v && v.error] || 'Verifikasyon an echwe.'); act.disabled = false; return; }
+        lastTouch = Date.now(); lastAct = Date.now(); lsSet(ACT_KEY, String(lastAct));
+        await refresh(); renderBanner(); emitChange();
+        m.querySelector('.zm-card').innerHTML = '<div class="zm-ic">' + LOCK_SVG + '</div><h2>Sekirite aktive</h2><p>Kont ou pwoteje kounye a. Ou pral verifye idantite w chak fwa ou konekte ak apre 5 minit san aktivite.</p><button type="button" class="zm-btn" id="zm-done">Byen konprann</button>';
+        $('#zm-done').addEventListener('click', function(){ removeEl('zm-md'); });
+      }catch(e){ setErr('#zm-me', domMsg(e)); act.disabled = !cons.checked; }
+    });
+    try{ cons.focus(); }catch(e){}
+  }
+
+  async function removeKey(id){
+    var r = await api({ op:'remove', id:id });
+    if(r && r.ok){ await refresh(); renderBanner(); emitChange(); return { ok:true }; }
+    if(r && r.error === 'mfa_required'){ await evaluate(); }
+    return { ok:false, error:(r && r.error) || 'server' };
+  }
+
+  /* ── bannière d'accueil ── */
+  async function renderBanner(){
+    var host = document.getElementById('zt-sec-banner'); if(!host) return;
+    var show = st.available && st.enrolled === false && !!fbUser() && (await isSupported());
+    if(!show){ host.innerHTML = ''; host.style.display = 'none'; return; }
+    css(); host.style.display = '';
+    host.innerHTML = '<div class="zm-ban"><div class="zm-ic">' + FP_SVG + '</div><div><b>Ranfòse sekirite kont mwen</b><span>Pwoteje pwen ou yo ak anprent dwèt oswa vizaj ou.</span></div><button type="button" class="zm-btn" id="zm-ban-go">Ranfòse sekirite kont mwen</button></div>';
+    var b = document.getElementById('zm-ban-go'); if(b) b.addEventListener('click', openEnroll);
+  }
+
+  /* ── section « Sekirite » du profil ── */
+  function mountProfile(el){
+    if(!el) return;
+    async function draw(){
+      await refresh();
+      if(!st.available){ el.innerHTML = ''; return; }
+      var sup = await isSupported();
+      var h = '<div class="zp-k" style="margin-top:14px">Sekirite kont mwen</div>';
+      if(st.enrolled){
+        h += '<p style="font-size:.8rem;opacity:.8;margin:6px 0 10px">Dezyèm liy sekirite aktive. Verifikasyon obligatwa apre chak koneksyon ak apre 5 minit san aktivite.</p>';
+        h += st.methods.map(function(k){ return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.08);font-size:.78rem"><span>' + esc(k.label || 'Aparèy') + ' · ' + (k.pref === 'face' ? 'vizaj' : 'anprent') + '</span><button type="button" class="zp-btn" data-zm-rm="' + esc(k.id) + '" style="padding:6px 12px">Retire</button></div>'; }).join('');
+        h += '<button type="button" class="zp-btn" id="zm-add" style="width:100%;margin-top:10px">Ajoute yon lòt aparèy</button><div class="zm-err" id="zm-pe"></div>';
+      } else if(sup){
+        h += '<p style="font-size:.8rem;opacity:.8;margin:6px 0 10px">Ajoute yon dezyèm liy sekirite ak anprent dwèt oswa vizaj ou.</p><button type="button" class="zp-btn" id="zm-add" style="width:100%">Ranfòse sekirite kont mwen</button>';
+      } else {
+        h += '<p style="font-size:.8rem;opacity:.7;margin:6px 0">Aparèy sa a pa sipòte anprent/vizaj.</p>';
+      }
+      el.innerHTML = h;
+      var a = el.querySelector('#zm-add'); if(a) a.addEventListener('click', openEnroll);
+      el.querySelectorAll('[data-zm-rm]').forEach(function(b){ b.addEventListener('click', async function(){
+        if(!confirm('Retire sekirite sa a sou aparèy sa a ?')) return;
+        b.disabled = true; var r = await removeKey(b.getAttribute('data-zm-rm'));
+        if(!r.ok){ var e = el.querySelector('#zm-pe'); if(e) e.textContent = ERR[r.error] || 'Pa t posib.'; b.disabled = false; } else draw();
+      }); });
+    }
+    draw();
+    window.addEventListener('zmfa:changed', function(){ if(document.body.contains(el)) draw(); });
+  }
+
+  /* ── démarrage ── */
+  function boot(){
+    if(ready) return; ready = true; css();
+    ['pointerdown','keydown','touchstart','wheel','scroll'].forEach(function(ev){ document.addEventListener(ev, onAct, { passive:true, capture:true }); });
+    window.addEventListener('storage', function(e){ if(e.key === ACT_KEY) lastAct = Math.max(lastAct, Number(e.newValue) || 0); });
+    document.addEventListener('visibilitychange', function(){ if(!document.hidden && fbUser() && st.enrolled === true && !uiLocked) evaluate(); });
+    window.addEventListener('zmfa:required', function(){ if(fbUser()) evaluate(); });
+    var a = firebase.auth();
+    a.onAuthStateChanged(function(u){
+      if(!u){ st = { available:st.available, enrolled:null, valid:null, methods:[], uid:null }; hideLock(); lsDel(ENR_KEY); renderBanner(); return; }
+      if(lsGet(ENR_KEY) === u.uid && !uiLocked) showLock('check');       /* pas de flash du contenu */
+      evaluate();
+    });
+    timer = setInterval(tick, 10000);
+  }
+  var tries = 0, w = setInterval(function(){
+    tries++;
+    if(window.firebase && firebase.apps && firebase.apps.length){ clearInterval(w); try{ boot(); }catch(e){} }
+    else if(tries > 200){ clearInterval(w); }
+  }, 100);
+
+  window.ZMFA = { state:function(){ return st; }, open:openEnroll, mountProfile:mountProfile, refresh:evaluate, supported:isSupported };
+})();
+</script>
+<script src="zpage.js"></script>
+<script src="zcontract.js" defer></script>
+<style>
+:root{--bg:#08102a;--bg2:#0d1a42;--card:#0f1d4a;--ink:#f4f1e8;--ink2:#cdd3e8;--ink3:#9aa4c6;--gold:#F0D98A;--gold2:#D4AF37;--line:rgba(240,217,138,.22);--ok:#5fd39a;--bad:#ff8a80}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(900px 480px at 85% -10%,rgba(212,175,55,.16),transparent 60%),radial-gradient(700px 400px at -10% 30%,rgba(60,90,200,.18),transparent 60%),var(--bg);color:var(--ink);font:400 15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:0 max(16px,env(safe-area-inset-left,0px)) calc(48px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:720px;margin:0 auto}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(14px + env(safe-area-inset-top,0px)) 0 6px}
+.bar a{color:var(--gold);text-decoration:none;font:600 .86rem Inter,sans-serif;border:1px solid var(--line);border-radius:99px;padding:8px 14px}
+.hero{text-align:center;padding:18px 0 8px}
+.hero img{width:76px;height:auto;filter:drop-shadow(0 6px 18px rgba(212,175,55,.35))}
+h1{font:600 clamp(2rem,7vw,3rem)/1.04 "Cormorant Garamond",Georgia,serif;margin:10px 0 6px;color:#fff;text-wrap:balance}
+.lead{color:var(--ink2);max-width:520px;margin:0 auto;text-wrap:balance}
+.steps{display:flex;gap:0;margin:22px 0 18px;counter-reset:s}
+.st{flex:1;text-align:center;font:600 .74rem Inter,sans-serif;color:var(--ink3);position:relative;padding-top:38px}
+.st:before{counter-increment:s;content:counter(s);position:absolute;top:0;left:50%;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font:700 .85rem Inter,sans-serif;background:var(--bg)}
+.st:after{content:"";position:absolute;top:15px;left:calc(50% + 20px);right:calc(-50% + 20px);height:1.5px;background:var(--line)}
+.st:last-child:after{display:none}
+.st.on{color:var(--gold)}.st.on:before{border-color:var(--gold2);color:var(--gold);box-shadow:0 0 0 4px rgba(212,175,55,.14)}
+.st.ok{color:var(--ok)}.st.ok:before{content:"✓";border-color:var(--ok);color:var(--ok)}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:18px;padding:20px 18px;margin:0 0 14px}
+.card h2{font:600 1.6rem/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 6px;color:#fff}
+.card h3{font:700 .95rem Inter,sans-serif;margin:18px 0 8px;color:var(--gold)}
+.muted{color:var(--ink3);font-size:.84rem}
+.types{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.ty{border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:14px;padding:14px 12px;text-align:left;color:var(--ink);cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:4px;min-height:96px}
+.ty b{font:600 1.2rem "Cormorant Garamond",Georgia,serif;color:var(--gold)}
+.ty span{font-size:.78rem;color:var(--ink3)}
+.ty:hover,.ty:focus-visible{border-color:var(--gold2);outline:none;background:rgba(212,175,55,.08)}
+.ty.wide{grid-column:1/-1}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f{margin:0 0 10px;min-width:0}
+.f label{display:block;font:600 .78rem Inter,sans-serif;color:var(--ink2);margin-bottom:5px}
+.f input,.f select,.f textarea{width:100%;background:rgba(5,10,30,.6);border:1px solid var(--line);border-radius:11px;padding:12px;color:var(--ink);font:inherit;min-width:0}
+.f textarea{min-height:84px;resize:vertical}
+.f input:focus,.f select:focus,.f textarea:focus{outline:2px solid var(--gold2);outline-offset:1px}
+.req{color:var(--gold2)}
+.priv{border:1px solid rgba(95,211,154,.4);background:rgba(95,211,154,.08);color:#b7f0d4;border-radius:12px;padding:10px 12px;font-size:.82rem;margin:4px 0 12px}
+.chk{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:rgba(212,175,55,.06);font-size:.88rem}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:#D4AF37;flex:none}
+.docs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.doc{border:1.5px dashed var(--line);border-radius:12px;background:none;color:var(--ink2);padding:12px 8px;font:inherit;cursor:pointer;text-align:center;min-height:86px;position:relative;overflow:hidden}
+.doc b{display:block;font-size:.84rem}.doc small{color:var(--ink3);font-size:.72rem}
+.doc.on{border-style:solid;border-color:var(--ok);color:var(--ok)}
+.doc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.22}
+.doc span{position:relative}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border-radius:99px;border:1px solid var(--gold2);background:linear-gradient(180deg,#F0D98A,#D4AF37);color:#1a1405;font:700 .92rem Inter,sans-serif;cursor:pointer;text-decoration:none}
+.btn.ghost{background:none;color:var(--gold)}
+.btn[disabled]{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--line);border-radius:11px;padding:8px;background:rgba(5,10,30,.6)}
+.tg{background:rgba(212,175,55,.18);border-radius:99px;padding:4px 10px;font-size:.8rem}
+.tg button{background:none;border:0;color:var(--gold);margin-left:4px;cursor:pointer}
+.tags input{flex:1;min-width:110px;border:0;background:none;padding:6px;color:var(--ink);font:inherit}
+.sug{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sug button{background:none;border:1px solid var(--line);color:var(--ink2);border-radius:99px;padding:5px 10px;font-size:.78rem;cursor:pointer}
+.ph{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px}
+.ph .im{aspect-ratio:1;border-radius:10px;background:#0a1236 center/cover;position:relative;border:1px solid var(--line)}
+.ph .im button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;cursor:pointer}
+.ph .im i{position:absolute;left:4px;bottom:4px;font-size:.62rem;font-style:normal;background:var(--gold2);color:#1a1405;border-radius:6px;padding:1px 5px;font-weight:700}
+.ph .add{aspect-ratio:1;border:1.5px dashed var(--gold2);border-radius:10px;background:none;color:var(--gold);font-size:1.6rem;cursor:pointer}
+.msg{margin:10px 0 0;font-size:.86rem;color:var(--gold)}.msg.bad{color:var(--bad)}
+.stat{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.stat .dot{width:12px;height:12px;border-radius:50%;background:var(--gold2);flex:none}.stat.ok .dot{background:var(--ok)}.stat.no .dot{background:var(--bad)}
+.shop{border-radius:16px;overflow:hidden;border:1px solid var(--line);margin-bottom:14px;background:var(--card)}
+.shop .cv{height:130px;background:linear-gradient(135deg,#16286b,#08102a) center/cover}
+.shop .lg{width:76px;height:76px;border-radius:50%;border:3px solid var(--gold2);background:#0a1236 center/cover;margin:-38px 0 0 16px;display:grid;place-items:center;font:700 1.6rem "Cormorant Garamond",serif;color:var(--gold)}
+.shop .in{padding:46px 16px 16px}
+.shop .in h2{margin:6px 0 2px}
+.info{display:grid;gap:6px;margin-top:10px;font-size:.88rem}.info div{display:flex;gap:8px}.info b{min-width:84px;color:var(--ink3);font-weight:600}
+.items{display:grid;gap:8px;margin-top:8px}
+.it{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px}
+.it .im{width:52px;height:52px;border-radius:8px;background:#0a1236 center/cover;flex:none}
+.it b{display:block;font-size:.92rem}.it span{font-size:.76rem;color:var(--ink3)}
+.hide{display:none!important}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1d2b63;border:1px solid var(--gold2);color:#fff;border-radius:99px;padding:10px 18px;font-size:.86rem;z-index:50;max-width:90vw}
+@media(max-width:420px){.g2{grid-template-columns:1fr}.types{grid-template-columns:1fr}.ph{grid-template-columns:repeat(3,1fr)}}
+@media(prefers-reduced-motion:no-preference){.hero img{animation:fl 6s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-4px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><a href="index.html">← Zetwal</a><a href="shop.html">Shop</a></div>
+  <div class="hero">
+    <img src="logo-royal.webp" alt="Zetwal" width="76" height="76">
+    <h1>Byenveni nan Zetwal</h1>
+    <p class="lead">Mete magazen ou, restoran ou, sèvis ou oswa taksi ou sou Zetwal. Twa etap senp, nan menm paj sa a.</p>
+  </div>
+  <div class="steps" id="steps">
+    <div class="st on" data-s="1">Enskripsyon</div>
+    <div class="st" data-s="2">Premye piblikasyon</div>
+    <div class="st" data-s="3">Magazen mwen</div>
+  </div>
+  <div id="app"><div class="card"><p class="muted">K ap chaje…</p></div></div>
+</div>
+<input type="file" id="docfile" accept="image/*" hidden>
+<input type="file" id="phfile" accept="image/*" multiple hidden>
+<input type="file" id="imgfile" accept="image/*" hidden>
+<script>
+(function(){
+'use strict';
+var sb = ZP.sb, esc = ZP.esc;
+var URLB = 'https://mzwibzvdcwapqrtbhxox.supabase.co';
+var FNKEY = 'sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85';
+var $ = function(s, r){ return (r || document).querySelector(s); };
+var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var app = $('#app'), U = null;
+function toast(m){ var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 3200); }
+function setStep(n, done){
+  $$('#steps .st').forEach(function(e){ var s = +e.getAttribute('data-s'); e.className = 'st' + (s < n || (done && s <= n) ? ' ok' : s === n ? ' on' : ''); });
+}
+
+/* ── types ── */
+var DOCS_ID = { k:'idantite', n:'Kat idantite', h:'CIN oswa paspò', req:true };
+var TYPES = {
+  taxi:   { kind:'driver', t:'Chofè taksi / moto', d:'Kondi pasaje ak kolis ak Zetwal', tag:null,
+            docs:[DOCS_ID, { k:'lisans', n:'Lisans kondwi', h:'Ki valab', req:true }, { k:'machin', n:'Machin nan', h:'Foto moto oswa machin lan' }, { k:'plak', n:'Plak la', h:'Nimewo a dwe li' }, { k:'foto', n:'Foto w', h:'Figi w byen klè' }] },
+  manje:  { kind:'manje', t:'Restoran', d:'Vann manje ak livrezon', tag:null,
+            docs:[DOCS_ID, { k:'patant', n:'Patant / papye', h:'Si ou genyen youn' }, { k:'devan', n:'Devan restoran', h:'Kote kliyan wè a' }, { k:'kuizin', n:'Kwizin nan', h:'Kote w prepare manje a' }] },
+  pake:   { kind:'pake', t:'Magazen', d:'Vann pwodwi ak livrezon', tag:null,
+            docs:[DOCS_ID, { k:'patant', n:'Patant / papye', h:'Si ou genyen youn' }, { k:'devan', n:'Devan magazen', h:'Kote kliyan wè a' }, { k:'anndan', n:'Anndan an', h:'Kote pwodwi yo ye' }] },
+  objet:  { kind:'pake', t:'Objè nèf', d:'Vann bagay nèf (rad, elektwonik, dekorasyon…)', tag:'Objè nèf',
+            docs:[DOCS_ID, { k:'patant', n:'Patant / papye', h:'Si ou genyen youn' }, { k:'anndan', n:'Pwodwi w yo', h:'Yon foto ki klè' }] },
+  service:{ kind:'pake', t:'Founisè sèvis', d:'Elektrisyen, plonbye, kwafè, mekanisyen…', tag:'Sèvis',
+            docs:[DOCS_ID, { k:'foto', n:'Foto w', h:'Figi w byen klè' }, { k:'travay', n:'Yon travay ou fè', h:'Foto ki montre sa w fè' }] }
+};
+var SUG = { manje:['Kreyòl','Fritay','Griyo','Lalo','Diri','Poul','Pwason','Burger','Pizza','Bwason','Desè'], pake:['Konstriksyon','Kenkayri','Rad','Soulye','Elektwonik','Telefòn','Founiti biwo','Bote','Famasi','Manje sèk'], objet:['Rad','Soulye','Elektwonik','Dekorasyon','Bote','Jwèt'], service:['Elektrisyen','Plonbye','Mason','Mekanisyen','Kwafè','Pent','Menuizye','Enfòmatik'] };
+var F = { type:null, docs:{}, tags:[], signed:null };
+
+function fld(id, lab, ph, type, o){ o = o || {}; return '<div class="f"' + (o.span ? ' style="grid-column:1/-1"' : '') + '><label for="' + id + '">' + esc(lab) + (o.req ? ' <span class="req">*</span>' : '') + '</label><input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + esc(ph || '') + '"' + (o.max ? ' maxlength="' + o.max + '"' : '') + (type === 'tel' ? ' inputmode="tel"' : '') + '></div>'; }
+function g(id){ var e = $('#' + id); return e ? String(e.value || '').trim() : ''; }
+
+/* ── rendu principal ── */
+async function boot(user){
+  U = user;
+  if(!user) return showLogin();
+  app.innerHTML = '<div class="card"><p class="muted">K ap chaje kont ou…</p></div>';
+  var apps = [], parts = [];
+  try{ var r = await sb.from('applications').select('id,kind,status,created_at,admin_note,biz_name,first_name,last_name,partner_id,phone,email,biz_desc,address,biz_address,biz_tags,biz_open_from,biz_open_to').eq('user_uid', user.uid).order('created_at', { ascending:false }).limit(10); apps = r.data || []; }catch(e){}
+  try{ parts = (await sb.rpc('my_partners')).data || []; }catch(e){}
+  if(parts && parts.length) return showStore(parts[0], apps);
+  var cur = apps[0];
+  if(cur && cur.status !== 'rejected') return showPending(cur);
+  showTypes(cur);
+}
+
+function showLogin(){
+  setStep(1);
+  app.innerHTML = '<div class="card"><h2>Konekte pou kòmanse</h2><p class="muted">Ou bezwen yon kont Zetwal pou voye enskripsyon ou ak swiv magazen ou. Se gratis.</p><div class="row"><button class="btn" id="go-login">Konekte oswa kreye yon kont</button></div></div>'
+    + '<div class="card"><h2>Kisa ou ka fè isit la ?</h2><div class="types">' + Object.keys(TYPES).map(function(k){ var T = TYPES[k]; return '<div class="ty" style="cursor:default"><b>' + T.t + '</b><span>' + T.d + '</span></div>'; }).join('') + '</div></div>';
+  $('#go-login').onclick = function(){ ZP.goLogin(); };
+}
+
+function showTypes(prev){
+  setStep(1);
+  var note = prev && prev.status === 'rejected' ? '<div class="stat no"><span class="dot"></span><div><b>Demann anvan an pa pase.</b><br><span class="muted">' + esc(prev.admin_note || 'Ou ka rekòmanse anba a.') + '</span></div></div>' : '';
+  app.innerHTML = '<div class="card"><h2>Etap 1 · Enskripsyon</h2><p class="muted">Chwazi sa w ye. Apre sa, ranpli yon ti fòm. Yon administratè verifye l, epi rele w.</p>' + note
+    + '<div class="types">' + Object.keys(TYPES).map(function(k, i){ var T = TYPES[k]; return '<button type="button" class="ty' + (i === 4 ? ' wide' : '') + '" data-t="' + k + '"><b>' + T.t + '</b><span>' + T.d + '</span></button>'; }).join('') + '</div></div>';
+  $$('[data-t]').forEach(function(b){ b.onclick = function(){ showForm(b.getAttribute('data-t')); }; });
+}
+
+function showForm(type){
+  F = { type:type, docs:{}, tags:[], signed:null };
+  var T = TYPES[type], drv = T.kind === 'driver', svc = type === 'service';
+  var h = '<div class="card"><h2>' + T.t + '</h2><p class="muted">Etap 1 · Ranpli fòm nan. Zetwal pa kòmanse anvan administratè a apwouve w.</p><h3>Ou menm</h3><div class="g2">'
+    + fld('f-fn', 'Non', 'Non ou', 'text', { req:true }) + fld('f-ln', 'Siyati', 'Siyati ou', 'text', { req:true })
+    + fld('f-bd', 'Dat nesans', '', 'date') + fld('f-id', 'Nimewo kat idantite', 'CIN / NIF')
+    + fld('f-tel', 'Telefòn / WhatsApp', '+509 …', 'tel', { req:true }) + fld('f-mail', 'Imel', 'ou@egzanp.com', 'email')
+    + '</div>' + fld('f-addr', 'Kote w rete', 'Katye, vil', 'text', { span:true });
+  if(drv){
+    h += '<h3>Machin ou</h3><div class="g2"><div class="f"><label for="f-vt">Ki kalite</label><select id="f-vt"><option value="moto">Moto</option><option value="konpak">Machin konpak</option><option value="van">Van</option><option value="bisiklet">Bisiklèt</option></select></div>'
+      + fld('f-vm', 'Mak ak modèl', 'Egzanp : Bajaj Boxer') + fld('f-vp', 'Nimewo plak', 'AA-12345') + fld('f-exp', 'Konbyen tan w ap kondwi', 'Egzanp : 4 an') + '</div>'
+      + '<h3>Lisans kondwi</h3><div class="g2">' + fld('f-lic', 'Nimewo lisans', 'Sou lisans kondwi w', 'text', { req:true }) + fld('f-licx', 'Dat lisans lan ekspire', '', 'date', { req:true }) + '</div>'
+      + '<div class="priv">🔒 Nimewo lisans ou ak dat ekspirasyon an rete <b>totalman prive</b>. Se sèlman administratè Zetwal ki wè yo pou verifye w. Yo pa janm parèt piblikman.</div>';
+  } else {
+    h += '<h3>' + (svc ? 'Sèvis ou' : type === 'manje' ? 'Restoran ou' : 'Magazen ou') + '</h3>'
+      + fld('f-bn', svc ? 'Non ou oswa non biznis ou' : type === 'manje' ? 'Non restoran an' : 'Non magazen an', svc ? 'Egzanp : Jean Elektrisyen' : 'Egzanp : Chez Marcelle', 'text', { span:true, req:true });
+    if(svc) h += fld('f-svc', 'Ki sèvis ou ofri', 'Egzanp : Elektrisyen, plonbye, kwafè…', 'text', { span:true, req:true });
+    h += fld('f-bd2', 'Yon fraz sou ou (bio)', svc ? 'Egzanp : 8 an eksperyans, mwen deplase lakay ou' : 'Egzanp : Manje kreyòl chak jou, bon pri', 'text', { span:true, max:160 })
+      + fld('f-ba', 'Adrès la', 'Ri, nimewo, repè', 'text', { span:true, req:true })
+      + '<div class="f"><label>' + (svc ? 'Domèn ou' : type === 'manje' ? 'Ki kalite manje ou fè' : 'Kisa ou vann') + '</label><div class="tags" id="f-tags"></div><div class="sug" id="f-sug"></div></div>'
+      + '<div class="g2">' + fld('f-of', 'Ou louvri a ki lè', '7', 'number') + fld('f-ot', 'Ou fèmen a ki lè', '19', 'number') + '</div>';
+    if(svc) h += '<label class="chk"><input type="checkbox" id="f-trv" checked><span><b>Mete konpetans mwen nan Travay tou</b><br>Moun ka wè sa m konn fè epi rele m si yo bezwen m (se pa yon travay plen tan). Nimewo telefòn mwen ap parèt. Ou ka dekoche si w pa vle.</span></label>';
+  }
+  h += '<h3>Papye ak foto</h3><div class="docs">' + T.docs.map(function(d){ return '<button type="button" class="doc" id="doc-' + d.k + '" data-d="' + d.k + '"><span><b>' + esc(d.n) + (d.req ? ' *' : '') + '</b><small>' + esc(d.h) + '</small></span></button>'; }).join('') + '</div>'
+    + '<p class="muted" style="margin-top:8px">Foto yo konprese anvan yo ale epi yo rete prive : se sèlman administratè Zetwal ki wè yo.</p>'
+    + '<div class="row"><button class="btn" id="f-send">Voye enskripsyon mwen</button><button class="btn ghost" id="f-back">Retounen</button></div><div class="msg" id="f-msg"></div></div>';
+  app.innerHTML = h;
+  if(U){ var m = $('#f-mail'); if(m) m.value = U.email || ''; var n = String(U.displayName || '').split(' '); if(n[0]) $('#f-fn').value = n[0]; if(n[1]) $('#f-ln').value = n.slice(1).join(' '); }
+  if(!drv) renderTags();
+  $$('[data-d]').forEach(function(b){ b.onclick = function(){ docTarget = b.getAttribute('data-d'); $('#docfile').click(); }; });
+  $('#f-back').onclick = function(){ showTypes(); };
+  $('#f-send').onclick = sendApp;
+}
+function renderTags(){
+  var box = $('#f-tags'); if(!box) return;
+  box.innerHTML = F.tags.map(function(t, i){ return '<span class="tg">' + esc(t) + '<button type="button" data-x="' + i + '" aria-label="Retire">×</button></span>'; }).join('') + '<input id="f-ti" type="text" placeholder="' + (F.tags.length ? 'Ajoute…' : 'Tape epi tape Enter') + '">';
+  var inp = $('#f-ti');
+  inp.onkeydown = function(e){ if(e.key === 'Enter' || e.key === ','){ e.preventDefault(); addTag(inp.value); } };
+  inp.onblur = function(){ if(inp.value.trim()) addTag(inp.value); };
+  $$('[data-x]', box).forEach(function(b){ b.onclick = function(){ F.tags.splice(+b.getAttribute('data-x'), 1); renderTags(); }; });
+  var list = (SUG[F.type] || SUG.pake).filter(function(t){ return F.tags.indexOf(t) < 0; }).slice(0, 9);
+  $('#f-sug').innerHTML = list.map(function(t){ return '<button type="button" data-a="' + esc(t) + '">+ ' + esc(t) + '</button>'; }).join('');
+  $$('[data-a]', $('#f-sug')).forEach(function(b){ b.onclick = function(){ addTag(b.getAttribute('data-a')); }; });
+}
+function addTag(t){ t = String(t || '').trim().replace(/,$/, ''); if(t && F.tags.indexOf(t) < 0 && F.tags.length < 12) F.tags.push(t); renderTags(); }
+
+/* ── papiers (bucket privé) ── */
+var docTarget = null;
+function compress(file, maxW, mime, q){
+  return new Promise(function(res, rej){
+    if(file.size > 25 * 1024 * 1024) return rej(new Error('big'));
+    var im = new Image(), url = URL.createObjectURL(file);
+    im.onload = function(){ var k = Math.min(1, maxW / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      var cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); cx.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(function(b){ b ? res(b) : rej(new Error('blob')); }, mime, q); };
+    im.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('decode')); };
+    im.src = url;
+  });
+}
+$('#docfile').addEventListener('change', async function(){
+  var f = this.files && this.files[0]; this.value = ''; if(!f || !docTarget) return;
+  var k = docTarget, el = $('#doc-' + k), T = TYPES[F.type], meta = T.docs.filter(function(d){ return d.k === k; })[0];
+  el.querySelector('b').textContent = 'K ap voye…';
+  try{
+    var blob = await compress(f, 1400, 'image/webp', 0.82);
+    var path = 'aplikasyon/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.webp';
+    var up = await sb.storage.from('partner-docs').upload(path, blob, { contentType:'image/webp', upsert:false });
+    if(up.error) throw up.error;
+    F.docs[k] = path; el.classList.add('on');
+    el.innerHTML = '<img alt="" src="' + URL.createObjectURL(blob) + '"><span><b>' + esc(meta.n) + ' ✓</b><small>Voye — tape pou chanje</small></span>';
+  }catch(e){ el.querySelector('b').textContent = 'Pa pase — tape pou eseye ankò'; toast('Foto a pa t ka voye. Eseye ankò.'); }
+});
+
+async function sendApp(){
+  var T = TYPES[F.type], drv = T.kind === 'driver', svc = F.type === 'service', msg = $('#f-msg'), btn = $('#f-send');
+  msg.className = 'msg'; msg.textContent = '';
+  function bad(m){ msg.className = 'msg bad'; msg.textContent = m; toast(m); }
+  if(!g('f-fn') || !g('f-ln')) return bad('Ekri non ak siyati w.');
+  if(!g('f-tel') || g('f-tel').replace(/\D/g, '').length < 7) return bad('Nou bezwen yon bon nimewo telefòn.');
+  if(drv){ if(!g('f-lic')) return bad('Ekri nimewo lisans ou.'); if(!g('f-licx')) return bad('Mete dat lisans lan ekspire.'); if(!F.docs.lisans) return bad('Voye foto lisans kondwi w.'); }
+  else { if(!g('f-bn')) return bad('Ki non kote a / sèvis la ?'); if(svc && !g('f-svc')) return bad('Ki sèvis ou ofri ?'); if(!g('f-ba')) return bad('Mete yon adrès.'); }
+  if(!F.docs.idantite) return bad('Voye foto kat idantite w.');
+  var contractId = null;
+  if(!drv){
+    var who = (g('f-fn') + ' ' + g('f-ln')).trim();
+    if(F.signed && F.signed.biz === g('f-bn')) contractId = F.signed.id;
+    else {
+      if(!window.ZContract) return bad('Kontra a poko chaje — eseye ankò nan yon ti moman.');
+      var sg = await ZContract.open({ sb:sb, kind:T.kind, name:who, biz:g('f-bn'), addr:g('f-ba') });
+      if(!sg) return bad('Ou dwe siyen kontra a pou enskripsyon an ka pati.');
+      contractId = sg.id; F.signed = { id:sg.id, biz:g('f-bn') };
+    }
+  }
+  btn.disabled = true; btn.textContent = 'N ap voye…';
+  var docs = Object.keys(F.docs).map(function(k){ var m = T.docs.filter(function(d){ return d.k === k; })[0]; return { k:k, label:m ? m.n : k, path:F.docs[k] }; });
+  var tags = F.tags.slice(); if(T.tag && tags.indexOf(T.tag) < 0) tags.unshift(T.tag); if(svc && g('f-svc') && tags.indexOf(g('f-svc')) < 0) tags.push(g('f-svc'));
+  var row = { kind:T.kind, status:'pending', first_name:g('f-fn'), last_name:g('f-ln'), birth_date:g('f-bd') || null, id_number:g('f-id') || null, phone:g('f-tel'), email:g('f-mail') || U.email || null, address:g('f-addr') || null, user_uid:U.uid, docs:docs };
+  if(contractId) row.contract_id = contractId;
+  if(drv){ row.vehicle_type = g('f-vt') || 'moto'; row.vehicle_make = g('f-vm') || null; row.vehicle_plate = g('f-vp') || null; row.license_no = g('f-lic'); row.license_exp = g('f-licx'); row.experience = g('f-exp') || null; row.child_ok = false; }
+  else { row.biz_name = g('f-bn'); row.biz_desc = [svc ? g('f-svc') : '', g('f-bd2')].filter(Boolean).join(' — ') || null; row.biz_address = g('f-ba'); row.biz_tags = tags; row.biz_open_from = g('f-of') ? parseInt(g('f-of'), 10) : null; row.biz_open_to = g('f-ot') ? parseInt(g('f-ot'), 10) : null; }
+  var ok = false;
+  try{ var r = await sb.from('applications').insert(row); ok = !r.error; if(r.error) console.warn(r.error.message); }catch(e){}
+  if(ok && svc && $('#f-trv') && $('#f-trv').checked){
+    try{ await sb.from('travay_profiles').upsert({ owner_id:U.uid, name:(g('f-fn') + ' ' + g('f-ln')).trim(), headline:g('f-svc'), service:g('f-svc'), skills:g('f-bd2') || null, area:g('f-addr') || g('f-ba') || null, phone:g('f-tel'), listed:true, updated_at:new Date().toISOString() }); }catch(e){}
+  }
+  btn.disabled = false; btn.textContent = 'Voye enskripsyon mwen';
+  if(!ok) return bad('Enskripsyon an pa pase. Verifye koneksyon ou epi eseye ankò.');
+  try{ if(window.ZB && ZB.notice) ZB.notice({ event:'application_received' }); }catch(e){}
+  toast('Enskripsyon ou voye');
+  boot(U);
+}
+
+/* ── attente / approuvé (chauffeur) ── */
+function showPending(a){
+  var drv = a.kind === 'driver', done = a.status === 'approved';
+  if(done && drv) setStep(3, true); else { setStep(1); $$('#steps .st')[0].className = 'st ok'; }
+  var T = drv ? 'chofè' : (a.biz_name || 'magazen');
+  var h = '<div class="card"><h2>' + (done ? 'Ou apwouve !' : 'Enskripsyon ou rive') + '</h2>';
+  if(done && drv) h += '<div class="stat ok"><span class="dot"></span><div><b>Byenveni, chofè.</b><br><span class="muted">Louvri aplikasyon chofè a pou w kòmanse resevwa kous.</span></div></div><div class="row"><a class="btn" href="taxi.html">Louvri aplikasyon chofè a</a></div>';
+  else if(done) h += '<div class="stat ok"><span class="dot"></span><div><b>Demann ou apwouve.</b><br><span class="muted">Rafrechi paj la pou wè magazen ou.</span></div></div><div class="row"><button class="btn" onclick="location.reload()">Rafrechi</button></div>';
+  else h += '<div class="stat"><span class="dot"></span><div><b>Ap tann verifikasyon</b><br><span class="muted">Yon administratè ap gade papye w yo epi rele w nan nimewo ou bay la. Si gen yon bagay ki manke, l ap voye w yon mesaj. Tounen sou paj sa a pou swiv demann ou.</span></div></div>'
+    + (drv ? '' : '<p class="muted" style="margin-top:12px">Etap 2 ap louvri otomatikman apre apwobasyon an : w ap ka fè premye piblikasyon ou la a.</p>');
+  h += '</div>';
+  app.innerHTML = h;
+}
+
+/* ── magasin approuvé : étape 2 / 3 ── */
+var ST = { partner:null, items:[], full:null, photos:[], busy:false };
+async function showStore(p, apps){
+  ST.partner = p;
+  app.innerHTML = '<div class="card"><p class="muted">K ap chaje magazen ou…</p></div>';
+  try{ var f = await sb.from('partners').select('id,name,description,logo_url,cover_url,address,phone,owner_email,open_from,open_to,tags,kind,active').eq('id', p.id).limit(1); ST.full = (f.data && f.data[0]) || p; }catch(e){ ST.full = p; }
+  try{ var r = await sb.from('partner_items').select('id,name,price,image_url,status,available,created_at').eq('partner_id', p.id).order('created_at', { ascending:false }).limit(100); ST.items = r.data || []; }catch(e){ ST.items = []; }
+  ST.app = (apps || []).filter(function(a){ return a.status === 'approved' || a.partner_id === p.id; })[0] || (apps || [])[0] || {};
+  if(!ST.items.length && !ST.skip) return showFirstPub();
+  showDash();
+}
+function pubForm(first){
+  return '<div class="f"><label>Foto <span class="req">*</span> <span class="muted">(jiska 8 — premye a se foto prensipal la)</span></label><div class="ph" id="p-ph"></div></div>'
+    + '<div class="f"><label for="p-name">Non pwodwi oswa sèvis la <span class="req">*</span></label><input id="p-name" maxlength="120" placeholder="Egzanp : Ventilatè 16 pous"></div>'
+    + '<div class="g2"><div class="f"><label for="p-price">Pri (HTG) <span class="req">*</span></label><input id="p-price" type="number" inputmode="decimal" min="1" placeholder="1500"></div>'
+    + '<div class="f"><label for="p-cat">Kategori</label><input id="p-cat" maxlength="60" list="p-cats" placeholder="Egzanp : Elektwonik"><datalist id="p-cats">' + ['Manje', 'Bwason', 'Rad', 'Soulye', 'Elektwonik', 'Kay ak jaden', 'Bote', 'Sèvis', 'Konstriksyon', 'Lòt'].map(function(c){ return '<option value="' + c + '">'; }).join('') + '</datalist></div></div>'
+    + '<div class="f"><label for="p-desc">Deskripsyon</label><textarea id="p-desc" maxlength="800" placeholder="Di kliyan yo sa ki espesyal, gwosè, koulè, kondisyon…"></textarea></div>'
+    + '<div class="row"><button class="btn" id="p-go">' + (first ? 'Pibliye premye pwodwi mwen' : 'Pibliye') + '</button>' + (first ? '<button class="btn ghost" id="p-skip">Mwen pral fè l pita</button>' : '<button class="btn ghost" id="p-cancel">Anile</button>') + '</div><div class="msg" id="p-msg"></div>';
+}
+function showFirstPub(){
+  setStep(2); ST.photos = [];
+  app.innerHTML = '<div class="card"><h2>Etap 2 · Premye piblikasyon</h2><p class="muted">Magazen ou apwouve. Mete premye pwodwi oswa sèvis ou sou Zetwal. Yon IA verifye l, epi li parèt nan Shop.</p>' + pubForm(true) + '</div>';
+  bindPub(true);
+}
+function bindPub(first){
+  drawPh();
+  $('#p-go').onclick = publish;
+  var s = $('#p-skip'); if(s) s.onclick = function(){ ST.skip = true; showDash(); };
+  var c = $('#p-cancel'); if(c) c.onclick = showDash;
+}
+function drawPh(){
+  var box = $('#p-ph'); if(!box) return;
+  box.innerHTML = ST.photos.map(function(p, i){ return '<div class="im" style="background-image:url(' + p.url + ')">' + (i === 0 ? '<i>Prensipal</i>' : '') + '<button type="button" data-r="' + i + '" aria-label="Retire foto a">×</button></div>'; }).join('') + (ST.photos.length < 8 ? '<button type="button" class="add" id="p-add" aria-label="Ajoute foto">+</button>' : '');
+  $$('[data-r]', box).forEach(function(b){ b.onclick = function(){ var i = +b.getAttribute('data-r'); try{ URL.revokeObjectURL(ST.photos[i].url); }catch(e){} ST.photos.splice(i, 1); drawPh(); }; });
+  var a = $('#p-add'); if(a) a.onclick = function(){ $('#phfile').click(); };
+}
+$('#phfile').addEventListener('change', async function(){
+  var fl = Array.prototype.slice.call(this.files || []); this.value = '';
+  var room = 8 - ST.photos.length; if(fl.length > room){ toast('8 foto maksimòm'); fl = fl.slice(0, room); }
+  for(var i = 0; i < fl.length; i++){
+    try{ var b = await compress(fl[i], 1280, 'image/jpeg', 0.82); if(b.size > 1500000) b = await compress(fl[i], 1280, 'image/jpeg', 0.7); var first = !ST.photos.length; ST.photos.push({ blob:b, url:URL.createObjectURL(b) }); if(first) suggest(b); }
+    catch(e){ toast('Yon foto pa t ka li — eseye yon lòt'); }
+  }
+  drawPh();
+});
+function b64(blob){ return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result).split(',')[1] || ''); }; fr.onerror = rej; fr.readAsDataURL(blob); }); }
+async function suggest(blob){
+  var m = $('#p-msg');
+  try{
+    if(blob.size > 2000000 || !window.ZB || !ZB.token) return; var tok = await ZB.token(); if(!tok) return;
+    if(m) m.textContent = 'IA ap gade foto a…';
+    var r = await fetch(URLB + '/functions/v1/zsuggest', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:FNKEY, Authorization:'Bearer ' + tok }, body:JSON.stringify({ mime:'image/jpeg', image:await b64(blob), hint:g('p-name') }) });
+    var d = r.ok ? await r.json() : null;
+    if(d && d.ok){ if(!g('p-name') && d.name) $('#p-name').value = d.name; if(!g('p-cat') && d.category) $('#p-cat').value = d.category; if(!g('p-desc') && d.description) $('#p-desc').value = d.description; if(m) m.textContent = 'IA pwopoze yon fich : verifye l, chanje sa w vle.'; }
+    else if(m) m.textContent = '';
+  }catch(e){ if(m) m.textContent = ''; }
+}
+async function publish(){
+  if(ST.busy) return;
+  var m = $('#p-msg'), btn = $('#p-go'); m.className = 'msg';
+  var name = g('p-name'), price = parseFloat(g('p-price')), cat = g('p-cat'), desc = g('p-desc');
+  function bad(t){ m.className = 'msg bad'; m.textContent = t; }
+  if(!ST.photos.length) return bad('Ajoute omwen yon foto.');
+  if(name.length < 2) return bad('Ekri non pwodwi a.');
+  if(!(price > 0)) return bad('Mete yon pri an goud.');
+  var pid = ST.partner.id, uploaded = [], label = btn.textContent;
+  ST.busy = true; btn.disabled = true; btn.textContent = 'K ap voye foto yo…';
+  try{
+    var urls = [], stamp = Date.now();
+    for(var i = 0; i < ST.photos.length; i++){
+      var path = U.uid + '/' + pid + '/' + stamp + '-' + i + '.jpg';
+      var up = await sb.storage.from('partner-items').upload(path, ST.photos[i].blob, { contentType:'image/jpeg', cacheControl:'31536000' });
+      if(up.error) throw up.error; uploaded.push(path); urls.push(sb.storage.from('partner-items').getPublicUrl(path).data.publicUrl);
+    }
+    btn.textContent = 'K ap anrejistre…';
+    var ins = await sb.from('partner_items').insert({ partner_id:pid, name:name, price:price, category:cat || null, description:desc || null, image_url:urls[0], gallery:urls.slice(1), available:true, auto_accept:false, position:ST.items.length + 1 }).select('id').single();
+    if(ins.error) throw ins.error;
+    btn.textContent = 'IA ap verifye…';
+    var res = null;
+    try{ var tok = await ZB.token(); if(tok){ var r = await fetch(URLB + '/functions/v1/zmod', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:FNKEY, Authorization:'Bearer ' + tok }, body:JSON.stringify({ item_id:ins.data.id }) }); if(r.ok) res = await r.json(); } }catch(e){}
+    ST.photos.forEach(function(p){ try{ URL.revokeObjectURL(p.url); }catch(e){} }); ST.photos = []; ST.skip = true;
+    ST.last = (res && res.published) ? 'Pwodwi a pibliye ! Li parèt nan Shop kounye a.' : 'Pwodwi a voye. Administratè a ap verifye l anvan li parèt nan Shop.';
+    ST.busy = false; return showStore(ST.partner, [ST.app]);
+  }catch(e){
+    if(uploaded.length) try{ await sb.storage.from('partner-items').remove(uploaded); }catch(_){}
+    var t = String((e && e.message) || '');
+    bad(/contrat_requis/.test(t) ? 'Siyen kontra patnè a anvan w pibliye.' : /prix_invalide/.test(t) ? 'Pri a pa bon.' : /nom_invalide/.test(t) ? 'Non an pa bon.' : /row-level|policy/i.test(t) ? 'Kont ou pa otorize pou magazen sa a ankò.' : 'Piblikasyon an pa pase. Eseye ankò.');
+  }
+  ST.busy = false; btn.disabled = false; btn.textContent = label;
+}
+
+/* ── étape 3 : suivi du magasin ── */
+function safe(u){ return /^https:\/\/[^\s"'<>]+$/i.test(u || '') ? u : ''; }
+function showDash(){
+  setStep(3, true);
+  var f = ST.full || {}, a = ST.app || {}, logo = safe(f.logo_url), cov = safe(f.cover_url);
+  var live = ST.items.filter(function(x){ return x.status === 'approved'; })[0] || ST.items[0];
+  var phone = f.phone || a.phone || '', wa = String(phone).replace(/\D/g, ''), mail = f.owner_email || a.email || U.email || '';
+  var linkShop = live ? 'shop.html?p=' + encodeURIComponent(live.id) : 'shop.html', linkStore = 'shop.html#vande=' + encodeURIComponent(ST.partner.id);
+  var h = '';
+  if(ST.last) h += '<div class="stat ok"><span class="dot"></span><div><b>' + esc(ST.last) + '</b></div></div>';
+  h += '<div class="card"><h2>Etap 3 · Magazen mwen</h2><p class="muted">Gade sa kliyan yo wè epi jere magazen ou.</p><div class="row"><a class="btn" href="' + linkShop + '">Gade nan Shop</a><a class="btn ghost" href="' + linkStore + '">Gade magazen mwen sou platfòm lan</a></div></div>'
+    + '<div class="shop"><div class="cv"' + (cov ? ' style="background-image:url(' + esc(cov) + ')"' : '') + '></div><div class="lg"' + (logo ? ' style="background-image:url(' + esc(logo) + ')"' : '') + '>' + (logo ? '' : esc(String(f.name || '?').charAt(0).toUpperCase())) + '</div>'
+    + '<div class="in"><h2>' + esc(f.name || '') + '</h2><div class="muted">' + esc((f.tags || []).join(' · ')) + '</div>'
+    + '<div class="f" style="margin-top:10px"><label for="d-desc">Bio magazen an</label><textarea id="d-desc" maxlength="600">' + esc(f.description || a.biz_desc || '') + '</textarea></div>'
+    + '<div class="row" style="margin-top:0"><button class="btn ghost" id="d-sd">Anrejistre bio a</button><button class="btn ghost" id="d-logo">Chanje foto pwofil</button><button class="btn ghost" id="d-cov">Chanje kouvèti</button></div>'
+    + '<div class="info">' + (phone ? '<div><b>Telefòn</b><span>' + esc(phone) + '</span></div>' : '') + (wa.length >= 7 ? '<div><b>WhatsApp</b><a style="color:var(--gold)" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">Louvri WhatsApp</a></div>' : '') + (mail ? '<div><b>Imel</b><span>' + esc(mail) + '</span></div>' : '') + (f.address ? '<div><b>Adrès</b><span>' + esc(f.address) + '</span></div>' : '') + (f.open_from != null ? '<div><b>Orè</b><span>' + esc(f.open_from) + ' è → ' + esc(f.open_to) + ' è</span></div>' : '') + '</div></div></div>'
+    + '<div class="card"><h2>Piblikasyon mwen yo</h2>' + (ST.items.length ? '<div class="items">' + ST.items.map(function(x){ var st = x.status === 'approved' ? 'Pibliye' : x.status === 'rejected' ? 'Refize' : 'Ap tann verifikasyon'; var im = safe(x.image_url); return '<div class="it"><span class="im"' + (im ? ' style="background-image:url(' + esc(im) + ')"' : '') + '></span><div><b>' + esc(x.name) + '</b><span>' + Math.round(x.price).toLocaleString('fr-FR') + ' HTG · ' + st + '</span></div></div>'; }).join('') + '</div>' : '<p class="muted">Poko gen anyen.</p>')
+    + '<div class="row"><button class="btn" id="d-new">+ Pibliye yon lòt</button><a class="btn ghost" href="shop.html">Jere nan Shop</a></div></div><div id="d-form"></div>';
+  app.innerHTML = h; ST.last = null;
+  $('#d-sd').onclick = async function(){ var r = await sb.rpc('partner_set_profile', { p_partner:ST.partner.id, p_logo:null, p_cover:null, p_description:$('#d-desc').value }); toast(r.error ? 'Bio a pa anrejistre' : 'Bio a anrejistre'); };
+  $('#d-logo').onclick = function(){ imgKind = 'logo'; $('#imgfile').click(); };
+  $('#d-cov').onclick = function(){ imgKind = 'cover'; $('#imgfile').click(); };
+  $('#d-new').onclick = function(){ ST.photos = []; $('#d-form').innerHTML = '<div class="card"><h2>Nouvo piblikasyon</h2>' + pubForm(false) + '</div>'; bindPub(false); $('#d-form').scrollIntoView({ behavior:'smooth', block:'start' }); };
+}
+var imgKind = 'logo';
+$('#imgfile').addEventListener('change', async function(){
+  var f = this.files && this.files[0]; this.value = ''; if(!f || !ST.partner) return;
+  try{
+    var big = imgKind === 'logo' ? 512 : 1280, blob = await compress(f, big, 'image/jpeg', 0.84);
+    var path = U.uid + '/profil/' + ST.partner.id + '-' + imgKind + '-' + Date.now() + '.jpg';
+    var up = await sb.storage.from('partner-items').upload(path, blob, { contentType:'image/jpeg', cacheControl:'31536000' }); if(up.error) throw up.error;
+    var url = sb.storage.from('partner-items').getPublicUrl(path).data.publicUrl;
+    var r = await sb.rpc('partner_set_profile', { p_partner:ST.partner.id, p_logo:imgKind === 'logo' ? url : null, p_cover:imgKind === 'cover' ? url : null }); if(r.error) throw r.error;
+    toast('Foto a chanje'); showStore(ST.partner, [ST.app]);
+  }catch(e){ toast('Foto a pa t ka voye — eseye yon lòt'); }
+});
+
+window.__patne = { boot:boot, showForm:showForm, showFirstPub:showFirstPub, showDash:showDash, ST:ST };
+ZP.onUser(function(u){ boot(u); });
+ZP.onChange = function(u){ boot(u); };
+})();
+</script>
+</body>
+</html>
