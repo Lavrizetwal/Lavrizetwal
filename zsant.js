@@ -12,8 +12,8 @@
   ];
   var SOFT = [
     { id: 's-floral', n: 'Intense · Floral', t: 'Gwo flè woz ak wouj, dous', pos: '50% 66%', f: ['Etikèt la montre gwo flè woz ak wouj (kalite ouyè / pivwan) : sant flè dous ak ranpli', 'Fwote twal la pou lage sant lan'] },
-    { id: 's-orange', n: 'Intense · Òranj', t: 'Pèch ak flè jòn-òranj', pos: '50% 66%', f: ['Etikèt la montre tranch pèch ak flè òranj, jòn ak woz : sant fwi dous ak flè', 'Fwote twal la pou lage sant lan'] },
-    { id: 's-blue', n: 'Intense · Ble', t: 'Òkide ak briz lanmè', pos: '50% 66%', f: ['Etikèt la montre òkide vyolèt ak yon solèy kouche sou lanmè : sant flè egzotik ak briz lanmè', 'Fwote twal la pou lage sant lan'] },
+    { id: 's-orange', n: 'Intense · Pèch ak Flè', t: 'Pèch ak flè jòn-òranj', pos: '50% 66%', f: ['Etikèt la montre tranch pèch ak flè òranj, jòn ak woz : sant fwi dous ak flè', 'Fwote twal la pou lage sant lan'] },
+    { id: 's-blue', n: 'Intense · Òkide ak Lanmè', t: 'Òkide ak briz lanmè', pos: '50% 66%', f: ['Etikèt la montre òkide vyolèt ak yon solèy kouche sou lanmè : sant flè egzotik ak briz lanmè', 'Fwote twal la pou lage sant lan'] },
     { id: 's-pureza', n: 'Intense · Pureza', t: 'Flè jòn ak zèb vèt', pos: '50% 66%', f: ['Etikèt la montre flè jòn ak zèb vèt (aromat) : sant flè fre, vèt ak pwòp', 'Fwote twal la pou lage sant lan'] }
   ];
   function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
