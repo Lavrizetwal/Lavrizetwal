@@ -2795,6 +2795,7 @@ footer #top{margin-right:76px}
         <option value="dist">Pi pre m dabò</option>
       </select>
     </div>
+    <div id="p-zshop"></div>
     <div id="p-body"></div>
 
     <div class="join" style="--sc:#6FD8E8">
@@ -4984,6 +4985,23 @@ async function loadMarket(kind){
   }catch(e){ }
   loaded[kind] = true;
   renderMarket(kind);
+  if(kind === 'pake') loadZetwalShelf();
+}
+/* Pwodwi Zetwal yo (menm katalòg ak Shop la) parèt tou nan Pake. Pou achte : Shop la. */
+async function loadZetwalShelf(){
+  var box = $('#p-zshop'); if(!box || !sb) return;
+  try{
+    var r = await sb.from('products').select('id,name,image_url,category,status').eq('status','available').order('created_at',{ascending:false}).limit(24);
+    var L = (r.data||[]).filter(function(x){ return /^https:\/\//i.test(x.image_url||''); });
+    if(!L.length){ box.innerHTML = ''; return; }
+    box.innerHTML = '<div style="margin:0 0 22px"><h3 style="font:600 1.5rem var(--serif,Georgia,serif);margin:0 0 4px">Pwodwi Zetwal</h3>'
+      + '<p style="margin:0 0 12px;opacity:.75;font-size:.86rem">Menm pwodwi ak nan Shop la. Tape pou wè pri a epi achte.</p>'
+      + '<div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity">'
+      + L.map(function(x){ return '<a href="shop.html?p=' + encodeURIComponent(x.id) + '" style="flex:0 0 148px;scroll-snap-align:start;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:14px;overflow:hidden">'
+        + '<span style="display:block;aspect-ratio:1;background:#0a1236 center/cover url(' + esc(x.image_url) + ')"></span>'
+        + '<b style="display:block;padding:8px 10px;font-size:.82rem;line-height:1.25">' + esc(x.name||'') + '</b></a>'; }).join('')
+      + '</div><a href="shop.html" class="btn btn-o" style="display:inline-block;margin-top:6px">Wè tout Shop la</a></div>';
+  }catch(e){}
 }
 function venueOpen(v){
   if(window.ZHours) return ZHours.state(v).state === 'open';
