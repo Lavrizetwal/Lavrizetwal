@@ -19,10 +19,10 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  var DEF = { name: '', nif: '', types: ['manje'], lang: 'kr', theme: 'royal', date: '', contact: 'WhatsApp +509 37 14 8195 · zetwal.org', ceo1: '', ceo2: '', note: '' };
+  var DEF = { name: '', nif: '', types: ['manje'], lang: 'kr', theme: 'royal', date: '', contact: 'WhatsApp +509 37 14 8195 · zetwal.org', ceo1: 'Duterval Mike Nestor Sanders', ceo2: 'Derice Schnayderna', note: '' };
   var S = load();
   function load() {
-    try { var o = JSON.parse(localStorage.getItem(LS) || '{}'); var s = {}; for (var k in DEF) s[k] = (o[k] != null ? o[k] : DEF[k]); if (!Array.isArray(s.types)) s.types = DEF.types; s.date = ''; return s; }
+    try { var o = JSON.parse(localStorage.getItem(LS) || '{}'); var s = {}; for (var k in DEF) s[k] = (o[k] != null ? o[k] : DEF[k]); if (!Array.isArray(s.types)) s.types = DEF.types; s.date = ''; if (!s.ceo1) s.ceo1 = DEF.ceo1; if (!s.ceo2) s.ceo2 = DEF.ceo2; return s; }
     catch (e) { var s2 = {}; for (var k2 in DEF) s2[k2] = DEF[k2]; return s2; }
   }
   function save() { try { localStorage.setItem(LS, JSON.stringify({ types: S.types, lang: S.lang, theme: S.theme, contact: S.contact, ceo1: S.ceo1, ceo2: S.ceo2 })); } catch (e) {} }
