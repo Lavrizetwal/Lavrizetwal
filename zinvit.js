@@ -63,7 +63,8 @@
       },
       shows: 'Tout sa w pibliye ap parèt egzakteman nan Shop Zetwal la, e tou nan espas kòmand lan (Kòmand / Pake) kote kliyan yo pase kòmand epi chofè nou yo livre yo. Pwodwi yo verifye anvan yo parèt sou sit la.',
       how: 'Kijan pou w antre',
-      steps: ['Kreye kont ou sou zetwal.org.', 'Mande pou w vin patnè epi chwazi kategori w.', 'Li epi siyen kontra patnè a sou sit la.', 'Kòmanse pibliye.'],
+      steps: ['Ouvri paj patnè a : zetwal.org/patne.html, epi konekte oswa kreye kont ou.', 'Chwazi kategori w epi ranpli enskripsyon an (etap 1).', 'Apre apwobasyon, fè premye piblikasyon w (etap 2).', 'Swiv magazen w oswa sèvis ou nan menm paj la (etap 3).'],
+      link: 'Enskripsyon ak swivi : zetwal.org/patne.html',
       close: 'Nou ta kontan akeyi w nan fanmi Zetwal la. Pou nenpòt kesyon : ',
       legal: 'Lèt sa a se yon envitasyon, se pa yon kontra. Kontra patnè a siyen sou sit la.',
       regards: 'Avèk respè,', ceo: 'CEO', partner: 'Mwen resevwa envitasyon sa a', sign: 'Siyati', dateL: 'Dat', nameL: 'Non'
@@ -82,7 +83,8 @@
       },
       shows: 'Tout ce que vous publiez apparaît exactement dans le Shop Zetwal, ainsi que dans l\'espace de commande (Kòmand / Pake) où les clients passent commande et où nos chauffeurs livrent. Les produits sont vérifiés avant d\'apparaître sur le site.',
       how: 'Comment nous rejoindre',
-      steps: ['Créez votre compte sur zetwal.org.', 'Demandez à devenir partenaire et choisissez votre catégorie.', 'Lisez et signez le contrat partenaire sur le site.', 'Commencez à publier.'],
+      steps: ['Ouvrez la page partenaire : zetwal.org/patne.html, puis connectez-vous ou créez votre compte.', 'Choisissez votre catégorie et remplissez l\'inscription (étape 1).', 'Après validation, faites votre première publication (étape 2).', 'Suivez votre magasin ou service sur la même page (étape 3).'],
+      link: 'Inscription et suivi : zetwal.org/patne.html',
       close: 'Nous serions heureux de vous accueillir dans la famille Zetwal. Pour toute question : ',
       legal: 'Cette lettre est une invitation, pas un contrat. Le contrat partenaire se signe sur le site.',
       regards: 'Avec respect,', ceo: 'CEO', partner: 'Je reçois cette invitation', sign: 'Signature', dateL: 'Date', nameL: 'Nom'
@@ -132,6 +134,7 @@
       (items ? '<p class="zi-lead">' + esc(L.lead) + '</p><ul class="zi-list">' + items + '</ul>' : '') +
       (showShop ? '<p>' + esc(L.shows) + '</p>' : '') +
       '<p class="zi-lead">' + esc(L.how) + '</p><ol class="zi-steps">' + L.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+      '<p class="zi-lead zi-url" style="text-align:center;margin-top:1.2mm">' + esc(L.link) + '</p>' +
       (st.note.trim() ? '<p class="zi-note">' + esc(st.note.trim()).replace(/\n/g, '<br>') + '</p>' : '') +
       '<p>' + esc(L.close) + '<b>' + esc(st.contact) + '</b>.</p></div>' +
       '<div class="zi-sig"><p class="zi-reg">' + esc(L.regards) + '</p><div class="zi-sg">' +
