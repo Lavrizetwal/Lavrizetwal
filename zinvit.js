@@ -20,13 +20,25 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  var DEF = { name: '', nif: '', types: ['manje'], lang: 'kr', theme: 'royal', date: '', contact: 'WhatsApp +509 37 14 8195 · zetwal.org', service: '', ceo1: 'Duterval Mike Nestor Sanders', ceo2: 'Derice Schnayderna', note: '' };
+  var DEF = { name: '', nif: '', types: ['manje'], lang: 'kr', theme: 'royal', date: '', contact: 'WhatsApp +509 37 14 8195 · zetwal.org', service: '', sig1: true, sig2: true, ceo1: 'Duterval Mike Nestor Sanders', ceo2: 'Derice Schnayderna', note: '' };
   var S = load();
   function load() {
     try { var o = JSON.parse(localStorage.getItem(LS) || '{}'); var s = {}; for (var k in DEF) s[k] = (o[k] != null ? o[k] : DEF[k]); if (!Array.isArray(s.types)) s.types = DEF.types; s.date = ''; if (!s.ceo1) s.ceo1 = DEF.ceo1; if (!s.ceo2) s.ceo2 = DEF.ceo2; return s; }
     catch (e) { var s2 = {}; for (var k2 in DEF) s2[k2] = DEF[k2]; return s2; }
   }
-  function save() { try { localStorage.setItem(LS, JSON.stringify({ types: S.types, lang: S.lang, theme: S.theme, contact: S.contact, ceo1: S.ceo1, ceo2: S.ceo2 })); } catch (e) {} }
+  /* Signatures : stockées dans Supabase (table privée, lisible seulement par un admin connecté). Rien n'est publié sur le site. */
+  var SIG = { 1: '', 2: '' }, SIGSTATE = 'idle';
+  function loadSigs(done) {
+    if (SIGSTATE !== 'idle') { if (done) done(); return; }
+    SIGSTATE = 'loading';
+    var client = null; try { client = (typeof db !== 'undefined') ? db : null; } catch (e) {}
+    if (!client || !client.rpc) { SIGSTATE = 'none'; if (done) done(); return; }
+    var n = 2, fin = function () { if (--n === 0) { SIGSTATE = (SIG[1] || SIG[2]) ? 'ok' : 'none'; if (done) done(); } };
+    [1, 2].forEach(function (i) {
+      client.rpc('admin_signature_get', { p_key: 'ceo' + i }).then(function (r) { if (r && r.data) SIG[i] = 'data:image/webp;base64,' + r.data; fin(); }, fin);
+    });
+  }
+  function save() { try { localStorage.setItem(LS, JSON.stringify({ types: S.types, lang: S.lang, theme: S.theme, contact: S.contact, ceo1: S.ceo1, ceo2: S.ceo2, sig1: S.sig1, sig2: S.sig2 })); } catch (e) {} }
   function fmtDate(iso, lang) {
     var p = (iso || today()).split('-'); var y = +p[0], m = +p[1] - 1, d = +p[2];
     return lang === 'kr' ? (d + ' ' + MONTHS.kr[m] + ' ' + y) : ((d === 1 ? '1er' : d) + ' ' + MONTHS.fr[m] + ' ' + y);
@@ -123,7 +135,7 @@
       (st.note.trim() ? '<p class="zi-note">' + esc(st.note.trim()).replace(/\n/g, '<br>') + '</p>' : '') +
       '<p>' + esc(L.close) + '<b>' + esc(st.contact) + '</b>.</p></div>' +
       '<div class="zi-sig"><p class="zi-reg">' + esc(L.regards) + '</p><div class="zi-sg">' +
-      [st.ceo1, st.ceo2].map(function (c) { return '<div class="zi-s"><i></i><b>' + esc((c || '').trim() || ' ') + '</b><span>' + esc(L.ceo) + ' · Zetwal Organisation</span></div>'; }).join('') +
+      [st.ceo1, st.ceo2].map(function (c, ix) { var on = ix === 0 ? st.sig1 : st.sig2, src = SIG[ix + 1]; return '<div class="zi-s"><i>' + (on && src ? '<img class="zi-simg" src="' + src + '" alt="">' : '') + '</i><b>' + esc((c || '').trim() || ' ') + '</b><span>' + esc(L.ceo) + ' · Zetwal Organisation</span></div>'; }).join('') +
       '</div></div>' +
       '<div class="zi-acc"><p>' + esc(L.partner) + '</p><div class="zi-sg"><div class="zi-s"><i></i><b>' + (st.name.trim() ? esc(st.name.trim()) : esc(L.nameL)) + '</b><span>' + esc(L.sign) + '</span></div><div class="zi-s zi-sd"><i></i><b> </b><span>' + esc(L.dateL) + '</span></div></div></div>' +
       '<p class="zi-legal">' + esc(L.legal) + '</p>' +
@@ -167,6 +179,7 @@
       '.zi-list b{display:block;color:var(--tx)}.zi-list span{color:var(--tx)}.zi-steps{margin:0 0 2.2mm;padding-left:6mm}.zi-steps li{margin-bottom:.6mm}.zi-note{font-style:italic;color:var(--mt)}' +
       '.zi-sig{margin-top:1mm}.zi-reg{margin:0 0 1mm;color:var(--mt)}.zi-sg{display:flex;gap:10mm}.zi-s{flex:1;display:flex;flex-direction:column;gap:.6mm;font-size:.92em;min-width:0}' +
       '.zi-s i{display:block;height:11mm;border-bottom:.3mm solid var(--gd)}.zi-s b{color:var(--tx);font-weight:700;min-height:1.2em;overflow-wrap:anywhere}.zi-s span{font-size:.78em;letter-spacing:.3mm;text-transform:uppercase;color:var(--mt)}' +
+      '.zi-s i{position:relative}.zi-sg .zi-s i{height:18mm}.zi-acc .zi-s i{height:10mm}.zi-simg{position:absolute;left:2mm;bottom:.4mm;height:17.5mm;width:auto;max-width:90%;object-fit:contain}.zi-sg .zi-s:nth-child(2) .zi-simg{height:24mm;left:0}.zi-royal .zi-simg{filter:drop-shadow(0 0 .6mm rgba(212,175,55,.35))}.zi-clair .zi-simg{filter:brightness(.72) saturate(1.3)}' +
       '.zi-acc{margin-top:3.5mm;padding-top:2.5mm;border-top:.25mm solid var(--gd)}.zi-acc p{margin:0 0 0;color:var(--gd);font-weight:700}.zi-acc .zi-s i{height:10mm}' +
       '.zi-legal{margin:2.5mm 0 0;text-align:center;font-size:.76em;color:var(--mt)}' +
       'body.printing-invit #print-root{display:block;position:fixed;left:-300mm;top:0}' +
@@ -199,17 +212,19 @@
       '<div class="zi-row"><label>Date<input class="input" id="zi-date" type="date" value="' + esc(S.date) + '"></label>' +
       '<label>Contact écrit dans la lettre<input class="input" id="zi-contact" type="text" value="' + esc(S.contact) + '"></label></div>' +
       '<div class="zi-row"><label>Nom du 1er CEO<input class="input" id="zi-ceo1" type="text" value="' + esc(S.ceo1) + '"></label><label>Nom du 2e CEO<input class="input" id="zi-ceo2" type="text" value="' + esc(S.ceo2) + '"></label></div>' +
+      '<div class="zi-chk"><label><input type="checkbox" id="zi-sig1"' + (S.sig1 ? ' checked' : '') + '> Signature en or du 1er CEO</label><label><input type="checkbox" id="zi-sig2"' + (S.sig2 ? ' checked' : '') + '> Signature en or du 2e CEO</label></div><p class="card-sub" id="zi-sigmsg" style="margin:0">Signatures : chargement…</p>' +
       '<label>Message personnel (facultatif)<textarea class="input" id="zi-note" rows="3" placeholder="Une phrase en plus, ajoutée avant la fin de la lettre">' + esc(S.note) + '</textarea></label>' +
       '<div class="zi-act"><button class="btn btn-gold" id="zi-print" type="button">Imprimer / Enregistrer en PDF</button><button class="btn btn-ghost" id="zi-copy" type="button">Copier le texte</button></div>' +
       '<p class="card-sub" style="margin:0">Dans la fenêtre d\'impression, choisissez « Enregistrer en PDF » pour obtenir un fichier à envoyer. Les noms des deux CEO sont gardés pour la prochaine lettre.</p>' +
       '</div><div class="zi-prev" id="zi-prev"><div class="zi-scale" id="zi-scale"></div></div></div></div>';
     bind(); paint();
+    loadSigs(function () { var m = document.getElementById('zi-sigmsg'); if (m) m.textContent = SIGSTATE === 'ok' ? 'Signatures chargées (privées, visibles seulement par les admins).' : 'Signatures indisponibles : reconnectez-vous en tant qu\'admin et rouvrez cet onglet.'; if (SIGSTATE !== 'ok') SIGSTATE = 'idle'; paint(); });
     window.addEventListener('resize', scale);
   }
   function read() {
     var g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
     S.name = g('zi-name'); S.nif = g('zi-nif'); S.service = g('zi-service'); S.lang = g('zi-lang') || 'kr'; S.theme = g('zi-theme') || 'royal'; S.date = g('zi-date') || today();
-    S.contact = g('zi-contact'); S.ceo1 = g('zi-ceo1'); S.ceo2 = g('zi-ceo2'); S.note = g('zi-note');
+    S.contact = g('zi-contact'); S.ceo1 = g('zi-ceo1'); S.ceo2 = g('zi-ceo2'); S.note = g('zi-note'); var sg = document.getElementById('zi-sig1'), sg2 = document.getElementById('zi-sig2'); S.sig1 = sg ? sg.checked : S.sig1; S.sig2 = sg2 ? sg2.checked : S.sig2;
     S.types = Array.prototype.map.call(document.querySelectorAll('#zi-types input:checked'), function (i) { return i.getAttribute('data-t'); });
   }
   function scale() {
@@ -226,7 +241,7 @@
   }
   function bind() {
     var upd = function () { read(); save(); paint(); };
-    ['zi-name', 'zi-nif', 'zi-service', 'zi-lang', 'zi-theme', 'zi-date', 'zi-contact', 'zi-ceo1', 'zi-ceo2', 'zi-note'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.addEventListener('input', upd); e.addEventListener('change', upd); } });
+    ['zi-name', 'zi-nif', 'zi-service', 'zi-lang', 'zi-theme', 'zi-date', 'zi-contact', 'zi-ceo1', 'zi-ceo2', 'zi-note', 'zi-sig1', 'zi-sig2'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.addEventListener('input', upd); e.addEventListener('change', upd); } });
     document.getElementById('zi-types').addEventListener('change', upd);
     document.getElementById('zi-print').addEventListener('click', print);
     document.getElementById('zi-copy').addEventListener('click', function () {
