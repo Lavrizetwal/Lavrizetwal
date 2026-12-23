@@ -1394,6 +1394,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-6;pointer-events:none;ba
         <button class="tv-toggle" type="button" id="f-off" aria-pressed="false">Sèlman Zetwal</button>
       </div>
       <div id="tv-list" class="tv-list" aria-live="polite"></div>
+      <div id="tv-talents" style="margin-top:34px"></div>
     </div>
   </section>
 
@@ -1600,6 +1601,17 @@ function loadJobs(){
     else { S.jobs=r.data||[]; S.offline=false; }
     S.loaded=true; renderList(); renderCount();
   });
+  loadTalents();
+}
+function loadTalents(){
+  var box=$('#tv-talents'); if(!box||!sb) return;
+  sb.rpc('travay_talents').then(function(r){
+    var L=(r&&r.data)||[]; if(!L.length){ box.innerHTML=''; return; }
+    box.innerHTML='<h3 style="font-family:var(--serif);font-size:1.6rem;margin:0 0 4px">Moun ki disponib</h3><p class="note" style="margin:0 0 14px">Moun sa yo ofri sèvis yo. Ou ka rele yo dirèkteman.</p><div class="tv-list">'+L.map(function(t){
+      var ph=String(t.phone||'').replace(/[^\d+]/g,'');
+      return '<div class="tv-card"><h3>'+esc(t.service||t.headline||'Sèvis')+'</h3><p class="note">'+esc(t.name||'')+(t.area?' · '+esc(t.area):'')+'</p>'+(t.skills?'<p>'+esc(t.skills)+'</p>':'')+(ph?'<div class="tv-foot"><a class="btn btn-g" href="tel:'+esc(ph)+'">Rele '+esc(t.phone)+'</a></div>':'')+'</div>';
+    }).join('')+'</div>';
+  },function(){});
 }
 function renderCount(){
   var c=$('#tv-count'), n=S.jobs.length;
@@ -1864,12 +1876,13 @@ function paneProf(p){
       '<div class="tv-f"><label for="p-sk">Konpetans</label><textarea id="p-sk" maxlength="600" style="min-height:80px">'+esc(pr.skills||'')+'</textarea></div>'+
       '<div class="tv-f"><label for="p-ex">Eksperyans</label><textarea id="p-ex" maxlength="1200" style="min-height:96px">'+esc(pr.experience||'')+'</textarea></div>'+
       '<div class="tv-f"><label for="p-ph">Telefòn (prive)</label><input id="p-ph" type="tel" inputmode="tel" value="'+esc(pr.phone||'')+'"></div>'+
+      '<label style="display:flex;gap:10px;align-items:flex-start;margin:6px 0 12px"><input id="p-list" type="checkbox" style="width:20px;height:20px;margin-top:2px"'+(pr.listed?' checked':'')+'><span>Montre konpetans mwen nan lis « Moun ki disponib » (telefòn mwen ap parèt pou moun ka rele m).</span></label>'+
       '<div class="tv-err" id="tv-err" role="alert"></div>'+
       '<div class="tv-foot"><button class="btn btn-g" type="submit">Anrejistre pwofil la</button></div></div></form>';
     $('#f-prof').addEventListener('submit',function(ev){
       ev.preventDefault();
       var ph=$('#p-ph').value.trim(); if(ph&&!/^[+\d][\d\s().-]{6,19}$/.test(ph)) return showErr('Nimewo telefòn lan pa valid.');
-      var d={ owner_id:S.user.uid, name:S.user.displayName||null, headline:$('#p-head').value.trim()||null, category:$('#p-cat').value||null, area:$('#p-area').value.trim()||null, skills:$('#p-sk').value.trim()||null, experience:$('#p-ex').value.trim()||null, phone:ph||null };
+      var d={ owner_id:S.user.uid, name:S.user.displayName||null, headline:$('#p-head').value.trim()||null, category:$('#p-cat').value||null, area:$('#p-area').value.trim()||null, skills:$('#p-sk').value.trim()||null, experience:$('#p-ex').value.trim()||null, phone:ph||null, listed:!!($('#p-list')&&$('#p-list').checked&&ph), service:(pr.service||$('#p-head').value.trim()||null) };
       sb.from('travay_profiles').upsert(d).then(function(r){
         if(r.error) return showErr(tableMissing(r.error)?'Travay poko louvri. Eseye ankò talè.':'Pwofil la pa anrejistre. Eseye ankò.');
         S.profile=d; toast('Pwofil anrejistre.');
