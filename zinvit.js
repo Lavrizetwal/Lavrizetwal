@@ -214,8 +214,8 @@
       '<div class="zi-row"><label>Nom du 1er CEO<input class="input" id="zi-ceo1" type="text" value="' + esc(S.ceo1) + '"></label><label>Nom du 2e CEO<input class="input" id="zi-ceo2" type="text" value="' + esc(S.ceo2) + '"></label></div>' +
       '<div class="zi-chk"><label><input type="checkbox" id="zi-sig1"' + (S.sig1 ? ' checked' : '') + '> Signature en or du 1er CEO</label><label><input type="checkbox" id="zi-sig2"' + (S.sig2 ? ' checked' : '') + '> Signature en or du 2e CEO</label></div><p class="card-sub" id="zi-sigmsg" style="margin:0">Signatures : chargement…</p>' +
       '<label>Message personnel (facultatif)<textarea class="input" id="zi-note" rows="3" placeholder="Une phrase en plus, ajoutée avant la fin de la lettre">' + esc(S.note) + '</textarea></label>' +
-      '<div class="zi-act"><button class="btn btn-gold" id="zi-print" type="button">Imprimer / Enregistrer en PDF</button><button class="btn btn-ghost" id="zi-copy" type="button">Copier le texte</button></div>' +
-      '<p class="card-sub" style="margin:0">Dans la fenêtre d\'impression, choisissez « Enregistrer en PDF » pour obtenir un fichier à envoyer. Les noms des deux CEO sont gardés pour la prochaine lettre.</p>' +
+      '<div class="zi-act"><button class="btn btn-gold" id="zi-png" type="button">Télécharger PNG</button><button class="btn btn-gold" id="zi-pdf" type="button">Télécharger PDF</button><button class="btn btn-ghost" id="zi-print" type="button">Imprimer</button><button class="btn btn-ghost" id="zi-copy" type="button">Copier le texte</button></div>' +
+      '<p class="card-sub" style="margin:0">Le PNG et le PDF se téléchargent directement (une seule page A4), sans passer par l\'impression. Le PDF est une image de la lettre : le texte n\'est pas sélectionnable.</p>' +
       '</div><div class="zi-prev" id="zi-prev"><div class="zi-scale" id="zi-scale"></div></div></div></div>';
     bind(); paint();
     loadSigs(function () { var m = document.getElementById('zi-sigmsg'); if (m) m.textContent = SIGSTATE === 'ok' ? 'Signatures chargées (privées, visibles seulement par les admins).' : 'Signatures indisponibles : reconnectez-vous en tant qu\'admin et rouvrez cet onglet.'; if (SIGSTATE !== 'ok') SIGSTATE = 'idle'; paint(); });
@@ -244,6 +244,8 @@
     ['zi-name', 'zi-nif', 'zi-service', 'zi-lang', 'zi-theme', 'zi-date', 'zi-contact', 'zi-ceo1', 'zi-ceo2', 'zi-note', 'zi-sig1', 'zi-sig2'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.addEventListener('input', upd); e.addEventListener('change', upd); } });
     document.getElementById('zi-types').addEventListener('change', upd);
     document.getElementById('zi-print').addEventListener('click', print);
+    document.getElementById('zi-png').addEventListener('click', function () { exportFile('png', this); });
+    document.getElementById('zi-pdf').addEventListener('click', function () { exportFile('pdf', this); });
     document.getElementById('zi-copy').addEventListener('click', function () {
       read(); var t = plainText(S), ok = function () { if (window.toast) toast('Texte copié', 'success'); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { window.prompt('Copiez le texte :', t); }); else window.prompt('Copiez le texte :', t);
@@ -262,6 +264,61 @@
     window.addEventListener('afterprint', done);
     var imgs = pr.querySelectorAll('img'), go = function () { fit(page); setTimeout(function () { window.print(); }, 150); };
     if (imgs[0] && !imgs[0].complete) imgs[0].addEventListener('load', go); else go();
+  }
+
+  /* ---------- Export direct PNG / PDF (sans passer par l'impression) ---------- */
+  var LIBS = {};
+  function loadLib(url, test) {
+    if (test()) return Promise.resolve();
+    if (LIBS[url]) return LIBS[url];
+    LIBS[url] = new Promise(function (ok, ko) { var sc = document.createElement('script'); sc.src = url; sc.onload = function () { test() ? ok() : ko(new Error('lib')); }; sc.onerror = function () { delete LIBS[url]; ko(new Error('net')); }; document.head.appendChild(sc); });
+    return LIBS[url];
+  }
+  function fileName(ext) {
+    var n = (S.name || 'invitation').trim().replace(/[^\w\u00C0-\u024F]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'invitation';
+    return 'Invitation-Zetwal-' + n + '.' + ext;
+  }
+  function saveBlob(blob, name) {
+    var u = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = u; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click();
+    setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 4000);
+  }
+  function renderCanvas() {
+    return loadLib('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js', function () { return !!window.html2canvas; }).then(function () {
+      var host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-12000px;top:0;width:210mm;height:297mm;pointer-events:none';
+      host.innerHTML = letter(S, nextCount()); document.body.appendChild(host);
+      var page = host.querySelector('.zi-page');
+      var imgs = Array.prototype.slice.call(host.querySelectorAll('img'));
+      return Promise.all(imgs.map(function (im) { return im.complete ? 0 : new Promise(function (r) { im.onload = im.onerror = r; }); })).then(function () {
+        return (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve());
+      }).then(function () {
+        fit(page);
+        return window.html2canvas(page, { scale: 2.5, backgroundColor: null, useCORS: true, logging: false, width: page.offsetWidth, height: page.offsetHeight, windowWidth: page.offsetWidth + 40 });
+      }).then(function (cv) { host.remove(); return cv; }, function (e) { host.remove(); throw e; });
+    });
+  }
+  function checkForm() {
+    read(); save();
+    if (!S.name.trim()) { if (window.toast) toast('Écrivez d\'abord le nom de la personne', 'info'); var e = document.getElementById('zi-name'); if (e) e.focus(); return false; }
+    if (!S.types.length) { if (window.toast) toast('Choisissez au moins un type d\'invitation', 'info'); return false; }
+    return true;
+  }
+  function exportFile(kind, btn) {
+    if (!checkForm()) return;
+    var old = btn.textContent; btn.disabled = true; btn.textContent = 'Préparation…';
+    var finish = function () { btn.disabled = false; btn.textContent = old; };
+    renderCanvas().then(function (cv) {
+      if (kind === 'png') {
+        return new Promise(function (ok) { cv.toBlob(ok, 'image/png'); }).then(function (b) { saveBlob(b, fileName('png')); });
+      }
+      return loadLib('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', function () { return !!(window.jspdf && window.jspdf.jsPDF); }).then(function () {
+        var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+        saveBlob(pdf.output('blob'), fileName('pdf'));
+      });
+    }).then(function () { bumpCount(); paint(); if (window.toast) toast(kind === 'png' ? 'Image PNG prête' : 'PDF prêt', 'success'); finish(); },
+      function () { finish(); if (window.toast) toast('Export impossible (connexion ?). Réessayez.', 'error'); });
   }
 
   window.ZInvit = { render: render, build: function (st, n) { return letter(st, n || 1); }, text: plainText, defaults: DEF };
