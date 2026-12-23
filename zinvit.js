@@ -10,7 +10,8 @@
     { id: 'taxi', fr: 'Chauffeur (taxi / voiture)', kr: 'Chofè (taksi / machin)' },
     { id: 'manje', fr: 'Restaurant', kr: 'Restoran' },
     { id: 'pake', fr: 'Magasin', kr: 'Magazen' },
-    { id: 'objet', fr: 'Vendeur d\'objets neufs (sans magasin)', kr: 'Vandè objè nèf (san magazen)' }
+    { id: 'objet', fr: 'Vendeur d\'objets neufs (sans magasin)', kr: 'Vandè objè nèf (san magazen)' },
+    { id: 'service', fr: 'Prestataire de services', kr: 'Founisè sèvis' }
   ];
   var MONTHS = {
     kr: ['Janvye', 'Fevriye', 'Mas', 'Avril', 'Me', 'Jen', 'Jiyè', 'Out', 'Septanm', 'Oktòb', 'Novanm', 'Desanm'],
@@ -19,7 +20,7 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  var DEF = { name: '', nif: '', types: ['manje'], lang: 'kr', theme: 'royal', date: '', contact: 'WhatsApp +509 37 14 8195 · zetwal.org', ceo1: 'Duterval Mike Nestor Sanders', ceo2: 'Derice Schnayderna', note: '' };
+  var DEF = { name: '', nif: '', types: ['manje'], lang: 'kr', theme: 'royal', date: '', contact: 'WhatsApp +509 37 14 8195 · zetwal.org', service: '', ceo1: 'Duterval Mike Nestor Sanders', ceo2: 'Derice Schnayderna', note: '' };
   var S = load();
   function load() {
     try { var o = JSON.parse(localStorage.getItem(LS) || '{}'); var s = {}; for (var k in DEF) s[k] = (o[k] != null ? o[k] : DEF[k]); if (!Array.isArray(s.types)) s.types = DEF.types; s.date = ''; if (!s.ceo1) s.ceo1 = DEF.ceo1; if (!s.ceo2) s.ceo2 = DEF.ceo2; return s; }
@@ -45,7 +46,8 @@
         taxi: ['Chofè · Taxi / Move', 'Ou gen yon taksi oswa yon machin ? Antre nan pati Taxi nou an : kliyan yo mande kous sou sit la epi w resevwa yo dirèkteman.'],
         manje: ['Restoran · Manje', 'Mete restoran w lan sou platfòm nou an : meni w, pri w ak foto w yo parèt sou sit la, epi kliyan yo kòmande dirèkteman.'],
         pake: ['Magazen · Pake', 'Mete magazen w lan ak pwodwi w yo sou platfòm nou an pou kliyan yo ka achte yo.'],
-        objet: ['Objè nèf', 'Ou pa gen magazen men ou gen bagay nèf pou w vann (ki poko janm sèvi) ? Ou ka vann yo sou sit la, pa patikilye, san w pa bezwen yon magazen.']
+        objet: ['Objè nèf', 'Ou pa gen magazen men ou gen bagay nèf pou w vann (ki poko janm sèvi) ? Ou ka vann yo sou sit la, pa patikilye, san w pa bezwen yon magazen.'],
+        service: ['Founisè sèvis', 'Ou ofri yon sèvis{S} ? Mete sèvis ou a sou platfòm nou an : kliyan yo wè l sou sit la epi yo kontakte w oswa mande w li dirèkteman.']
       },
       shows: 'Tout sa w pibliye ap parèt egzakteman nan Shop Zetwal la, e tou nan espas kòmand lan (Kòmand / Pake) kote kliyan yo pase kòmand epi chofè nou yo livre yo. Pwodwi yo verifye anvan yo parèt sou sit la.',
       how: 'Kijan pou w antre',
@@ -63,7 +65,8 @@
         taxi: ['Chauffeur · Taxi / Move', 'Vous possédez un taxi ou une voiture ? Rejoignez notre partie Taxi : les clients demandent une course sur le site et vous les recevez directement.'],
         manje: ['Restaurant · Manje', 'Mettez votre restaurant sur notre plateforme : votre menu, vos prix et vos photos apparaissent sur le site, et les clients commandent directement.'],
         pake: ['Magasin · Pake', 'Mettez votre magasin et vos produits sur notre plateforme pour que les clients puissent les acheter.'],
-        objet: ['Objets neufs', 'Vous n\'avez pas de magasin mais vous avez des objets neufs (jamais utilisés) à vendre ? Vous pouvez les vendre sur le site, en tant que particulier, sans avoir besoin d\'un magasin.']
+        objet: ['Objets neufs', 'Vous n\'avez pas de magasin mais vous avez des objets neufs (jamais utilisés) à vendre ? Vous pouvez les vendre sur le site, en tant que particulier, sans avoir besoin d\'un magasin.'],
+        service: ['Prestataire de services', 'Vous proposez un service{S} ? Présentez votre service sur notre plateforme : les clients le découvrent sur le site, puis vous contactent ou le commandent directement.']
       },
       shows: 'Tout ce que vous publiez apparaît exactement dans le Shop Zetwal, ainsi que dans l\'espace de commande (Kòmand / Pake) où les clients passent commande et où nos chauffeurs livrent. Les produits sont vérifiés avant d\'apparaître sur le site.',
       how: 'Comment nous rejoindre',
@@ -95,11 +98,16 @@
     return '<svg class="zi-stars" viewBox="0 0 210 297" preserveAspectRatio="none" aria-hidden="true">' + out + '</svg>';
   }
 
+  function tx(L, st, id) {
+    var a = L.t[id], sv = (st.service || '').trim();
+    return [a[0], a[1].replace('{S}', sv ? ' (' + sv + ')' : '')];
+  }
+
   /* ---------- Lettre (HTML d'une page A4) ---------- */
   function letter(st, n) {
     var L = T[st.lang], lang = st.lang;
     var types = TYPES.filter(function (t) { return st.types.indexOf(t.id) >= 0; });
-    var items = types.map(function (t) { return '<li><b>' + esc(L.t[t.id][0]) + '</b><span>' + esc(L.t[t.id][1]) + '</span></li>'; }).join('');
+    var items = types.map(function (t) { var a = tx(L, st, t.id); return '<li><b>' + esc(a[0]) + '</b><span>' + esc(a[1]) + '</span></li>'; }).join('');
     var showShop = types.some(function (t) { return t.id !== 'taxi'; });
     var name = st.name.trim() || (lang === 'kr' ? '………………………………' : '………………………………');
     var h = '<div class="zi-page zi-' + st.theme + '" style="--fs:10.4pt">' + stars(st.theme) +
@@ -126,7 +134,7 @@
   function plainText(st) {
     var L = T[st.lang], types = TYPES.filter(function (t) { return st.types.indexOf(t.id) >= 0; }), r = [];
     r.push(L.title, '', L.to + ' : ' + (st.name.trim() || '…') + (st.nif.trim() ? ' (' + L.nif + ' ' + st.nif.trim() + ')' : ''), '', L.hello, '', L.intro, '');
-    if (types.length) { r.push(L.lead); types.forEach(function (t) { r.push('• ' + L.t[t.id][0] + ' — ' + L.t[t.id][1]); }); r.push(''); }
+    if (types.length) { r.push(L.lead); types.forEach(function (t) { var a = tx(L, st, t.id); r.push('• ' + a[0] + ' — ' + a[1]); }); r.push(''); }
     if (types.some(function (t) { return t.id !== 'taxi'; })) r.push(L.shows, '');
     r.push(L.how + ' :'); L.steps.forEach(function (s, i) { r.push((i + 1) + '. ' + s); });
     if (st.note.trim()) r.push('', st.note.trim());
@@ -185,6 +193,7 @@
       '<label>Nom de la personne ou de l\'entreprise<input class="input" id="zi-name" type="text" placeholder="Ex. Restaurant Chez Marie" value="' + esc(S.name) + '"></label>' +
       '<label>Numéro NIF (facultatif)<input class="input" id="zi-nif" type="text" value="' + esc(S.nif) + '"></label>' +
       '<div><div style="font-size:.82rem;color:var(--muted,#666);margin-bottom:6px">Invitée pour (plusieurs choix possibles)</div><div class="zi-chk" id="zi-types">' + chk + '</div></div>' +
+      '<label>Service proposé (si prestataire de services)<input class="input" id="zi-service" type="text" placeholder="Ex. plomberie, coiffure, mécanique, électricité" value="' + esc(S.service) + '"></label>' +
       '<div class="zi-row"><label>Langue de la lettre<select class="input" id="zi-lang"><option value="kr"' + (S.lang === 'kr' ? ' selected' : '') + '>Kreyòl</option><option value="fr"' + (S.lang === 'fr' ? ' selected' : '') + '>Français</option></select></label>' +
       '<label>Style<select class="input" id="zi-theme"><option value="royal"' + (S.theme === 'royal' ? ' selected' : '') + '>Royal (bleu nuit et étoiles)</option><option value="clair"' + (S.theme === 'clair' ? ' selected' : '') + '>Clair (économise l\'encre)</option></select></label></div>' +
       '<div class="zi-row"><label>Date<input class="input" id="zi-date" type="date" value="' + esc(S.date) + '"></label>' +
@@ -199,7 +208,7 @@
   }
   function read() {
     var g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
-    S.name = g('zi-name'); S.nif = g('zi-nif'); S.lang = g('zi-lang') || 'kr'; S.theme = g('zi-theme') || 'royal'; S.date = g('zi-date') || today();
+    S.name = g('zi-name'); S.nif = g('zi-nif'); S.service = g('zi-service'); S.lang = g('zi-lang') || 'kr'; S.theme = g('zi-theme') || 'royal'; S.date = g('zi-date') || today();
     S.contact = g('zi-contact'); S.ceo1 = g('zi-ceo1'); S.ceo2 = g('zi-ceo2'); S.note = g('zi-note');
     S.types = Array.prototype.map.call(document.querySelectorAll('#zi-types input:checked'), function (i) { return i.getAttribute('data-t'); });
   }
@@ -217,7 +226,7 @@
   }
   function bind() {
     var upd = function () { read(); save(); paint(); };
-    ['zi-name', 'zi-nif', 'zi-lang', 'zi-theme', 'zi-date', 'zi-contact', 'zi-ceo1', 'zi-ceo2', 'zi-note'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.addEventListener('input', upd); e.addEventListener('change', upd); } });
+    ['zi-name', 'zi-nif', 'zi-service', 'zi-lang', 'zi-theme', 'zi-date', 'zi-contact', 'zi-ceo1', 'zi-ceo2', 'zi-note'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.addEventListener('input', upd); e.addEventListener('change', upd); } });
     document.getElementById('zi-types').addEventListener('change', upd);
     document.getElementById('zi-print').addEventListener('click', print);
     document.getElementById('zi-copy').addEventListener('click', function () {
