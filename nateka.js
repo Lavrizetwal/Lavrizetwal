@@ -983,8 +983,22 @@ function lvPickupDone(box){
   LV.order = { kg: LV.kg, total: tot, plan: r.plan, trips: LV.trips === 2 ? 2 : 1, fee: LV.fee == null ? 100 : LV.fee, addr: LV.addr, lat: LV.pos ? LV.pos.lat : null, lng: LV.pos ? LV.pos.lng : null, phone: ph || LV.order && LV.order.phone || '', name: myName() };
   lvSubmit();
 }
+function lvAskSant(next){
+  var Z = window.ZSant;
+  function step(kind, q, after){
+    lvSay(q, 'point', function(){
+      var ch = Z.lists[kind].map(function(i){ return { l: i.n, fn: function(){ Z.set(kind, i.id); after(); } }; });
+      ch.push({ l: 'San sant', fn: function(){ Z.set(kind, null); after(); } });
+      lvChips(ch);
+    });
+  }
+  step('boost', 'Anvan m voye kòmand lan : sant lan <b>enkli nan lesiv ou a</b> (gratis). Ki <b>pèl sant</b> ou prefere nou kite sou rad ou yo ?', function(){
+    step('soft', 'Epi ki <b>adousisan</b> pou rense a ?', next);
+  });
+}
 function lvSubmit(){
   var o = LV.order; if(!o) return;
+  if(window.ZSant && ZSant.lists && !LV.santAsked){ LV.santAsked = true; return lvAskSant(function(){ lvSubmit(); }); }
   if(authState() === null || !window.ZLavriOrder){
     LV.step = 'login';
     lvSay('Pou m anrejistre kòmand lan, ou dwe <b>konekte</b> (oswa kreye yon kont). Mwen kenbe tout enfòmasyon w yo, w ap jis bezwen konekte.', 'point', function(el){
@@ -995,7 +1009,7 @@ function lvSubmit(){
   LV.step = 'sending';
   window.ZLavriOrder(o).then(function(res){
     if(res && res.ok){
-      LV.step = 'done'; LV.order = null; try{ localStorage.removeItem('zt-lv-pickup'); }catch(e){}
+      LV.step = 'done'; LV.order = null; LV.santAsked = false; try{ localStorage.removeItem('zt-lv-pickup'); }catch(e){}
       lvSay('✅ <b>Kòmand ou anrejistre !</b> Koleksyon <b>' + o.kg + ' kg</b> (lesiv ≈ ' + money(o.total) + ' HTG + ' + (o.trips === 2 ? '2 trajè ' + money(o.fee * 2) : '1 trajè ' + money(o.fee)) + ' HTG = <b>≈ ' + money(o.total + o.fee * o.trips) + ' HTG</b>)' + (o.addr ? ' nan <b>' + esc(o.addr) + '</b>' : '') + '. Ekip Zetwal ap konfime l epi yon chofè ap rele w nan <b>' + esc(o.phone) + '</b>. ' + (o.trips === 2 ? 'Nap pote rad yo tounen lakay ou lè yo pwòp. ' : 'Ou vin pran rad yo nan Lavri a lè yo pare. ') + 'Ou ka swiv li nan lis kòmand ou yo.', 'cheer', function(el){
         addActs(el, [A('Swiv kòmand lan', 'taxi.html?swiv=' + encodeURIComponent(res.id) + '&t=order', true)]);
         lvChips([{ l: 'Ede m fè yon lòt lesiv', fn: function(){ lvStart(false); } }]);

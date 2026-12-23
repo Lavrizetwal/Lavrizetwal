@@ -4,7 +4,7 @@
    move koneksyon. Li PA JANM kenbe done : pri, kòmand, pwen ak
    machin yo toujou soti dirèk nan sèvè a.
    ════════════════════════════════════════════════════════════════ */
-const VERSION = 'zetwal-v266';
+const VERSION = 'zetwal-v267';
 
 /* Paj ak fichye ki chaje depi telefòn nan */
 const SHELL = [
@@ -42,6 +42,7 @@ const SHELL = [
   '/zlink.js',
   '/zads.js',
   '/zopen.js',
+  '/zsant.js',
   '/affiche-ouverture.webp',
   '/zbanner.js',
   '/zshield.js',
