@@ -5,16 +5,16 @@
   if (window.ZSant) return;
   var LS = 'zl_sant_v1';
   var BOOST = [
-    { id: 'b-odor', n: 'Unstopables · Odor Defense', t: 'Sant « Daybreak + Clean » : maten klè ak pwòp', pos: '50% 28%', f: ['Sant ki sot sou etikèt la : « Daybreak + Clean » (maten fre, pwòp)', 'Pa gen fwi ni flè sou etikèt la : se yon sant fre, ble, pwòp', 'Pwoteje kont move sant (etikèt la : OdorBLOCKER 24 è)'] },
-    { id: 'b-lush', n: 'Unstopables · Lush', t: 'Flè vyolèt, dous ak parfen', pos: '50% 28%', f: ['Etikèt la montre fèy flè vyolèt : sant flè dous ak parfen', 'Frèchè ki dire tout jounen (etikèt la)'] },
-    { id: 'b-april', n: 'April Fresh', t: 'Woz : sant klasik Downy', pos: '50% 28%', f: ['Etikèt la montre bèl woz woz : sant woz fre ak dous', 'Etikèt la di : 6X frèchè ki dire pi lontan'] },
-    { id: 'b-fresh', n: 'Unstopables · Fresh', t: 'Klè, vivan, lè fre', pos: '50% 28%', f: ['Pa gen fwi ni flè sou etikèt la : se yon sant vèt-ble, fre ak ayerik', 'Frèchè ki dire tout jounen (etikèt la)'] }
+    { id: 'b-odor', n: 'Unstopables · Odor Defense', t: 'Sant « Daybreak + Clean » : maten klè ak pwòp', pos: '50% 50%', f: ['Sant ki sot sou etikèt la : « Daybreak + Clean » (maten fre, pwòp)', 'Pa gen fwi ni flè sou etikèt la : se yon sant fre, ble, pwòp', 'Pwoteje kont move sant (etikèt la : OdorBLOCKER 24 è)'] },
+    { id: 'b-lush', n: 'Unstopables · Lush', t: 'Flè vyolèt, dous ak parfen', pos: '50% 50%', f: ['Etikèt la montre fèy flè vyolèt : sant flè dous ak parfen', 'Frèchè ki dire tout jounen (etikèt la)'] },
+    { id: 'b-april', n: 'April Fresh', t: 'Woz : sant klasik Downy', pos: '50% 50%', f: ['Etikèt la montre bèl woz woz : sant woz fre ak dous', 'Etikèt la di : 6X frèchè ki dire pi lontan'] },
+    { id: 'b-fresh', n: 'Unstopables · Fresh', t: 'Klè, vivan, lè fre', pos: '50% 50%', f: ['Pa gen fwi ni flè sou etikèt la : se yon sant vèt-ble, fre ak ayerik', 'Frèchè ki dire tout jounen (etikèt la)'] }
   ];
   var SOFT = [
-    { id: 's-floral', n: 'Intense · Floral', t: 'Gwo flè woz ak wouj, dous', pos: '50% 66%', f: ['Etikèt la montre gwo flè woz ak wouj (kalite ouyè / pivwan) : sant flè dous ak ranpli', 'Fwote twal la pou lage sant lan'] },
-    { id: 's-orange', n: 'Intense · Pèch ak Flè', t: 'Pèch ak flè jòn-òranj', pos: '50% 66%', f: ['Etikèt la montre tranch pèch ak flè òranj, jòn ak woz : sant fwi dous ak flè', 'Fwote twal la pou lage sant lan'] },
-    { id: 's-blue', n: 'Intense · Òkide ak Lanmè', t: 'Òkide ak briz lanmè', pos: '50% 66%', f: ['Etikèt la montre òkide vyolèt ak yon solèy kouche sou lanmè : sant flè egzotik ak briz lanmè', 'Fwote twal la pou lage sant lan'] },
-    { id: 's-pureza', n: 'Intense · Pureza', t: 'Flè jòn ak zèb vèt', pos: '50% 66%', f: ['Etikèt la montre flè jòn ak zèb vèt (aromat) : sant flè fre, vèt ak pwòp', 'Fwote twal la pou lage sant lan'] }
+    { id: 's-floral', n: 'Intense · Floral', t: 'Gwo flè woz ak wouj, dous', pos: '50% 50%', f: ['Etikèt la montre gwo flè woz ak wouj (kalite ouyè / pivwan) : sant flè dous ak ranpli', 'Fwote twal la pou lage sant lan'] },
+    { id: 's-orange', n: 'Intense · Pèch ak Flè', t: 'Pèch ak flè jòn-òranj', pos: '50% 50%', f: ['Etikèt la montre tranch pèch ak flè òranj, jòn ak woz : sant fwi dous ak flè', 'Fwote twal la pou lage sant lan'] },
+    { id: 's-blue', n: 'Intense · Òkide ak Lanmè', t: 'Òkide ak briz lanmè', pos: '50% 50%', f: ['Etikèt la montre òkide vyolèt ak yon solèy kouche sou lanmè : sant flè egzotik ak briz lanmè', 'Fwote twal la pou lage sant lan'] },
+    { id: 's-pureza', n: 'Intense · Pureza', t: 'Flè jòn ak zèb vèt', pos: '50% 50%', f: ['Etikèt la montre flè jòn ak zèb vèt (aromat) : sant flè fre, vèt ak pwòp', 'Fwote twal la pou lage sant lan'] }
   ];
   function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
   function load() { try { var o = JSON.parse(localStorage.getItem(LS) || '{}'); return { boost: find(BOOST, o.boost) ? o.boost : null, soft: find(SOFT, o.soft) ? o.soft : null }; } catch (e) { return { boost: null, soft: null }; } }
@@ -38,7 +38,7 @@
   function card(kind, it) {
     var on = S[kind] === it.id;
     return '<article class="zs-c' + (on ? ' on' : '') + '" data-k="' + kind + '" data-id="' + it.id + '">' +
-      '<div class="zs-ph"><img src="sant/' + it.id + '.webp" alt="' + esc(it.n) + '" loading="lazy" width="540" height="960" style="object-position:' + it.pos + '"><span class="zs-ck" aria-hidden="true">✓</span></div>' +
+      '<div class="zs-ph"><img src="sant/' + it.id + '.webp" alt="' + esc(it.n) + '" loading="lazy" width="600" height="1066" style="object-position:' + it.pos + '"><span class="zs-ck" aria-hidden="true">✓</span></div>' +
       '<div class="zs-b"><h3>' + esc(it.n) + '</h3><p class="zs-t">' + esc(it.t) + '</p><ul>' + it.f.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
       '<button type="button" class="zs-pick" aria-pressed="' + on + '">' + (on ? 'Chwazi ✓ · Retire' : 'Chwazi sant sa a') + '</button></div></article>';
   }
@@ -46,10 +46,10 @@
     return '<div class="wrap"><div class="zs-head"><div class="eyebrow">Sant lesiv ou</div>' +
       '<h2 class="h2">Ki sant ou prefere nou kite sou lesiv ou a pou ou?</h2>' +
       '<p class="zs-sub">Sant lan fè pati sèvis lesiv ou a : li enkli, ou pa peye anyen anplis. Chwazi yon sant nan chak gwoup, oswa pa chwazi anyen. Chwa ou a swiv fich ou ak kòmand ou.</p></div>' +
-      '<div class="zs-grp"><h3 class="zs-gh"><span>1</span> Pèl sant <em>· nan machin nan, ak rad yo</em></h3>' +
+      '<div class="zs-grp"><h3 class="zs-gh"><span>1</span> Ki odè ou vle pou rad ou yo ? <em>· pèl sant, nan machin nan</em></h3>' +
       '<p class="zs-gp">Nou mete yo nan tanbou a anvan rad yo. Yo kite yon sant ki rete sou rad la apre lavaj (selon fabrikan an, bon pou tout koulè ak tout twal).</p>' +
       '<div class="zs-grid">' + BOOST.map(function (i) { return card('boost', i); }).join('') + '</div></div>' +
-      '<div class="zs-grp"><h3 class="zs-gh"><span>2</span> Adousisan <em>· pou rense a</em></h3>' +
+      '<div class="zs-grp"><h3 class="zs-gh"><span>2</span> Ak ki pafen ou ta renmen nou lave rad ou yo ? <em>· adousisan, pou rense a</em></h3>' +
       '<p class="zs-gp">Nou mete l nan rense a pou rad la vin dous epi santi bon. Konsantre, etikèt la di « 24/7 oliendo rico » : fwote twal la pou lage sant lan.</p>' +
       '<div class="zs-grid">' + SOFT.map(function (i) { return card('soft', i); }).join('') + '</div></div>' +
       '<div class="zs-bar" id="zs-bar" role="status" aria-live="polite"></div></div>';
@@ -79,13 +79,13 @@
     var st = document.createElement('style'); st.id = 'zsant-css';
     st.textContent = '#sant{padding:72px 0 56px;background:var(--bg-2)}' +
       '#sant .zs-head{margin-bottom:30px;max-width:760px}#sant .zs-sub{margin-top:12px;color:var(--ink-3);font-size:1rem;line-height:1.55}' +
-      '#sant .zs-grp{margin-top:34px}#sant .zs-gh{font-family:var(--serif);font-size:1.6rem;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:10px;flex-wrap:wrap}' +
+      '#sant .zs-grp{margin-top:34px}#sant .zs-gh{font-family:var(--serif);font-size:1.75rem;line-height:1.2;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:10px;flex-wrap:wrap}' +
       '#sant .zs-gh span{display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--gold);color:var(--on-gold);font:700 .95rem var(--sans);align-items:center;justify-content:center}' +
       '#sant .zs-gh em{font:500 .95rem var(--sans);color:var(--ink-3);font-style:normal}#sant .zs-gp{margin:8px 0 16px;color:var(--ink-2);font-size:.95rem;line-height:1.55;max-width:760px}' +
       '#sant .zs-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}' +
       '#sant .zs-c{background:var(--surface);border:1.5px solid var(--line-2);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow);transition:border-color var(--fast),box-shadow var(--fast)}' +
       '#sant .zs-c.on{border-color:var(--gold);box-shadow:0 0 0 3px var(--g-24),var(--shadow)}' +
-      '#sant .zs-ph{position:relative;aspect-ratio:3/4;background:var(--bg-3)}#sant .zs-ph img{width:100%;height:100%;object-fit:cover;display:block}' +
+      '#sant .zs-ph{position:relative;aspect-ratio:9/14;background:var(--bg-3)}#sant .zs-ph img{width:100%;height:100%;object-fit:cover;display:block}' +
       '#sant .zs-ck{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;background:var(--gold);color:var(--on-gold);font:700 1.1rem var(--sans);display:none;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}#sant .zs-c.on .zs-ck{display:flex}' +
       '#sant .zs-b{padding:14px 14px 16px;display:flex;flex-direction:column;gap:6px;flex:1}#sant .zs-b h3{font-family:var(--serif);font-size:1.3rem;font-weight:700;color:var(--ink);line-height:1.15}' +
       '#sant .zs-t{color:var(--gold-ink);font-weight:600;font-size:.9rem}#sant .zs-b ul{margin:2px 0 8px;padding-left:18px;color:var(--ink-2);font-size:.86rem;line-height:1.45;flex:1}' +
