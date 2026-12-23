@@ -5,16 +5,16 @@
   if (window.ZSant) return;
   var LS = 'zl_sant_v1';
   var BOOST = [
-    { id: 'b-odor', n: 'Unstopables · Odor Defense', t: 'Pwòp, fre, pwoteje kont move sant', pos: '50% 28%', f: ['Etikèt la di : pwoteksyon kont move sant 24 è (OdorBLOCKER)', 'Nòt « Daybreak + Clean » : sant klè, pwòp'] },
-    { id: 'b-lush', n: 'Unstopables · Lush', t: 'Lavann, sèd ak vanni', pos: '50% 28%', f: ['Lavann klè ak nòt sèd ak kouch vanni', 'Sant dous ki dire tout jounen'] },
-    { id: 'b-april', n: 'April Fresh', t: 'Flè dous, sant klasik Downy', pos: '50% 28%', f: ['Menm sant klasik ak adousisan Downy April Fresh la', 'Etikèt la di : 6X frèchè ki dire pi lontan'] },
-    { id: 'b-fresh', n: 'Unstopables · Fresh', t: 'Klè, vivan, lè fre', pos: '50% 28%', f: ['Sant klè, vivan ak ayerik', 'Frèchè ki dire tout jounen (etikèt la)'] }
+    { id: 'b-odor', n: 'Unstopables · Odor Defense', t: 'Sant « Daybreak + Clean » : maten klè ak pwòp', pos: '50% 28%', f: ['Sant ki sot sou etikèt la : « Daybreak + Clean » (maten fre, pwòp)', 'Pa gen fwi ni flè sou etikèt la : se yon sant fre, ble, pwòp', 'Pwoteje kont move sant (etikèt la : OdorBLOCKER 24 è)'] },
+    { id: 'b-lush', n: 'Unstopables · Lush', t: 'Flè vyolèt, dous ak parfen', pos: '50% 28%', f: ['Etikèt la montre fèy flè vyolèt : sant flè dous ak parfen', 'Frèchè ki dire tout jounen (etikèt la)'] },
+    { id: 'b-april', n: 'April Fresh', t: 'Woz : sant klasik Downy', pos: '50% 28%', f: ['Etikèt la montre bèl woz woz : sant woz fre ak dous', 'Etikèt la di : 6X frèchè ki dire pi lontan'] },
+    { id: 'b-fresh', n: 'Unstopables · Fresh', t: 'Klè, vivan, lè fre', pos: '50% 28%', f: ['Pa gen fwi ni flè sou etikèt la : se yon sant vèt-ble, fre ak ayerik', 'Frèchè ki dire tout jounen (etikèt la)'] }
   ];
   var SOFT = [
-    { id: 's-floral', n: 'Intense · Floral', t: 'Dous, flè, kremè', pos: '50% 66%', f: ['Sant dous ak nòt flè ki antoure rad la', 'Fwote twal la pou lage sant lan'] },
-    { id: 's-orange', n: 'Intense · Òranj', t: 'Flè ak fwi (pèch)', pos: '50% 66%', f: ['Etikèt la montre flè ak fwi pèch', 'Fwote twal la pou lage sant lan'] },
-    { id: 's-blue', n: 'Intense · Ble', t: 'Òkide, lanmè ak solèy kouche', pos: '50% 66%', f: ['Etikèt la montre òkide ak solèy kouche sou lanmè', 'Fwote twal la pou lage sant lan'] },
-    { id: 's-pureza', n: 'Intense · Pureza', t: 'Sitrik, flè ak zèb vèt', pos: '50% 66%', f: ['Sant sitrik ak flè melanje ak zèb vèt', 'Fwote twal la pou lage sant lan'] }
+    { id: 's-floral', n: 'Intense · Floral', t: 'Gwo flè woz ak wouj, dous', pos: '50% 66%', f: ['Etikèt la montre gwo flè woz ak wouj (kalite ouyè / pivwan) : sant flè dous ak ranpli', 'Fwote twal la pou lage sant lan'] },
+    { id: 's-orange', n: 'Intense · Òranj', t: 'Pèch ak flè jòn-òranj', pos: '50% 66%', f: ['Etikèt la montre tranch pèch ak flè òranj, jòn ak woz : sant fwi dous ak flè', 'Fwote twal la pou lage sant lan'] },
+    { id: 's-blue', n: 'Intense · Ble', t: 'Òkide ak briz lanmè', pos: '50% 66%', f: ['Etikèt la montre òkide vyolèt ak yon solèy kouche sou lanmè : sant flè egzotik ak briz lanmè', 'Fwote twal la pou lage sant lan'] },
+    { id: 's-pureza', n: 'Intense · Pureza', t: 'Flè jòn ak zèb vèt', pos: '50% 66%', f: ['Etikèt la montre flè jòn ak zèb vèt (aromat) : sant flè fre, vèt ak pwòp', 'Fwote twal la pou lage sant lan'] }
   ];
   function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
   function load() { try { var o = JSON.parse(localStorage.getItem(LS) || '{}'); return { boost: find(BOOST, o.boost) ? o.boost : null, soft: find(SOFT, o.soft) ? o.soft : null }; } catch (e) { return { boost: null, soft: null }; } }
