@@ -19,14 +19,43 @@
 .vp button.on{background:linear-gradient(180deg,#F0D98A,#D4AF37);color:#1a1405;border-color:var(--gold2)}
 .hint{font-size:.76rem;color:#b9c1dc;text-align:center;max-width:560px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:5;color:var(--gold);font:600 1.1rem Georgia,serif;transition:opacity .5s}
+
+.nt-fab{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(128px + env(safe-area-inset-bottom,0px));z-index:4;display:flex;align-items:center;gap:8px;background:linear-gradient(180deg,#F0D98A,#D4AF37);color:#1a1405;border:0;border-radius:99px;padding:10px 16px 10px 10px;font:700 .9rem inherit;font-family:inherit;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.nt-fab i{width:30px;height:30px;border-radius:50%;background:#1a3188;color:#F0D98A;display:grid;place-items:center;font:700 1rem Georgia,serif;font-style:normal}
+.nt{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(120px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 24px));max-height:min(52vh,460px);z-index:5;display:none;flex-direction:column;background:rgba(10,18,50,.94);border:1px solid var(--line);border-radius:18px;box-shadow:0 16px 48px rgba(0,0,0,.55);overflow:hidden;backdrop-filter:blur(8px)}
+.nt.on{display:flex}
+.nt-h{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.nt-h i{width:34px;height:34px;border-radius:50%;background:#1a3188;color:#F0D98A;display:grid;place-items:center;font:700 1.1rem Georgia,serif;font-style:normal;border:1.5px solid var(--gold2)}
+.nt-h b{display:block;font-size:.95rem}.nt-h span{font-size:.72rem;color:#9fe3bf}
+.nt-h button{margin-left:auto;background:none;border:0;color:var(--ink);font-size:1.3rem;cursor:pointer;padding:4px 8px}
+.nt-m{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:120px}
+.nt-b{max-width:88%;padding:9px 12px;border-radius:14px;font-size:.88rem;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
+.nt-b.bot{background:rgba(240,217,138,.13);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+.nt-b.me{background:linear-gradient(180deg,#F0D98A,#D4AF37);color:#1a1405;align-self:flex-end;border-bottom-right-radius:4px}
+.nt-b a{color:var(--gold);font-weight:700}
+.nt-b.typ{opacity:.7}
+.nt-c{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 8px}
+.nt-c button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:6px 11px;font:600 .78rem inherit;font-family:inherit;cursor:pointer}
+.nt-f{display:flex;gap:8px;padding:8px 10px calc(10px);border-top:1px solid var(--line)}
+.nt-f input{flex:1;min-width:0;background:rgba(5,10,30,.7);border:1px solid var(--line);border-radius:99px;color:var(--ink);padding:10px 14px;font:inherit;font-size:16px}
+.nt-f button{background:linear-gradient(180deg,#F0D98A,#D4AF37);border:0;border-radius:99px;padding:0 16px;font:700 .85rem inherit;font-family:inherit;color:#1a1405;cursor:pointer}
+@media(max-width:560px){.nt{right:8px;left:8px;width:auto;bottom:calc(112px + env(safe-area-inset-bottom,0px));max-height:46vh}.nt-fab{bottom:calc(122px + env(safe-area-inset-bottom,0px))}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Vizit 3D lokal Lavri Zetwal"></canvas>
 <div class="top"><a href="lavri.html">← Lavri</a><b>Lavri Zetwal · Vizit 3D</b></div>
 <div class="dock"><div class="vp" id="vp"></div><div class="hint">Glise pou gade alantou · woulèt oswa de dwèt pou zoum · modèl apwoksimatif (mezi yo estime sou foto yo)</div></div>
+<button class="nt-fab" id="nt-fab" type="button" aria-label="Pale ak Nateka"><i>N</i>Pale ak Nateka</button>
+<section class="nt" id="nt" aria-label="Nateka, resepsyonis Lavri Zetwal">
+  <div class="nt-h"><i>N</i><div><b>Nateka</b><span>● Resepsyonis · Lavri Zetwal</span></div><button type="button" id="nt-x" aria-label="Fèmen">×</button></div>
+  <div class="nt-m" id="nt-m" aria-live="polite"></div>
+  <div class="nt-c" id="nt-c"></div>
+  <form class="nt-f" id="nt-f" autocomplete="off"><input id="nt-i" type="text" maxlength="200" placeholder="Ekri mesaj ou…" aria-label="Mesaj ou"><button type="submit">Voye</button></form>
+</section>
 <div id="load">K ap prepare lokal la…</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (function(){
 'use strict';
@@ -119,9 +148,9 @@ box(3.6, .05, .04, M.gold, -2.8, .03, Z1 - .02); // plinthe
   }
   draw(null); loadTex(IMG.emblem, function(t, im){ draw(im); });
   var m = new T.MeshBasicMaterial({ map:tex, transparent:true });
-  plane(2.2, 1.1, m, 0.6, 1.62, Z0 + .01, 0);
+  plane(2.2, 1.1, m, 0.9, 1.62, Z0 + .01, 0);
   // grille en briques de verre
-  box(.34, .16, .03, M.brick, 0.6, 2.42, Z0 + .02);
+  box(.34, .16, .03, M.brick, 0.9, 2.42, Z0 + .02);
 })();
 
 // ── comptoir ──
@@ -188,6 +217,95 @@ for(var f = 0; f < 5; f++){ var bl = box(.42, .012, .08, M.white, .24, -.08, 0, 
   led(X1 - X0 - .4, .05, (X0 + X1) / 2, H - .02, (Z1 + Z2) / 2);
 })();
 
+
+/* ══ NATEKA, résidente de l'accueil ══ */
+var nat = null, natT = 0, natTalk = 0;
+(function(){
+  if(!T.GLTFLoader) return;
+  new T.GLTFLoader().load('models/nateka_assistante.glb', function(g){
+    nat = new T.Group(); var m = g.scene; nat.add(m); nat.position.set(0.3, 0, Z0 + .42); nat.rotation.y = 0; scene.add(nat);
+    m.traverse(function(o){ if(o.isMesh && o.material){ o.material.roughness = Math.max(.5, o.material.roughness || .6); if(o.material.map) o.material.map.anisotropy = 8; } });
+  }, undefined, function(){});
+})();
+
+/* ══ Moteur de conversation (sans IA externe : règles locales, créole + français) ══ */
+var PR = { perKg:88, plans:[{min:1,max:8,price:800},{min:9,max:14,perKg:88},{min:15,max:22,perKg:88}], tripFee:100, options:{ sechaj:200, sechajFree:15, pliyaj:150, dra:100, ekspres:200 }, uniform:10 };
+(function(){ try{ fetch('https://mzwibzvdcwapqrtbhxox.supabase.co/rest/v1/site_settings?key=eq.lavri_prices&select=value', { headers:{ apikey:'sb_publishable_2kZsCCv5jrAce6XIH8oxew_tTH2uL85' } }).then(function(r){ return r.json(); }).then(function(d){ var p = JSON.parse(d[0].value); if(p.perKg) PR.perKg = p.perKg; if(p.plans && p.plans[0] && p.plans[0].price) PR.plans[0].price = p.plans[0].price; if(p.plans && p.plans[0]) PR.plans[0].max = p.plans[0].max; if(p.tripFee !== undefined) PR.tripFee = p.tripFee; if(p.uniform && p.uniform.pct !== undefined) PR.uniform = p.uniform.pct; (p.options || []).forEach(function(o){ if(o.id === 'sechaj') PR.options.sechaj = o.price; if(o.id === 'pliyaj') PR.options.pliyaj = o.price; if(o.id === 'dra') PR.options.dra = o.price; if(o.id === 'ekspres') PR.options.ekspres = o.price; }); }).catch(function(){}); }catch(e){}
+})();
+var WA = 'https://wa.me/50937148195';
+function wa(txt){ return WA + '?text=' + encodeURIComponent(txt); }
+function fmt(n){ return Math.round(n).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '); }
+function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s.,']/g, ' ').replace(/\s+/g, ' ').trim(); }
+function priceFor(kg){ var f = PR.plans[0]; if(kg <= f.max) return f.price; return kg * PR.perKg; }
+var MEM = { name:'', lang:'ht', asked:0 };
+var FRW = ['bonjour','bonsoir','salut','combien','prix','tarif','merci','linge','lessive','laver','vetement','livraison','ouvert','horaire','quand','comment','vous','je veux','voudrais','heure','rapide','sechage','repassage','adresse','ou etes','svp','s il','pouvez','expres'];
+function detectLang(n){ var hit = 0; FRW.forEach(function(w){ if(n.indexOf(w) >= 0) hit++; }); var ht = /\b(mwen|nou|ou|kijan|konbyen|kisa|bonjou|bonswa|mesi|rad|lesiv|lave|kote|ki lè|ki le|tanpri|vle|gen|pa)\b/.test(n); if(hit >= 1 && !ht) return 'fr'; if(ht) return 'ht'; return MEM.lang; }
+function has(n, arr){ for(var i = 0; i < arr.length; i++){ var w = arr[i]; if(w.charAt(w.length - 1) === '*' ? (' ' + n).indexOf(' ' + w.slice(0, -1)) >= 0 : (' ' + n + ' ').indexOf(' ' + w + ' ') >= 0) return true; } return false; }
+var NAME = function(){ return MEM.name ? ', ' + MEM.name : ''; };
+var KB = [
+  { id:'greet', k:['bonjou','bonswa','salit','alo','hello','hi','bonjour','bonsoir','salut','kowman','sak pase'], ht:function(){ return 'Bonjou' + NAME() + ' ! Kijan mwen ka ede w jodi a ?'; }, fr:function(){ return 'Bonjour' + NAME() + ' ! Comment puis-je vous aider aujourd’hui ?'; }, chips:['price','time','how','options'] },
+  { id:'thanks', k:['mesi','mèsi','merci','thanks','thank','mesi anpil','byen'], ht:function(){ return 'Pa dekwa' + NAME() + ' ! Si w bezwen lòt bagay, mwen la.'; }, fr:function(){ return 'Avec plaisir' + NAME() + ' ! Si vous avez besoin d’autre chose, je suis là.'; } },
+  { id:'bye', k:['orevwa','a demen','babay','bye','au revoir','a bientot','ba w','bonn nwit'], ht:function(){ return 'Orevwa' + NAME() + ' ! N ap tann ou nan Lavri Zetwal. 💙'; }, fr:function(){ return 'Au revoir' + NAME() + ' ! À très bientôt chez Lavri Zetwal.'; } },
+  { id:'who', k:['ki moun ou ye','ki sa ou ye','non ou','kijan ou rele','qui es tu','qui etes vous','tu es qui','vous etes qui','robo','robot','moun reyèl','vrè moun','vre moun'], ht:function(){ return 'Mwen se <b>Nateka</b>, resepsyonis Lavri Zetwal. Mwen se yon asistan vityèl : mwen reponn kesyon w sou pri, tan, opsyon ak kòmand. Pou yon bagay presi, ekri nou sou WhatsApp.'; }, fr:function(){ return 'Je suis <b>Nateka</b>, la réceptionniste de Lavri Zetwal. Je suis une assistante virtuelle : je réponds sur les prix, les délais, les options et les commandes. Pour un cas précis, écrivez-nous sur WhatsApp.'; } },
+  { id:'price', k:['pri','koute','konbyen','tarif','kob','prix','combien','coute','cout','tarifs','kilo','kg','forfe','forfè','fomil','fòmil'], ht:function(){ var f = PR.plans[0]; return 'Tarif nou yo :\n• <b>1 a ' + f.max + ' kg</b> : forfè <b>' + fmt(f.price) + ' HTG</b>\n• <b>Apati ' + (f.max + 1) + ' kg</b> : <b>' + fmt(PR.perKg) + ' HTG pa kilo</b>, kalkile sou pwa egzak la\n• Sechaj gratis apati ' + PR.options.sechajFree + ' kg\n\nDi m konbyen kilo w genyen (egzanp « 12 kg ») epi m ap kalkile l pou ou.'; }, fr:function(){ var f = PR.plans[0]; return 'Nos tarifs :\n• <b>1 à ' + f.max + ' kg</b> : forfait <b>' + fmt(f.price) + ' HTG</b>\n• <b>À partir de ' + (f.max + 1) + ' kg</b> : <b>' + fmt(PR.perKg) + ' HTG le kilo</b>, au poids exact\n• Séchage offert à partir de ' + PR.options.sechajFree + ' kg\n\nDites-moi combien de kilos vous avez (ex. « 12 kg ») et je calcule pour vous.'; }, chips:['calc','options','order'] },
+  { id:'time', k:['tan','lè','le','konbyen tan','prè','delai','delè','pran','kilè','duree','temps','combien de temps','delais','pret'], ht:function(){ return 'Rad ou prè nan <b>5 èdtan maksimòm</b>, depi w depoze yo jiska w retire yo.\n\nSi w prese : <b>sèvis ekspres</b> = prè nan <b>1è30</b> pou +' + fmt(PR.options.ekspres) + ' HTG.'; }, fr:function(){ return 'Votre linge est prêt en <b>5 heures maximum</b>, du dépôt au retrait.\n\nSi vous êtes pressé : le <b>service express</b> = prêt en <b>1h30</b> pour +' + fmt(PR.options.ekspres) + ' HTG.'; }, chips:['price','options','order'] },
+  { id:'express', k:['ekspres','prese','vit','rapid','express','urgent','urgence','rapide','vite'], ht:function(){ return 'Sèvis ekspres la : rad ou prè nan <b>1è30</b>, pou <b>+' + fmt(PR.options.ekspres) + ' HTG</b>. Se pi bon si w gen yon randevou oswa w pa gen tan.'; }, fr:function(){ return 'Le service express : votre linge est prêt en <b>1h30</b>, pour <b>+' + fmt(PR.options.ekspres) + ' HTG</b>. Idéal si vous avez un rendez-vous ou peu de temps.'; }, chips:['order','price'] },
+  { id:'options', k:['opsyon','sechaj','seche','pliyaj','pliye','dra','twal','option','options','sechage','sechage','pliage','draps','plier','sec'], ht:function(){ var o = PR.options; return 'Nou gen kat opsyon :\n• <b>Sechaj</b> — ' + fmt(o.sechaj) + ' HTG (gratis apati ' + o.sechajFree + ' kg)\n• <b>Pliyaj rad</b> — ' + fmt(o.pliyaj) + ' HTG\n• <b>Dra ak lòt twal</b> — ' + fmt(o.dra) + ' HTG\n• <b>Sèvis ekspres</b> — ' + fmt(o.ekspres) + ' HTG (prè nan 1è30)'; }, fr:function(){ var o = PR.options; return 'Nous avons quatre options :\n• <b>Séchage</b> — ' + fmt(o.sechaj) + ' HTG (offert dès ' + o.sechajFree + ' kg)\n• <b>Pliage</b> — ' + fmt(o.pliyaj) + ' HTG\n• <b>Draps et autres tissus</b> — ' + fmt(o.dra) + ' HTG\n• <b>Service express</b> — ' + fmt(o.ekspres) + ' HTG (prêt en 1h30)'; }, chips:['price','time','order'] },
+  { id:'how', k:['kijan','mache','etap','fonksyone','komanse','comment','fonctionne','etapes','proceder','kijan sa mache'], ht:function(){ return 'Kat etap :\n1. Pote rad ou, oswa ekri nou sou WhatsApp pou nou pase pran yo.\n2. Nou peze yo devan w epi nou di w pri egzak la.\n3. Nou lave epi nou seche.\n4. Nan 5 èdtan maksimòm ou vin chèche yo — pliye si w mande sa.'; }, fr:function(){ return 'Quatre étapes :\n1. Apportez votre linge, ou écrivez-nous sur WhatsApp pour que nous passions le chercher.\n2. Nous le pesons devant vous et vous donnons le prix exact.\n3. Nous lavons et séchons.\n4. En 5 heures maximum, vous venez le récupérer — plié si vous le souhaitez.'; }, chips:['price','time','order'] },
+  { id:'delivery', k:['livrezon','pran','vin pran','lakay','kolekte','koleksyon','livraison','domicile','chez moi','ramassage','passer chercher','deplace','deplase'], ht:function(){ return 'Wi, nou ka pase pran rad ou lakay epi nou ka livre yo. Frè a se <b>' + fmt(PR.tripFee) + ' HTG pa trajè</b>.\n\nEkri nou sou WhatsApp pou nou fikse lè a.'; }, fr:function(){ return 'Oui, nous pouvons récupérer votre linge à domicile et vous le livrer. Le frais est de <b>' + fmt(PR.tripFee) + ' HTG par trajet</b>.\n\nÉcrivez-nous sur WhatsApp pour fixer l’heure.'; }, chips:['order','contact'] },
+  { id:'hours', k:['orè','ore','louvri','fèmen','femen','ouvè','kilè nou louvri','ouvert','horaire','horaires','ferme','heure d ouverture','ouvrez','fermez'], ht:function(){ return 'Nou louvri <b>chak jou, 8:00 nan maten rive 8:00 nan aswè</b>.'; }, fr:function(){ return 'Nous sommes ouverts <b>tous les jours de 8 h à 20 h</b>.'; }, chips:['contact','order'] },
+  { id:'contact', k:['kote','adrès','adres','kontak','whatsapp','telefon','nimewo','rele','ekri','telegram','ou ye','situe','adresse','contact','numero','ou etes','localisation','kote nou ye','kote w ye'], ht:function(){ return '• <b>WhatsApp</b> : <a href="' + WA + '" target="_blank" rel="noopener">+509 37 14 8195</a>\n• <b>Adrès</b> : Wout Nasyonal #1, nan antre ri Jean Pierre a, zòn Pont-Gaudin, Gonayiv, Ayiti.\n• Nou louvri chak jou 8:00 rive 8:00 aswè.'; }, fr:function(){ return '• <b>WhatsApp</b> : <a href="' + WA + '" target="_blank" rel="noopener">+509 37 14 8195</a>\n• <b>Adresse</b> : Route Nationale #1, à l’entrée de la rue Jean Pierre, zone Pont-Gaudin, Gonaïves, Haïti.\n• Ouvert tous les jours de 8 h à 20 h.'; }, chips:['order','hours'] },
+  { id:'uniform', k:['inifòm','inifom','lekòl','lekol','uniforme','uniformes','ecole','scolaire'], ht:function(){ return 'Pou <b>inifòm lekòl</b>, gen yon rabè <b>' + PR.uniform + ' %</b> sou lavaj la. Li ka ajoute sou rabè wou a.'; }, fr:function(){ return 'Pour les <b>uniformes scolaires</b>, il y a une remise de <b>' + PR.uniform + ' %</b> sur le lavage. Elle peut s’ajouter à la remise de la roue.'; } },
+  { id:'subs', k:['abònman','abonman','chak semèn','chak mwa','abonnement','mensuel','hebdo','regulier','entreprise','antrepriz','biznis','hotel'], ht:function(){ return 'Pou kliyan regilye ak biznis gen <b>abònman</b> semènn oswa mansyèl, ak pri pa kilo pi ba (rive 70 HTG/kg). Gade seksyon abònman an nan paj Lavri a, oswa ekri nou sou WhatsApp.'; }, fr:function(){ return 'Pour les clients réguliers et les entreprises, il y a des <b>abonnements</b> hebdomadaires ou mensuels, avec un prix au kilo plus bas (jusqu’à 70 HTG/kg). Voyez la section abonnements de la page Lavri, ou écrivez-nous sur WhatsApp.'; }, chips:['contact'] },
+  { id:'machines', k:['machin','machine','machines','lib','disponib','libre','disponible','okipe'], ht:function(){ return 'Eta machin yo an dirèk parèt sou paj <a href="lavri.html#machin">Lavri</a> (seksyon « Machin yo, kounye a »). Ou ka rezève yon machin vèt sou WhatsApp.'; }, fr:function(){ return 'L’état des machines en direct est sur la page <a href="lavri.html#machin">Lavri</a> (section « Machin yo, kounye a »). Vous pouvez réserver une machine verte sur WhatsApp.'; }, chips:['order'] },
+  { id:'order', k:['kòmande','komande','vle lave','mwen vle','lave rad','depoze','rezève','rezerve','commander','je veux','reserver','deposer','mwen bezwen','je voudrais','voudrais'], ht:function(){ return 'Pafè ! Pou kòmande :\n• ekri nou sou <a href="' + wa('Bonjou Lavri Zetwal, mwen ta renmen lave rad mwen.') + '" target="_blank" rel="noopener">WhatsApp</a>, oswa\n• pase nan lokal la (Wout Nasyonal #1, Pont-Gaudin), oswa\n• itilize <a href="lavri.html#kalkile">kalkilatè a</a> epi voye fich ou a dirèk.\n\nMwen ka ede w kalkile pri a avan : di m konbyen kilo w genyen.'; }, fr:function(){ return 'Parfait ! Pour commander :\n• écrivez-nous sur <a href="' + wa('Bonjour Lavri Zetwal, je voudrais faire laver mon linge.') + '" target="_blank" rel="noopener">WhatsApp</a>, ou\n• passez au local (Route Nationale #1, Pont-Gaudin), ou\n• utilisez le <a href="lavri.html#kalkile">calculateur</a> et envoyez votre fiche directement.\n\nJe peux calculer le prix avant : dites-moi combien de kilos vous avez.'; }, chips:['contact','price'] },
+  { id:'points', k:['pwen','kont','konekte','enskri','jeton','rabè','rabe','roue','wou','kòd','kod','points','compte','promo','remise'], ht:function(){ return 'Kreye yon kont gratis sou Zetwal pou w genyen pwen ak rabè (wou a ak kòd yo). Klike sou <b>Konekte</b> nan paj <a href="lavri.html">Lavri</a>.'; }, fr:function(){ return 'Créez un compte gratuit sur Zetwal pour gagner des points et des remises (la roue et les codes). Cliquez sur <b>Konekte</b> sur la page <a href="lavri.html">Lavri</a>.'; } },
+  { id:'clothes', k:['kouvèti','kouvèti','chemiz','kostim','chosi','jan','jean','soulye','fragile','swa','delika','delicate','delikat','tache','tach','taches','tenn','blanc','blan','manto','wòb','wob','robe'], ht:function(){ return 'Nou trete chak rad ak swen. Pou rad delika (swa, kostim, wòb) oswa gwo tach, di sa a nou lè w depoze yo pou nou itilize bon pwogram nan. Nou pa garanti retire tout tach, men nou fè tout bagay pou sa.'; }, fr:function(){ return 'Nous traitons chaque vêtement avec soin. Pour les pièces délicates (soie, costume, robe) ou les grosses taches, dites-le-nous au dépôt pour choisir le bon programme. Nous ne garantissons pas toutes les taches, mais nous faisons le maximum.'; } }
+];
+var CHIP = { price:['Konbyen sa koute ?','Combien ça coûte ?'], time:['Konbyen tan sa pran ?','Quel délai ?'], how:['Kijan sa mache ?','Comment ça marche ?'], options:['Opsyon yo','Les options'], order:['Mwen vle kòmande','Je veux commander'], contact:['Kote nou ye ?','Où êtes-vous ?'], hours:['Orè nou','Horaires'], calc:['Kalkile pri a','Calculer le prix'] };
+var CHIPQ = { price:'konbyen sa koute', time:'konbyen tan sa pran', how:'kijan sa mache', options:'opsyon yo', order:'mwen vle kòmande', contact:'kote nou ye', hours:'orè nou', calc:'kalkile pri a' };
+function calcMsg(kg, lang){
+  var base = priceFor(kg), o = PR.options, dry = kg >= o.sechajFree ? 0 : o.sechaj, tot = base + dry;
+  if(lang === 'fr') return 'Pour <b>' + kg + ' kg</b> :\n• Lavage : <b>' + fmt(base) + ' HTG</b>' + (kg > PR.plans[0].max ? ' (' + kg + ' × ' + fmt(PR.perKg) + ')' : ' (forfait)') + '\n• Séchage : ' + (dry ? fmt(dry) + ' HTG' : '<b>offert</b>') + '\n→ Estimation : <b>' + fmt(tot) + ' HTG</b>\n\nOptions en plus : pliage ' + fmt(o.pliyaj) + ', express ' + fmt(o.ekspres) + ' HTG. Le prix final est fixé à la pesée.';
+  return 'Pou <b>' + kg + ' kg</b> :\n• Lavaj : <b>' + fmt(base) + ' HTG</b>' + (kg > PR.plans[0].max ? ' (' + kg + ' × ' + fmt(PR.perKg) + ')' : ' (forfè)') + '\n• Sechaj : ' + (dry ? fmt(dry) + ' HTG' : '<b>gratis</b>') + '\n→ Estimasyon : <b>' + fmt(tot) + ' HTG</b>\n\nOpsyon anplis : pliyaj ' + fmt(o.pliyaj) + ', ekspres ' + fmt(o.ekspres) + ' HTG. Pri final la fikse lè nou peze rad yo.';
+}
+function reply(raw){
+  var n = norm(raw), lang = detectLang(n); MEM.lang = lang;
+  var nm = n.match(/(?:non mwen se|mwen rele|m rele|mwen se|je m appelle|je suis|my name is)\s+([a-z][a-z' -]{1,20})/);
+  if(nm && !/kliyan|moun|yon|client/.test(nm[1])){ MEM.name = nm[1].replace(/\b\w/g, function(c){ return c.toUpperCase(); }).trim().split(' ')[0]; return { t: lang === 'fr' ? 'Enchantée, ' + MEM.name + ' ! Comment puis-je vous aider ?' : 'Ravi di konnen w, ' + MEM.name + ' ! Kijan mwen ka ede w ?', chips:['price','time','how','order'] }; }
+  var km = n.match(/(\d+(?:[.,]\d+)?)\s*(?:kg|kilo|kilos|k\b)/);
+  if(km){ var kg = parseFloat(km[1].replace(',', '.')); if(kg > 0 && kg < 1000) return { t:calcMsg(kg, lang), chips:['order','options','time'] }; }
+  var best = null, bs = 0;
+  KB.forEach(function(it){ var s = 0; it.k.forEach(function(w){ var nw = norm(w); if(!nw) return; var re = (' ' + n + ' ').indexOf(' ' + nw + ' ') >= 0; var sub = nw.length > 4 && n.indexOf(nw) >= 0; if(re || sub) s += nw.length > 3 ? 2 : 1; }); if(s > bs){ bs = s; best = it; } });
+  if(best && bs > 0){ var tx = (lang === 'fr' ? best.fr : best.ht)(); return { t:tx, chips:best.chips || ['price','time','order'] }; }
+  MEM.asked++;
+  return { t: lang === 'fr' ? 'Je ne suis pas sûre de bien comprendre' + NAME() + '. Je peux vous parler des prix, des délais, des options ou de la commande — ou vous pouvez écrire à l’équipe sur <a href="' + WA + '" target="_blank" rel="noopener">WhatsApp</a>.' : 'Mwen pa sèten mwen byen konprann' + NAME() + '. Mwen ka pale w sou pri, tan, opsyon oswa kòmand — oswa ou ka ekri ekip la sou <a href="' + WA + '" target="_blank" rel="noopener">WhatsApp</a>.', chips:['price','time','how','order'] };
+}
+/* ── interface de chat ── */
+var ntBox = document.getElementById('nt'), ntM = document.getElementById('nt-m'), ntC = document.getElementById('nt-c'), ntI = document.getElementById('nt-i'), ntFab = document.getElementById('nt-fab'), ntOpened = false, ntBusy = false;
+function escH(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+function bubble(cls, html){ var d = document.createElement('div'); d.className = 'nt-b ' + cls; d.innerHTML = html; ntM.appendChild(d); ntM.scrollTop = ntM.scrollHeight; return d; }
+function chips(list){ ntC.innerHTML = ''; (list || []).forEach(function(id){ var b = document.createElement('button'); b.type = 'button'; b.textContent = CHIP[id][MEM.lang === 'fr' ? 1 : 0]; b.onclick = function(){ send(b.textContent, CHIPQ[id]); }; ntC.appendChild(b); }); }
+function botSay(res, delay){
+  ntBusy = true; natTalk = 1; var ty = bubble('bot typ', '…');
+  setTimeout(function(){ ty.remove(); bubble('bot', res.t); chips(res.chips); ntBusy = false; natTalk = 0; }, delay || Math.min(1500, 500 + res.t.length * 6));
+}
+function send(shown, query){
+  if(ntBusy) return; var txt = String(shown || '').trim(); if(!txt) return;
+  bubble('me', escH(txt)); ntI.value = ''; ntC.innerHTML = '';
+  botSay(reply(query || txt));
+}
+document.getElementById('nt-f').addEventListener('submit', function(e){ e.preventDefault(); send(ntI.value); });
+function ntOpen(){
+  ntBox.classList.add('on'); ntFab.style.display = 'none';
+  if(!ntOpened){ ntOpened = true; goTo(1); setTimeout(function(){ botSay({ t:'Bonjou ! Byenveni nan <b>Lavri Zetwal</b>. 💙\nMwen se <b>Nateka</b>, resepsyonis la. Mwen la pou ede w ak lesiv ou : pri, tan, opsyon, kòmand.\n\nKi non w, tanpri ? (oswa chwazi yon kesyon anba a)', chips:['price','time','how','order'] }, 900); }, 1200); }
+  setTimeout(function(){ try{ ntI.focus({ preventScroll:true }); }catch(e){} }, 300);
+}
+function ntClose(){ ntBox.classList.remove('on'); ntFab.style.display = ''; }
+ntFab.onclick = ntOpen; document.getElementById('nt-x').onclick = ntClose;
+setTimeout(function(){ if(!ntOpened) ntOpen(); }, 4500);
+window.__nat = { reply:reply, open:ntOpen, send:send };
+
 /* éclairage */
 scene.add(new T.HemisphereLight(0xffffff, 0x9a8f7a, .42));
 [[0.6, 2.2, -1.2], [-1.8, 2.2, -1.0], [-3.6, 2.2, -1.0], [0.6, 2.2, 0.3], [0.6, 2.3, 2.4]].forEach(function(p, i){ var l = new T.PointLight(0xffffff, i === 4 ? .35 : .55, 8, 1.6); l.position.set(p[0], p[1], p[2]); scene.add(l); });
@@ -227,7 +345,7 @@ window.addEventListener('keydown', function(e){ var s = .18, k = e.key; if(k ===
 function size(){ var w = window.innerWidth, h = window.innerHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
 window.addEventListener('resize', size); size(); goTo(0, true);
 var last = 0;
-function loop(now){ requestAnimationFrame(loop); if(tw) tw(now); fan.rotation.y += .06; ren.render(scene, cam); }
+function loop(now){ requestAnimationFrame(loop); if(tw) tw(now); fan.rotation.y += .06; if(nat){ natT += .016; nat.position.y = Math.sin(natT * 1.6) * .004; nat.rotation.y = Math.sin(natT * .5) * .06 + (natTalk ? Math.sin(natT * 7) * .03 : 0); nat.rotation.z = Math.sin(natT * .9) * .008; } ren.render(scene, cam); }
 requestAnimationFrame(loop);
 window.__lav = { goTo:goTo, S:S };
 setTimeout(function(){ var l = document.getElementById('load'); l.style.opacity = 0; setTimeout(function(){ l.remove(); }, 600); }, 900);
