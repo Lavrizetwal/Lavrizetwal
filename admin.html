@@ -4093,20 +4093,23 @@ window.katAdmin=async()=>{
    +'<div class="field"><label>Plafond de remise (%)</label><input class="input" type="number" min="0" max="20" step="0.1" id="kat-cap" value="'+g('card_cap_pct','5')+'"></div>'
    +'<div class="field"><label>Durée (mois)</label><input class="input" type="number" min="1" max="60" step="1" id="kat-months" value="'+g('card_months','12')+'"></div>'
    +'<div class="field"><label>Impression (points)</label><input class="input" type="number" min="0" step="1" id="kat-print" value="'+g('card_print_price','750')+'"></div>'
-   +'<div class="field"><label>Remplacement (points)</label><input class="input" type="number" min="0" step="1" id="kat-reprint" value="'+g('card_print_replace_price','300')+'"></div></div>'
+   +'<div class="field"><label>Remplacement (points)</label><input class="input" type="number" min="0" step="1" id="kat-reprint" value="'+g('card_print_replace_price','300')+'"></div>'
+   +'<div class="field"><label>Photo personnelle (points)</label><input class="input" type="number" min="0" step="1" id="kat-photo" value="'+g('card_photo_price','500')+'"></div></div>'
    +'<button class="btn btn-gold" style="margin-top:12px" onclick="katSave()">Enregistrer</button>';
   if(X){
     const sold=X.sold||{}, tot=Object.values(sold).reduce((a,v)=>a+(Number(v.g)||0),0), n=Object.values(sold).reduce((a,v)=>a+(Number(v.n)||0),0);
     h+='<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><b>Ventes</b><div style="font-size:.86rem;margin-top:6px;line-height:1.7">'
       +KAT_TIERS.map(([id,def])=>def+' : '+((sold[id]&&sold[id].n)||0)+' carte(s) · '+G(sold[id]&&sold[id].g)+' G').join('<br>')
-      +'<br><b>Total : '+n+' carte(s) · '+G(tot)+' G</b><br>Remises accordées sur les commandes non annulées : <b>'+G(X.discount_total)+' G</b> ('+(X.discount_orders||0)+' commande(s))<br>Impressions à traiter : <b>'+(X.print_pending||0)+'</b></div></div>'
+      +'<br><b>Total : '+n+' carte(s) · '+G(tot)+' G</b><br>Remises accordées sur les commandes non annulées : <b>'+G(X.discount_total)+' G</b> ('+(X.discount_orders||0)+' commande(s))<br>Impressions à traiter : <b>'+(X.print_pending||0)+'</b><br>Photos personnelles à valider : <b style="color:'+((X.photo_pending||0)?'var(--bad)':'inherit')+'">'+(X.photo_pending||0)+'</b></div></div>'
       +'<div style="margin-top:14px" id="kat-rows">'+((X.rows||[]).length?(X.rows||[]).map(r=>{
         const pr=r.print_status!=='none';
         return '<div style="padding:10px 0;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap" data-id="'+escH(r.id)+'">'
          +'<div style="min-width:0;font-size:.84rem"><b>'+escH(r.holder)+'</b> · '+escH(r.tier)+' · '+escH(r.design)+'/'+escH(r.color)+'<br><span style="color:var(--muted)">'+escH(r.email||'')+' · n° '+escH(r.number)+' · '+G(r.price)+' G · expire '+new Date(r.expires_at).toLocaleDateString('fr-FR')+'</span>'
          +'<br><span class="chip '+(r.status==='active'?'chip-ok':'')+'">'+(KAT_STATUS[r.status]||r.status)+'</span> <span class="chip">Impression : '+(KAT_PRINT[r.print_status]||r.print_status)+'</span>'
+         +(r.photo_status&&r.photo_status!=='none'?'<br><span class="chip '+(r.photo_status==='approved'?'chip-ok':'')+'">Photo : '+({pending:'à valider',approved:'approuvée',rejected:'refusée'}[r.photo_status]||r.photo_status)+'</span>'+(r.photo_path?'<br><a href="#" data-ph="'+escH(r.photo_path)+'" style="display:inline-block;margin-top:6px"><img alt="Photo du client" style="width:160px;max-width:100%;aspect-ratio:1.584;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#111"></a>':'')+(r.photo_note?'<br><span style="color:var(--muted)">Motif : '+escH(r.photo_note)+'</span>':''):'')
          +(pr?'<br><span style="color:var(--muted)">'+escH(r.print_name||'')+' · '+escH(r.print_phone||'')+' · '+escH(r.print_where||'')+' · '+G(r.print_price)+' G</span>':'')+'</div>'
          +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start">'
+         +(r.photo_status==='pending'?'<button class="btn btn-gold btn-sm" data-kat="photo:ok">Approuver la photo</button><button class="btn btn-bad btn-sm" data-kat="photo:no">Refuser la photo</button>':'')
          +(r.print_status==='requested'?'<button class="btn btn-ghost btn-sm" data-kat="print:ready">Marquer prête</button>':'')
          +(r.print_status==='ready'?'<button class="btn btn-ghost btn-sm" data-kat="print:delivered">Marquer livrée</button>':'')
          +(r.status==='active'?'<button class="btn btn-bad btn-sm" data-kat="status:suspended">Suspendre</button>':r.status==='suspended'?'<button class="btn btn-ghost btn-sm" data-kat="status:active">Réactiver</button>':'')+'</div></div>';
@@ -4114,9 +4117,18 @@ window.katAdmin=async()=>{
   } else h+='<p style="color:var(--bad);margin-top:12px">Statistiques indisponibles (droits administrateur requis).</p>';
   root.innerHTML=h+'</div>'; paintIcons();
   const box=document.getElementById('kat-rows');
+  if(box){ box.querySelectorAll('[data-ph]').forEach(async a=>{ try{ const {data}=await db.storage.from('card-photos').createSignedUrl(a.getAttribute('data-ph'),3600); if(data&&data.signedUrl){ a.querySelector('img').src=data.signedUrl; a.href=data.signedUrl; a.target='_blank'; a.rel='noopener'; a.addEventListener('click',e=>e.stopPropagation()); } else a.removeAttribute('data-ph'); }catch(e){} }); box.querySelectorAll('a[data-ph]').forEach(a=>a.addEventListener('click',e=>{ if(a.getAttribute('href')==='#') e.preventDefault(); })); }
   if(box) box.addEventListener('click',async e=>{
     const b=e.target.closest('[data-kat]'); if(!b) return;
     const row=b.closest('[data-id]'), [k,v]=b.getAttribute('data-kat').split(':');
+    if(k==='photo'){
+      let note='';
+      if(v==='no'){ note=(window.prompt('Motif du refus (le client le verra) :','')||'').trim(); if(note.length<3){toast('Motif obligatoire (3 caractères minimum)','error');return;} }
+      b.disabled=true;
+      const rr=await db.rpc('card_admin_photo',{p_id:row.getAttribute('data-id'),p_ok:v==='ok',p_note:note});
+      if(rr.error||!rr.data||!rr.data.ok){toast('Action impossible','error');b.disabled=false;return;}
+      toast(v==='ok'?'Photo approuvée':'Photo refusée','success'); katAdmin(); return;
+    }
     b.disabled=true;
     const {data,error}=await db.rpc('card_admin_set',{p_id:row.getAttribute('data-id'),p_print:k==='print'?v:null,p_status:k==='status'?v:null});
     if(error||!data||!data.ok){toast('Action impossible','error');b.disabled=false;return;}
@@ -4129,6 +4141,7 @@ window.katSave=async()=>{
   const cap=num('kat-cap',0,20); if(cap==null) bad='Plafond invalide (0 à 20 %)'; else rows.push(['card_cap_pct',String(cap)]);
   const mo=num('kat-months',1,60); if(mo==null) bad=bad||'Durée invalide'; else rows.push(['card_months',String(Math.round(mo))]);
   const pp=num('kat-print',0,1000000), pr=num('kat-reprint',0,1000000); if(pp==null||pr==null) bad=bad||'Prix d’impression invalide'; else rows.push(['card_print_price',String(pp)],['card_print_replace_price',String(pr)]);
+  const phx=num('kat-photo',0,1000000); if(phx==null) bad=bad||'Prix de la photo invalide'; else rows.push(['card_photo_price',String(phx)]);
   KAT_TIERS.forEach(([id])=>{
     const nm=String(g('kat-name-'+id).value||'').trim().slice(0,16), pr2=num('kat-price-'+id,1,10000000), pc=num('kat-pct-'+id,0,100);
     if(!nm||pr2==null||pc==null){bad=bad||'Nom, prix ou remise invalide ('+id+')';return;}
