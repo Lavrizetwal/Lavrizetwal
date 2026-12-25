@@ -29,7 +29,7 @@
   var PH_GROUPS = ['Ayiti', 'Liks', 'Lanati', 'Espas'];
   var PH_DEF = 'citadelle';
   var TIERS = { polaris: { stars: 1 }, vega: { stars: 2 }, sirius: { stars: 3 } };
-  var DEF_INFO = { open: false, cap: 5, months: 12, print_price: 750, print_replace_price: 300, rate: 1, tiers: [
+  var DEF_INFO = { open: false, cap: 5, months: 12, print_price: 750, print_replace_price: 300, photo_price: 500, rate: 1, tiers: [
     { id: 'polaris', name: 'Polaris', price: 350, pct: 0.5 }, { id: 'vega', name: 'Vega', price: 2500, pct: 1.5 }, { id: 'sirius', name: 'Sirius', price: 11000, pct: 3 } ] };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -107,7 +107,7 @@
   function svg(o) {
     o = o || {};
     if (o.tier === 'gold') return svgGold(o);
-    var id = 'zk' + (++seq), ph = PH[o.design] ? o.design : '', c = COLORS[o.color] || COLORS.bleu, light = !ph && !!c.light, d = ph ? 'photo' : (DESIGNS[o.design] ? o.design : 'nuit'), t = TIERS[o.tier] ? o.tier : 'polaris';
+    var id = 'zk' + (++seq), ph = o.photo ? 'perso' : (PH[o.design] ? o.design : ''), c = COLORS[o.color] || COLORS.bleu, light = !ph && !!c.light, d = ph ? 'photo' : (DESIGNS[o.design] ? o.design : 'nuit'), t = TIERS[o.tier] ? o.tier : 'polaris';
     var g1 = light ? '#8A6914' : '#FFF1B8', g2 = light ? '#A9822A' : '#E6C25E', g3 = light ? '#5E440A' : '#A8841F', gl = light ? '#7A5A10' : '#E8C763';
     var name = String(o.name || t).toUpperCase(), pct = Number(o.pct);
     var pctTxt = isFinite(pct) && pct > 0 ? (Math.round(pct * 100) / 100).toLocaleString('fr-FR') + ' %' : '';
@@ -124,7 +124,7 @@
       + '<filter id="' + id + 'd" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="1.6" stdDeviation="2.2" flood-color="#000" flood-opacity=".75"/></filter>'
       + '<pattern id="' + id + 'p" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M0 44 Q22 -4 44 44" fill="none" stroke="' + gl + '" stroke-width=".9" opacity=".32"/><path d="M-22 44 Q0 -4 22 44" fill="none" stroke="' + gl + '" stroke-width=".9" opacity=".32"/><circle cx="22" cy="13" r="1.7" fill="' + gl + '" opacity=".5"/></pattern>'
       + '</defs>';
-    if (ph) s += '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="#0B1020"/><image href="kat/' + ph + '.webp" width="640" height="404" preserveAspectRatio="xMidYMid slice"/><rect width="640" height="404" fill="#000" opacity="' + (PH_DIM[ph] || 0) + '"/><rect width="640" height="404" fill="url(#' + id + 'v)"/><rect width="640" height="404" fill="url(#' + id + 'r)"/>';
+    if (ph) s += '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="#0B1020"/><image href="' + (o.photo ? esc(o.photo) : 'kat/' + ph + '.webp') + '" width="640" height="404" preserveAspectRatio="xMidYMid slice"/><rect width="640" height="404" fill="#000" opacity="' + (o.photo ? .1 : (PH_DIM[ph] || 0)) + '"/><rect width="640" height="404" fill="url(#' + id + 'v)"/><rect width="640" height="404" fill="url(#' + id + 'r)"/>';
     else s += '<g clip-path="url(#' + id + 'c)"><rect width="640" height="404" fill="url(#' + id + 'b)"/><rect width="640" height="404" fill="url(#' + id + 'h)"/>';
 
     if (d === 'nuit') {
@@ -356,7 +356,9 @@
     if (S.uid) {
       try { var m = await c.rpc('card_mine'); if (m && m.data && m.data.ok) S.mine = m.data; } catch (e) {}
       try { var a = await c.rpc('is_admin'); S.admin = !!(a && a.data === true); } catch (e) {}
-      S.gold = null;
+      S.gold = null; S.photoUrl = null;
+      var cc = S.mine && S.mine.card;
+      if (cc && cc.photo_path && (cc.photo_status === 'pending' || cc.photo_status === 'approved')) { try { var su = await c.storage.from('card-photos').createSignedUrl(cc.photo_path, 3600); if (su && su.data && su.data.signedUrl) S.photoUrl = su.data.signedUrl; } catch (e) {} }
       if (S.admin) { try { var gd = await c.rpc('gold_card_mine'); if (gd && gd.data && gd.data.ok) S.gold = gd.data.card; } catch (e) {} }
     }
   }
@@ -484,7 +486,7 @@
   function errTxt(e) {
     return { login: 'Konekte anvan.', closed: 'Vant lan poko louvri.', already: 'Ou gen deja yon kat aktif.', terms: 'Dakò ak kondisyon yo anvan.', holder: 'Non an dwe gen 2 a 26 lèt.',
       no_debit: 'Pwen yo pa t retire. Eseye ankò.', duplicate: 'Achte sa a deja anrejistre.', busy: 'Sèvè a okipe. Eseye ankò.', price: 'Pri a pa disponib.', tier: 'Nivo pa bon.',
-      contact: 'Ekri non, nimewo telefòn ak kote pou nou livre l.', nocard: 'Ou pa gen kat aktif.', pending: 'Yon demann enpresyon deja ap trete.' }[e] || 'Pa ka fini kounye a. Eseye ankò.';
+      contact: 'Ekri non, nimewo telefòn ak kote pou nou livre l.', nocard: 'Ou pa gen kat aktif.', pending: 'Yon demann enpresyon deja ap trete.', locked: 'Kat la bloke apre demann enpresyon an.', path: 'Foto a pa valid. Eseye ankò.', note: 'Ekri yon rezon.' }[e] || 'Pa ka fini kounye a. Eseye ankò.';
   }
   async function spendPts(amount, reason, note) {
     if (!G.ZB || !G.ZB.pts) return { err: 'Sèvè pwen yo pa disponib kounye a.' };
@@ -513,15 +515,16 @@
     } finally { busy = false; }
   }
 
-  function cardOf() { var c = card(); return c ? { tier: c.tier, design: c.design, color: c.color, name: c.name, holder: c.holder, number: c.number, pct: c.pct, exp: c.expires_at } : null; }
+  function cardOf() { var c = card(); return c ? { tier: c.tier, design: c.design, color: c.color, name: c.name, holder: c.holder, number: c.number, pct: c.pct, exp: c.expires_at, photo: S.photoUrl || '' } : null; }
 
   function viewDone() {
     var b = body(), c = card(); if (!b || !c) return;
     b.innerHTML = '<h3>Kat ou prè ✓</h3><p class="zk-lead">Kat <b>' + esc(c.name) + '</b> aktif touswit. Rabè a aplike otomatikman sou pwodwi Zetwal nan Shop la.</p>'
       + viewBar() + '<div class="zk-big" id="zk-pv"></div>'
       + '<div class="zk-lab">Enprime kat la ?</div><p class="zk-lead">Ou ka resevwa kat la enprime (' + fmt((S.info || DEF_INFO).print_price) + ' pwen). Si w pa vle, kat vityèl la ase : ou toujou jwenn li nan Shop la.</p>'
-      + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-pr">Wi, mwen vle l enprime</button><button type="button" class="zk-btn zk-2" id="zk-no">Non, kat vityèl la ase</button></div>';
+      + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-pr">Wi, mwen vle l enprime</button><button type="button" class="zk-btn zk-2" id="zk-ph">Mete foto pa m (+' + fmt((S.info || DEF_INFO).photo_price) + ' pwen)</button><button type="button" class="zk-btn zk-2" id="zk-no">Non, kat vityèl la ase</button></div>';
     mountPv(b, cardOf, true);
+    b.querySelector('#zk-ph').addEventListener('click', viewPhoto);
     b.querySelector('#zk-pr').addEventListener('click', viewPrint);
     b.querySelector('#zk-no').addEventListener('click', function () { viewHome(); });
   }
@@ -553,6 +556,59 @@
           er.textContent = errTxt(r && r.error) + ' Pwen yo tounen sou kont ou.'; btn.disabled = false; return;
         }
         await reload(); paintSection(); viewHome(true);
+      } finally { busy = false; }
+    });
+  }
+
+  /* ───────── Photo personnelle (supplément payant, validation par l'admin) ───────── */
+  function viewPhoto() {
+    var b = body(), c = card(), info = S.info || DEF_INFO; if (!b || !c) return;
+    if (c.print_status === 'requested' || c.print_status === 'ready') { viewHome(); return; }
+    var needPay = c.photo_status === 'none' || c.photo_status === 'approved' || !c.photo_status, price = Number(info.photo_price) || 500;
+    var W = 1280, H = 808, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var im = null, st = { z: 1, x: .5, y: .5 }, dataUrl = '';
+    b.innerHTML = '<h3>Foto pa m sou kat la</h3><p class="zk-lead">Mete yon foto ou (ou menm, fanmi, yon bèl kote…). ' + (needPay ? 'Sa koute <b>' + fmt(price) + ' pwen</b> anplis.' : 'Ou deja peye : voye yon lòt foto gratis.') + ' Zetwal verifye foto a anvan li parèt sou kat la ; si li pa apwouve, ou voye yon lòt gratis.</p>'
+      + '<ul class="zk-lead" style="margin:0 0 6px 18px;padding:0"><li>Foto klè, san foto moun ki pa ou ak sa ki vulgè, vyolan oswa ki pa pou tout moun.</li><li>Foto a dwe pou ou oswa ou gen dwa itilize l.</li><li>Non ak nimewo kat la parèt sou foto a : pran yon foto ki gen espas nan anba.</li></ul>'
+      + '<div class="zk-act"><label class="zk-btn" style="text-align:center;cursor:pointer">Chwazi yon foto<input type="file" id="zk-f" accept="image/*" hidden></label></div>'
+      + viewBar() + '<div class="zk-big" id="zk-pv"></div>'
+      + '<div id="zk-ctl" hidden><div class="zk-lab">Zoom</div><input type="range" id="zk-z" min="100" max="300" value="100" style="width:100%"><div class="zk-lab">Pozisyon orizontal</div><input type="range" id="zk-px" min="0" max="100" value="50" style="width:100%"><div class="zk-lab">Pozisyon vètikal</div><input type="range" id="zk-py" min="0" max="100" value="50" style="width:100%"></div>'
+      + '<div class="zk-act"><button type="button" class="zk-btn" id="zk-sd" disabled>Voye pou validasyon' + (needPay ? ' — ' + fmt(price) + ' pwen' : '') + '</button><button type="button" class="zk-btn zk-2" id="zk-bk">Retounen</button></div><div class="zk-err" id="zk-er"></div>';
+    function paintPv() { var o = cardOf(); o.photo = dataUrl || ''; mountPv(b, function () { return o; }, false); }
+    function draw() {
+      if (!im) return; var g = cv.getContext('2d'), iw = im.naturalWidth, ih = im.naturalHeight, sc = Math.max(W / iw, H / ih) * st.z, vw = W / sc, vh = H / sc;
+      var sx = Math.max(0, Math.min(iw - vw, (iw - vw) * st.x)), sy = Math.max(0, Math.min(ih - vh, (ih - vh) * st.y));
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.drawImage(im, sx, sy, vw, vh, 0, 0, W, H);
+      dataUrl = cv.toDataURL('image/jpeg', .86); paintPv();
+    }
+    paintPv();
+    b.querySelector('#zk-f').addEventListener('change', function () {
+      var f = this.files && this.files[0], er = b.querySelector('#zk-er'); er.textContent = '';
+      if (!f) return; if (!/^image\//.test(f.type)) { er.textContent = 'Chwazi yon imaj.'; return; } if (f.size > 25 * 1024 * 1024) { er.textContent = 'Foto a two gwo.'; return; }
+      var u = URL.createObjectURL(f), i = new Image();
+      i.onload = function () { im = i; st = { z: 1, x: .5, y: .5 }; b.querySelector('#zk-z').value = 100; b.querySelector('#zk-px').value = 50; b.querySelector('#zk-py').value = 50; b.querySelector('#zk-ctl').hidden = false; b.querySelector('#zk-sd').disabled = false; draw(); URL.revokeObjectURL(u); };
+      i.onerror = function () { er.textContent = 'Pa ka li foto sa a.'; };
+      i.src = u;
+    });
+    [['#zk-z', 'z', 100], ['#zk-px', 'x', 100], ['#zk-py', 'y', 100]].forEach(function (a) { b.querySelector(a[0]).addEventListener('input', function () { st[a[1]] = Number(this.value) / a[2]; draw(); }); });
+    b.querySelector('#zk-bk').addEventListener('click', viewHome);
+    b.querySelector('#zk-sd').addEventListener('click', async function () {
+      if (busy || !dataUrl) return; busy = true; var er = b.querySelector('#zk-er'), btn = this; btn.disabled = true; er.textContent = '';
+      var path = '', sp = null;
+      try {
+        var uid = meUid(); if (!uid) { er.textContent = errTxt('login'); btn.disabled = false; return; }
+        var blob = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', .86); }); if (!blob) { er.textContent = 'Pa ka prepare foto a.'; btn.disabled = false; return; }
+        path = uid + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+        var up = await sbc().storage.from('card-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+        if (up.error) { er.textContent = 'Foto a pa t voye. Eseye ankò.'; btn.disabled = false; return; }
+        var txn = null;
+        if (needPay) { sp = await spendPts(pts(price), 'carte-photo', 'Foto pèsonèl sou kat'); if (sp.err) { er.textContent = sp.err; btn.disabled = false; try { await sbc().storage.from('card-photos').remove([path]); } catch (e) {} return; } txn = sp.txn; }
+        var r = null; try { r = (await sbc().rpc('card_photo_submit', { p_txn: txn, p_path: path })).data; } catch (e) {}
+        if (!r || !r.ok) {
+          if (sp) { try { await G.ZB.pts('refund', { txn: sp.txn }); } catch (e) {} }
+          try { await sbc().storage.from('card-photos').remove([path]); } catch (e) {}
+          er.textContent = errTxt(r && r.error) + (sp && r && r.error !== 'no_debit' ? ' Pwen yo tounen sou kont ou.' : ''); btn.disabled = false; return;
+        }
+        await reload(); paintSection(); viewHome(); var h = body(); if (h) { var p = document.createElement('p'); p.className = 'zk-lead zk-ok'; p.textContent = 'Foto a voye ✓ Zetwal ap verifye l.'; var hh = h.querySelector('h3'); if (hh) hh.insertAdjacentElement('afterend', p); }
       } finally { busy = false; }
     });
   }
@@ -591,18 +647,24 @@
     if (ps === 'requested') pr = '<p class="zk-lead zk-ok">Demann enpresyon ou resevwa. N ap kontakte w.</p>';
     else if (ps === 'ready') pr = '<p class="zk-lead zk-ok">Kat enprime ou prè. N ap kontakte w pou livrezon an.</p>';
     else if (ps === 'delivered') pr = '<p class="zk-lead">Kat enprime a livre.</p>';
+    var pst = c.photo_status, phTxt = '';
+    if (pst === 'pending') phTxt = '<p class="zk-lead zk-ok">Foto ou a ap tann validasyon Zetwal. Ou pral resevwa yon mesaj.</p>';
+    else if (pst === 'approved') phTxt = '<p class="zk-lead zk-ok">Foto ou a apwouve ✓ Li sou kat la.</p>';
+    else if (pst === 'rejected') phTxt = '<p class="zk-err">Foto a pa apwouve' + (c.photo_note ? ' : ' + esc(c.photo_note) : '') + '. Ou ka voye yon lòt gratis.</p>';
     b.innerHTML = '<h3>Kat mwen</h3>' + (justPrinted === true ? '<p class="zk-lead zk-ok">Demann enpresyon an anrejistre ✓</p>' : '')
       + viewBar() + '<div class="zk-big" id="zk-pv"></div>'
       + (c.status === 'suspended' ? '<p class="zk-err">Kat sa a sispann pou kounye a. Kontakte Zetwal.</p>' : '')
       + '<dl class="zk-kv"><dt>Nivo</dt><dd>' + esc(c.name) + ' · −' + fmt(c.applied_pct) + ' %</dd><dt>Valab jiska</dt><dd>' + esc(exp) + '</dd>'
       + '<dt>Ou ekonomize</dt><dd>' + fmt(sav) + ' G' + (n ? ' sou ' + n + ' kòmand' : '') + '</dd>'
-      + '<dt>7 dènye jou</dt><dd>' + fmt(Number(S.mine.savings_week) || 0) + ' G</dd></dl><p class="zk-note">Touche kat la pou vire l epi wè QR a. Chak lendi ou resevwa yon mesaj ak sa w ekonomize.</p>' + pr
+      + '<dt>7 dènye jou</dt><dd>' + fmt(Number(S.mine.savings_week) || 0) + ' G</dd></dl><p class="zk-note">Touche kat la pou vire l epi wè QR a. Chak lendi ou resevwa yon mesaj ak sa w ekonomize.</p>' + pr + phTxt
       + '<div class="zk-act">'
       + (ps === 'none' ? '<button type="button" class="zk-btn zk-2" id="zk-ed">Chanje dizay / koulè</button>' : '')
+      + (ps === 'none' || ps === 'delivered' ? '<button type="button" class="zk-btn zk-2" id="zk-ph">' + (pst === 'none' || !pst ? 'Mete foto pa m sou kat la — +' + fmt(info.photo_price) + ' pwen' : pst === 'approved' ? 'Chanje foto — +' + fmt(info.photo_price) + ' pwen' : 'Voye yon lòt foto (gratis)') + '</button>' : '')
       + (ps === 'none' || ps === 'delivered' ? '<button type="button" class="zk-btn" id="zk-pr">' + (ps === 'delivered' ? 'Yon lòt kopi enprime — ' + fmt(info.print_replace_price) + ' pwen' : 'Enprime kat la — ' + fmt(info.print_price) + ' pwen') + '</button>' : '')
       + '</div><p class="zk-note">Rabè a aplike otomatikman lè w peye nan Shop la (sèlman pwodwi Zetwal). Kat fidelite, pa yon kat bankè.</p>';
     mountPv(b, cardOf, true);
     var ed = b.querySelector('#zk-ed'); if (ed) ed.addEventListener('click', viewEdit);
+    var phb = b.querySelector('#zk-ph'); if (phb) phb.addEventListener('click', viewPhoto);
     var pb = b.querySelector('#zk-pr'); if (pb) pb.addEventListener('click', viewPrint);
   }
 
