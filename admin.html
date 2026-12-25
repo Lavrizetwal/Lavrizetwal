@@ -4296,6 +4296,7 @@ window.saveWashRecord=async()=>{
   g('wash-type').value='standard'; calcWashPrice();
   await loadWashRecords(); loadStats();
 };
+setInterval(()=>{ if(currentTab==='history' && !document.hidden) loadWashRecords(); },15000);
 async function loadWashRecords(){
   const tbody=document.getElementById('wash-table-body');
   if(tbody && !allWashRecords.length) tbody.innerHTML=skeletonRows(8,4);
@@ -4323,7 +4324,7 @@ function renderWashTable(list){
     const svc=r.service_type||d.service_type||'standard';
     const amt=r.amount_htg??d.amount_htg??0, st=r.status||d.status||'pending';
     return '<tr>'
-      +'<td data-l="Client" style="font-weight:600">'+escH(r.customer_name)+(r.client_uid==='compte14'?' <span class="chip">Compte 14</span>':'')+'</td>'
+      +'<td data-l="Client" style="font-weight:600">'+escH(r.customer_name)+(r.client_uid==='compte14'?' <span class="chip">Compte 14</span>':'')+(r.job_code?'<div style="font-size:.72rem;font-weight:500;color:var(--muted);margin-top:2px">N° '+escH(r.job_code)+(r.machine_id?' · machine liée':'')+(d.via==='lavri'?' · saisie sur Lavri':'')+'</div>':'')+'</td>'
       +'<td data-l="Téléphone" style="color:var(--muted)">'+escH(ph)+'</td>'
       +'<td data-l="Poids">'+wk+' kg</td>'
       +'<td data-l="Service">'+(SL[svc]||svc)+'</td>'
