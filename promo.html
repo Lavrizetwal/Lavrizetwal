@@ -588,7 +588,7 @@ section.sp>header{display:flex;align-items:baseline;justify-content:space-betwee
   <div class="wheelbox" id="wbox">
     <div class="wh"><div class="ptr"></div><svg viewBox="0 0 300 300" role="img" id="wsvg" aria-label=""><g id="wg"></g><circle cx="150" cy="150" r="22" fill="#08102a" stroke="#D4AF37" stroke-width="3"/></svg></div>
     <div><div id="w-txt"></div><div class="res" id="w-res" hidden></div><div id="w-code"></div>
-      <p><button class="btn" id="w-go" type="button"></button> <button class="btn q" id="w-test" type="button" hidden></button></p>
+      <p><button class="btn" id="w-go" type="button"></button></p>
       <p class="note" id="w-note"></p></div>
   </div>
   <div class="perk" id="perk"></div>
@@ -638,7 +638,6 @@ function okLink(u){ return /^(https:\/\/[^\s"'<>]+|[a-z0-9_\-]+\.html(\?[^\s"'<>
 $('#bk').textContent='← '+X.back; $('#ttl').textContent=X.ttl; $('#lead').textContent=X.lead;
 ['laverie','produits','taxi','partenaires'].forEach(function(k){
   $('#h-'+k).textContent=X[k]; var a=el('a',null,X[k]); a.href='#'+k; $('#nav').appendChild(a); });
-$('#w-test').textContent=X.test;
 Array.prototype.forEach.call(document.querySelectorAll('.lg button'),function(b){ b.setAttribute('aria-pressed',b.dataset.l===L); b.onclick=function(){ZP.setLang(b.dataset.l)}; });
 
 /* ── cartes de promotion ── */
@@ -709,7 +708,6 @@ function paintWheel(){
     if(INFO.enabled && INFO.start){ var s=new Date(INFO.start+'T12:00:00'); note.textContent= s>new Date()? X.soonDate+dt(s) : X.closed; }
     else note.textContent=X.soon;
   }
-  $('#w-test').hidden=!ADMIN; $('#w-test').onclick=doTest;
 }
 async function doSpin(){
   if(SPIN) return; SPIN=true; var go=$('#w-go'); go.disabled=true;
@@ -777,7 +775,6 @@ var drawn=false; function drawWheelOnce(){ if(!drawn||INFO){ drawWheel(); drawn=
 ZP.onUser(async function(u){
   loadPromos();
   await refresh();
-  if(u){ try{ var t=await ZP.rpc('wheel_test'); if(t&&t.ok){ ADMIN=true; paintWheel(); } }catch(e){} }
 });
 setInterval(function(){ if(!document.hidden&&ZP.user&&MINE&&MINE.authed){ ZP.rpc('my_activation').then(function(a){ if(JSON.stringify(a)!==JSON.stringify(ACT)){ ACT=a; paintMine(); } },function(){}); } },7000);
 ZP.onChange=function(){ location.reload(); };
