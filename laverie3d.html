@@ -210,10 +210,11 @@ for(var f = 0; f < 5; f++){ var bl = box(.42, .012, .08, M.white, .24, -.08, 0, 
   var X0 = PX + .2, X1 = ROOMX1, Z2 = 3.9;
   floor(X0, X1, Z1, Z2); ceiling(X0, X1, Z1, Z2, H);
   box(X1 - X0, H, .1, mat(0xe9eef7), (X0 + X1) / 2, H / 2, Z2 + .05); box(.1, H, Z2 - Z1, mat(0xe9eef7), X0 - .05, H / 2, (Z1 + Z2) / 2); box(.1, H, Z2 - Z1, mat(0xe9eef7), X1 + .05, H / 2, (Z1 + Z2) / 2);
-  function washer(x, z, big){ var g = new T.Group(); g.position.set(x, 0, z); scene.add(g); var w = big ? .75 : .62, h = big ? 1.1 : .88, d = big ? .75 : .62;
+  function washer(x, z, rot){ var big = false; var g = new T.Group(); g.position.set(x, 0, z); scene.add(g); var w = big ? .75 : .62, h = big ? 1.1 : .88, d = big ? .75 : .62;
     box(w, h, d, M.white, 0, h / 2, 0, g); var r = new T.Mesh(new T.TorusGeometry(.2, .035, 12, 32), M.steel); r.position.set(0, h * .5, d / 2 + .005); g.add(r);
-    var gl = new T.Mesh(new T.CircleGeometry(.19, 32), M.glass); gl.position.set(0, h * .5, d / 2 + .01); g.add(gl); box(.14, .06, .01, M.dark, 0, h - .1, d / 2 + .005, g); g.rotation.y = Math.PI; }
-  for(var i = 0; i < 3; i++) washer(-0.3 + i * 1.2, Z2 - .5, false);
+    var gl = new T.Mesh(new T.CircleGeometry(.19, 32), M.glass); gl.position.set(0, h * .5, d / 2 + .01); g.add(gl); box(.14, .06, .01, M.dark, 0, h - .1, d / 2 + .005, g); g.rotation.y = rot; }
+  for(var i = 0; i < 4; i++) washer(-0.4 + i * .7, Z2 - .35, Math.PI);
+  for(var j = 0; j < 3; j++){ washer(-0.42, 1.5 + j * .7, Math.PI / 2); washer(1.85, 1.5 + j * .7, -Math.PI / 2); }
   led(X1 - X0 - .4, .05, (X0 + X1) / 2, H - .02, (Z1 + Z2) / 2);
 })();
 
