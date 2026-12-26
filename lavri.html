@@ -2747,10 +2747,18 @@ function admForm(mid){
     + '<label for="ad-svc">Service</label><select id="ad-svc">' + ADM_SVC.map(function(s){ return '<option value="' + s[0] + '">' + esc(s[1]) + '</option>'; }).join('') + '</select>'
     + '<label for="ad-mach">Machine</label><select id="ad-mach">' + opts + '</select>'
     + (free.length ? '' : '<div class="ad-hint">Aucune machine libre pour le moment : la fiche sera enregistrée sans machine.</div>')
+    + admSantHtml()
     + '<label for="ad-notes">Notes</label><textarea id="ad-notes" maxlength="300" placeholder="Pièces fragiles, taches…"></textarea>'
     + '<label class="ad-chk"><input id="ad-show" type="checkbox"><span>Afficher le nom du client sur la page publique <em>(à cocher seulement s\'il est d\'accord)</em></span></label>'
     + '<div class="ad-err" id="ad-err" role="alert"></div>'
     + '<button type="submit" class="ad-act gold" id="ad-go">Enregistrer la lessive</button></form>');
+}
+function admSantHtml(){
+  var L = (window.ZSant && ZSant.lists) || { boost:[], soft:[] };
+  function sel(id, list){ return '<select id="' + id + '"><option value="">Aucun choix</option>' + list.map(function(i){ return '<option value="' + esc(i.n) + '">' + esc(i.n) + '</option>'; }).join('') + '</select>'; }
+  if(!L.boost.length && !L.soft.length) return '';
+  return '<label for="ad-boost">Odeur choisie : perles de parfum <span style="font-weight:400">(dans la machine, avec le linge)</span></label>' + sel('ad-boost', L.boost)
+    + '<label for="ad-soft">Odeur choisie : adoucissant <span style="font-weight:400">(au rinçage)</span></label>' + sel('ad-soft', L.soft);
 }
 function admSugPaint(){
   var s = admSuggest(), a = $('#ad-amt'), h = $('#ad-sug'); if(!a || !h) return;
@@ -2763,6 +2771,8 @@ async function admSubmit(){
   if(isNaN(amt) || amt < 0){ err.textContent = 'Indiquez le montant en gourdes.'; $('#ad-amt').focus(); return; }
   var p = { name:$('#ad-name').value.trim(), phone:$('#ad-phone').value.trim(), weight:kg, service:$('#ad-svc').value, amount:amt,
             notes:$('#ad-notes').value.trim(), machine:$('#ad-mach').value || null, show:$('#ad-show').checked };
+  var sb1 = $('#ad-boost'), sb2 = $('#ad-soft');
+  if((sb1 && sb1.value) || (sb2 && sb2.value)) p.sant = { boost:sb1 ? sb1.value : '', soft:sb2 ? sb2.value : '' };
   err.textContent = ''; go.disabled = true; go.textContent = 'Enregistrement…';
   var r;
   try{ r = await sb.rpc('wash_lavri_register', { p:p }); }catch(e){ r = { error:{ message:'réseau' } }; }
@@ -2784,6 +2794,8 @@ function admFiche(d, p){
   var rows = [['Kliyan', 'Client', name], ['Telefòn', 'Téléphone', p.phone || '—'], ['Nimewo lesiv', 'N° de lessive', d.job_code], ['Pwa rad yo', 'Poids du linge', p.weight + ' kg'],
               ['Sèvis', 'Service', String(svc).replace(/ \(\+200 HTG\)/, '')], ['Machin', 'Machine', m ? mName(m) : 'Poko asiyen']];
   if(d.pct > 0) rows.push(['Remiz', 'Remise', d.pct + ' %']);
+  if(p.sant && p.sant.boost) rows.push(['Pèl sant', 'Perles de parfum', p.sant.boost]);
+  if(p.sant && p.sant.soft) rows.push(['Adousisan', 'Adoucissant', p.sant.soft]);
   if(p.notes) rows.push(['Nòt', 'Notes', p.notes]);
   rows.push(['Dat depo', 'Date de dépôt', when]);
   return {

@@ -37,6 +37,7 @@ begin
   update public.wash_records
      set job_code = v_code, machine_id = v_mid,
          details = coalesce(details,'{}'::jsonb) || jsonb_build_object('job_code', v_code, 'machine_id', v_mid, 'via', 'lavri')
+               || case when jsonb_typeof(p->'sant')='object' then jsonb_build_object('sant', jsonb_build_object('boost', left(coalesce(p->'sant'->>'boost',''),60), 'soft', left(coalesce(p->'sant'->>'soft',''),60))) else '{}'::jsonb end
    where id = v_id;
   if v_mid is not null then
     update public.wash_machines
