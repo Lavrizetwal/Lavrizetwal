@@ -1601,7 +1601,7 @@ header.hero{background:transparent!important}
           </button>
           <button class="btn btn-o" id="print-btn" type="button">Enprime fich la</button>
         </div>
-        <p class="t-note">Pri sa se yon estimasyon. Pri final la fikse lè nou peze rad yo nan lavri a.</p>
+        <p class="t-note">Pri sa se yon estimasyon. Pri final la fikse lè nou peze rad yo nan lavri a.<br>Fich la se yon PDF. Sou telefòn, lè fenèt pataj la louvri, chwazi WhatsApp epi kontak Lavri a (+509 37 14 8195).</p>
       </div>
     </div>
   </div>
@@ -2288,19 +2288,71 @@ async function loadRates(){
   }catch(e){}
 }
 
-$('#send-wa').addEventListener('click', function(){
-  var d = window._devis; if(!d) return;
+/* ══ FICH PDF : vrè fich (menm modèl ak rekò Zetwal yo) — enprime / WhatsApp ══ */
+function fichNow(){
+  try{ return new Date().toLocaleString('fr-FR', { timeZone:'America/Port-au-Prince', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }); }
+  catch(e){ return new Date().toLocaleString('fr-FR'); }
+}
+function fichRef(pre){
+  var n = new Date(), p = function(x){ return ('0' + x).slice(-2); };
+  return pre + '-' + String(n.getFullYear()).slice(2) + p(n.getMonth() + 1) + p(n.getDate()) + '-' + Math.random().toString(36).slice(2, 5).toUpperCase();
+}
+function fichQr(){ return (window.ZRPdf && window.ZRPdf.qr) ? window.ZRPdf.qr('https://zetwal.org/lavri.html') : null; }
+function fichBlob(rec){ return new Blob([window.ZRPdf.build(rec)], { type:'application/pdf' }); }
+function fichName(rec){ return 'Zetwal-fich-' + String(rec.ref).replace(/[^A-Za-z0-9_-]/g, '') + '.pdf'; }
+function fichSave(blob, name){
+  var url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ a.remove(); URL.revokeObjectURL(url); }, 8000);
+}
+/* Enprime = louvri vrè PDF a (gen bouton Enprime + Anrejistre ladan l) ; si navigatè a bloke, nou telechaje l */
+function fichPrint(rec){
+  if(!window.ZRPdf){ toast('Fich la pa pare kounye a, eseye ankò.'); return; }
+  var blob = fichBlob(rec), url = URL.createObjectURL(blob), w = null;
+  try{ w = window.open(url, '_blank'); }catch(e){}
+  if(w){ setTimeout(function(){ URL.revokeObjectURL(url); }, 120000); return; }
+  URL.revokeObjectURL(url); fichSave(blob, fichName(rec));
+  toast('PDF la telechaje : louvri l pou enprime l oswa kenbe l.');
+}
+/* WhatsApp = voye PDF a kòm fichye. Telefòn : fenèt pataj la (chwazi WhatsApp). Òdinatè : nou telechaje PDF la epi nou louvri WhatsApp. */
+async function fichWhats(rec, digits, text){
+  if(!window.ZRPdf){ toast('Fich la pa pare kounye a, eseye ankò.'); return; }
+  var blob = fichBlob(rec), file = null;
+  try{ file = new File([blob], fichName(rec), { type:'application/pdf' }); }catch(e){}
+  try{
+    if(file && navigator.canShare && navigator.canShare({ files:[file] })){
+      await navigator.share({ files:[file], title:'Fich Zetwal', text:text });
+      return;
+    }
+  }catch(e){ if(e && e.name === 'AbortError') return; }
+  fichSave(blob, fichName(rec));
+  window.open('https://wa.me/' + (digits || '') + '?text=' + encodeURIComponent(text), '_blank');
+  toast('PDF la telechaje. Nan WhatsApp, peze « + » epi atache fichye a.');
+}
+function devisRec(){
+  var d = window._devis; if(!d) return null;
   var name = ($('#cli-name').value || '').trim();
-  var txt = 'Bonjou Lavri Zetwal !\n\n';
-  if(name) txt += 'Non mwen se ' + name + '.\n';
-  txt += 'Men fich mwen fè sou sit la :\n\n';
-  txt += '• Pwa : ' + d.kg + ' kg\n';
-  d.lines.forEach(function(l){ txt += '• ' + l.k + ' : ' + l.v + '\n'; });
-  if(window.ZSant && ZSant.any()) txt += '• Sant lesiv (enkli) : ' + ZSant.text() + '\n';
-  txt += '\nTOTAL ESTIMASYON : ' + fmt(d.total) + ' HTG\n\nMwen ta renmen konfime sa.';
-  window.open('https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(txt), '_blank');
+  var rows = [['Kliyan', 'Client', name || '—'], ['Pwa rad yo', 'Poids du linge', d.kg + ' kg'], ['Fòmil', 'Formule', d.plan]];
+  d.lines.forEach(function(l){ rows.push([l.k, '', l.v]); });
+  if(window.ZSant && ZSant.any()) rows.push(['Sant lesiv (enkli)', 'Parfum / adoucissant', ZSant.text()]);
+  rows.push(['Pri final', 'Prix final', 'Fikse lè nou peze rad yo']);
+  var when = fichNow();
+  return {
+    ref: fichRef('ES'), head:'FICH ESTIMASYON', tag:'LAVRI ZETWAL  -  GONAYIV', amtLabel:'TOTAL ESTIMASYON  /  TOTAL ESTIMÉ',
+    docTitle:'Fich estimasyon Lavri Zetwal',
+    title:'Fich estimasyon lesiv — Lavri Zetwal', amount:fmt(d.total), unit:'HTG', status:'ESTIMASYON', tone:'gold',
+    whenTxt:when, genTxt:when, rows:rows, stepsKr:'KIJAN SA MACHE', stepsFr:'COMMENT ÇA SE PASSE',
+    steps:[{ l:'Estimasyon fèt sou sit la', t:'Fèt', s:'ok' }, { l:'Pote rad ou nan lavri a, nou peze yo', t:'Pwochen etap', s:'now' }, { l:'Lavaj, sechaj ak pliyaj si ou chwazi l', s:'todo' }, { l:'Rad ou prè : swiv li sou zetwal.org/lavri.html', s:'todo' }],
+    qr: fichQr(),
+    note:'Dokiman sa a se yon estimasyon. Pri final la fikse lè nou peze rad yo nan lavri a. / Ce document est une estimation : le prix final est fixé après la pesée du linge au laverie. Il ne remplace pas une facture. Lavri Zetwal : Wout Nasyonal #1, Pont-Gaudin, Gonayiv. WhatsApp +509 3714 8195. Chak jou 8è - 20è.'
+  };
+}
+$('#send-wa').addEventListener('click', function(){
+  var rec = devisRec(); if(!rec) return;
+  var name = ($('#cli-name').value || '').trim();
+  fichWhats(rec, CONFIG.whatsapp, 'Bonjou Lavri Zetwal !' + (name ? ' Non mwen se ' + name + '.' : '') + ' Men fich estimasyon mwen an (PDF), total : ' + fmt(window._devis.total) + ' HTG. Mwen ta renmen konfime sa.');
 });
-$('#print-btn').addEventListener('click', function(){ window.print(); });
+$('#print-btn').addEventListener('click', function(){ var rec = devisRec(); if(rec) fichPrint(rec); });
 
 /* ══ 8. MACHIN YO — done reyèl, an dirèk ══════════════════════ */
 var machines = [], ticker = null;
@@ -2725,18 +2777,38 @@ async function admSubmit(){
   admDone(r.data, p);
   loadMachines();
 }
+function admFiche(d, p){
+  var m = d.machine ? findM(d.machine) : null, name = p.name || 'Compte 14';
+  var svc = (ADM_SVC.filter(function(x){ return x[0] === p.service; })[0] || [0, p.service])[1];
+  var when = fichNow();
+  var rows = [['Kliyan', 'Client', name], ['Telefòn', 'Téléphone', p.phone || '—'], ['Nimewo lesiv', 'N° de lessive', d.job_code], ['Pwa rad yo', 'Poids du linge', p.weight + ' kg'],
+              ['Sèvis', 'Service', String(svc).replace(/ \(\+200 HTG\)/, '')], ['Machin', 'Machine', m ? mName(m) : 'Poko asiyen']];
+  if(d.pct > 0) rows.push(['Remiz', 'Remise', d.pct + ' %']);
+  if(p.notes) rows.push(['Nòt', 'Notes', p.notes]);
+  rows.push(['Dat depo', 'Date de dépôt', when]);
+  return {
+    ref: d.job_code, head:'FICH LESIV', tag:'LAVRI ZETWAL  -  GONAYIV', amtLabel:'MONTAN POU PEYE  /  MONTANT À PAYER', docTitle:'Fich lesiv Zetwal',
+    title:'Fich depo lesiv — ' + name, amount:fmt(d.final != null ? d.final : p.amount), unit:'HTG', status:'AN KOUR / EN COURS', tone:'wait',
+    whenTxt:when, genTxt:when, rows:rows, stepsKr:'SIVI LESIV LA', stepsFr:'SUIVI DE LA LESSIVE',
+    steps:[{ l:'Rad resevwa e anrejistre', t:'Fèt', s:'ok' }, { l:'Lavaj an kou', s:'now' }, { l:'Rinsaj ak sechaj', s:'todo' }, { l:'Rad prè pou w pran yo', s:'todo' }],
+    qr: fichQr(),
+    note:'Fich sa a pwouve ou depoze rad ou nan lavri Zetwal. Kenbe nimewo lesiv la (' + d.job_code + ') pou w swiv rad ou sou zetwal.org/lavri.html, nan « Swiv lesiv mwen ». / Ce document atteste le dépôt de votre linge. Conservez le numéro de lessive pour le suivi. Il ne remplace pas une facture officielle. Lavri Zetwal : Wout Nasyonal #1, Pont-Gaudin, Gonayiv. WhatsApp +509 3714 8195. Chak jou 8è - 20è.'
+  };
+}
 function admDone(d, p){
   ADM.sheet = { t:'done' };
   var m = d.machine ? findM(d.machine) : null;
   var dig = String(p.phone || '').replace(/\D/g, ''); if(dig.length === 8) dig = '509' + dig;
-  var wa = dig.length >= 11 ? 'https://wa.me/' + dig + '?text=' + encodeURIComponent('Bonjou' + (p.name ? ' ' + p.name : '') + ' ! Lesiv ou an anrejistre. Nimewo lesiv ou a se ' + d.job_code + '. Ou ka swiv li an dirèk sou https://zetwal.org/lavri.html (antre nimewo a nan « Swiv lesiv mwen »).') : '';
+  ADM.fiche = { rec: admFiche(d, p), digits: dig.length >= 11 ? dig : '',
+    text: 'Bonjou' + (p.name ? ' ' + p.name : '') + ' ! Men fich lesiv ou an (PDF). Nimewo lesiv ou a se ' + d.job_code + '. Ou ka swiv li sou https://zetwal.org/lavri.html' };
   admOpen(admHead('Lessive enregistrée', d.uid === 'compte14' ? 'Fiche sur le Compte 14' : 'Fiche liée au compte du client')
     + '<div class="ad-sm">Numéro à donner au client</div><div class="ad-code">' + esc(d.job_code) + '</div>'
     + '<div class="ad-info"><div>Machine<b>' + (d.machine ? esc(mName(m) || 'Machine') : 'Aucune') + '</b></div><div>À payer<b>' + fmt(d.final != null ? d.final : p.amount) + ' HTG</b></div></div>'
     + '<div class="ad-sm" style="margin-top:8px">La fiche est visible dans l\'administration (Fiches enregistrées).</div>'
-    + (wa ? '<a class="ad-act" href="' + esc(wa) + '" target="_blank" rel="noopener">Envoyer le numéro sur WhatsApp</a>' : '')
+    + '<button type="button" class="ad-act gold" data-act="fwa">Envoyer la fiche PDF sur WhatsApp</button>'
+    + '<button type="button" class="ad-act" data-act="fprint">Imprimer / enregistrer la fiche en PDF</button>'
     + (d.machine ? '<button type="button" class="ad-act" data-act="gomach" data-id="' + esc(d.machine) + '">Gérer cette machine</button>' : '')
-    + '<button type="button" class="ad-act gold" data-act="again">Enregistrer une autre lessive</button>'
+    + '<button type="button" class="ad-act" data-act="again">Enregistrer une autre lessive</button>'
     + '<button type="button" class="ad-act" data-act="close">Fermer</button>');
 }
 
@@ -2766,6 +2838,8 @@ function admMachine(i){
 }
 async function admAct(btn){
   var act = btn.getAttribute('data-act'), st = btn.getAttribute('data-st'), s = ADM.sheet, id = s && s.id;
+  if(act === 'fprint' && ADM.fiche){ fichPrint(ADM.fiche.rec); return; }
+  if(act === 'fwa' && ADM.fiche){ fichWhats(ADM.fiche.rec, ADM.fiche.digits, ADM.fiche.text); return; }
   if(btn.getAttribute('data-arm-ask') === '1' && btn.getAttribute('data-arm') !== '1'){
     btn.setAttribute('data-arm', '1'); btn.classList.add('armed'); var t0 = btn.textContent; btn.textContent = 'Touchez encore pour confirmer';
     setTimeout(function(){ if(btn.isConnected){ btn.setAttribute('data-arm', ''); btn.classList.remove('armed'); btn.textContent = t0; } }, 4000);
@@ -3573,8 +3647,8 @@ function zrBuild(rec){
       rect(0, 0, W, 118, C.black);
       rect(0, 118, W, 3, C.gold);
       txt(M, 62, 'ZETWAL', 't', 34, C.gold);
-      txt(M, 82, 'ORGANISATION  -  AYITI', 'a', 8.5, [.75,.75,.75]);
-      txt(W - M, 52, 'REKI  /  REÇU', 'b', 13, C.white, 'r');
+      txt(M, 82, rec.tag || 'ORGANISATION  -  AYITI', 'a', 8.5, [.75,.75,.75]);
+      txt(W - M, 52, rec.head || 'REKI  /  REÇU', 'b', 13, C.white, 'r');
       txt(W - M, 72, rec.ref, 'b', 11, C.gold, 'r');
       txt(W - M, 90, rec.genTxt || '', 'a', 8.5, [.75,.75,.75], 'r');
       y = 156;
@@ -3592,7 +3666,7 @@ function zrBuild(rec){
   /* bloc montant */
   rect(M, y - 18, CW, 88, C.soft);
   rect(M, y - 18, 4, 88, C.gold);
-  txt(M + 20, y + 2, 'MONTAN  /  MONTANT', 'b', 8, C.grey);
+  txt(M + 20, y + 2, rec.amtLabel || 'MONTAN  /  MONTANT', 'b', 8, C.grey);
   var aw = txt(M + 20, y + 40, rec.amount, 'b', 30, C.ink);
   txt(M + 20 + aw + 8, y + 40, rec.unit, 'b', 13, C.gold);
   var tc = rec.tone === 'ok' ? C.ok : rec.tone === 'bad' ? C.bad : rec.tone === 'wait' ? C.wait : C.gold;
@@ -3624,7 +3698,7 @@ function zrBuild(rec){
 
   /* suivi */
   if(rec.steps && rec.steps.length){
-    y += 4; section('SUIVI', 'SUIVI');
+    y += 4; section(rec.stepsKr || 'SUIVI', rec.stepsFr || 'SUIVI');
     rec.steps.forEach(function(s, i){
       need(28);
       var c = s.s === 'bad' ? C.bad : (s.s === 'now' ? C.ok : (s.s === 'todo' ? [.78,.78,.78] : C.gold));
@@ -3651,7 +3725,7 @@ function zrBuild(rec){
   var tx = qrx + (qs ? qs + 20 : 0);
   txt(tx, fy + 8, 'Referans  /  Référence', 'b', 8.5, C.gold);
   txt(tx, fy + 24, rec.ref, 'b', 13, C.ink);
-  var note = 'Rekò sa a te jenere otomatikman pa aplikasyon Zetwal la. Li sèvi kòm prèv enfòmasyon sou tranzaksyon an, li pa ranplase yon fakti ofisyèl. / Ce reçu est généré automatiquement par l\'application Zetwal. Il est informatif et ne remplace pas une facture officielle.';
+  var note = rec.note || 'Rekò sa a te jenere otomatikman pa aplikasyon Zetwal la. Li sèvi kòm prèv enfòmasyon sou tranzaksyon an, li pa ranplase yon fakti ofisyèl. / Ce reçu est généré automatiquement par l\'application Zetwal. Il est informatif et ne remplace pas une facture officielle.';
   var ny = fy + 42;
   zrWrap(zrEnc(note), 'a', 7.6, W - M - tx).slice(0, 5).forEach(function(l){ txt(tx, ny, l, 'a', 7.6, C.grey); ny += 10; });
   txt(W - M, H - 24, 'zetwal.org', 'b', 8.5, C.gold, 'r');
@@ -3672,7 +3746,7 @@ function zrBuild(rec){
     var pid = add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ' + cid + ' 0 R >>');
     kids.push(pid + ' 0 R');
   });
-  var iid = add('<< /Title (' + zrEsc(zrEnc('Reçu Zetwal ' + rec.ref)) + ') /Producer (Zetwal) >>');
+  var iid = add('<< /Title (' + zrEsc(zrEnc((rec.docTitle || 'Reçu Zetwal') + ' ' + rec.ref)) + ') /Producer (Zetwal) >>');
   objs[1] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + kids.length + ' >>';
   var out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', offs = [];
   objs.forEach(function(o, i){ offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
@@ -3684,6 +3758,7 @@ function zrBuild(rec){
   for(var i = 0; i < out.length; i++) u8[i] = out.charCodeAt(i) & 255;
   return u8;
 }
+window.ZRPdf = { build: zrBuild, qr: function(text){ try{ var q = qrcode(0, 'M'); q.addData(text); q.make(); return { n:q.getModuleCount(), dark:function(r, c){ return q.isDark(r, c); } }; }catch(e){ return null; } } };
 
   function init(){
     if(document.getElementById('zp-panel')) return;   /* deja poze */
