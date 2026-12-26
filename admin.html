@@ -518,6 +518,7 @@
 })();
 </script>
 <script src="zadmin-guide.js" defer></script>
+<script src="zfiche.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script>
 /* Générateur de QR intégré (qrcode-generator, MIT) — aucune dépendance externe */
@@ -4332,12 +4333,30 @@ function renderWashTable(list){
       +'<td data-l="Statut"><span class="chip '+(ST_CHIP[st]||'chip')+'">'+(ST_LABEL[st]||st)+'</span></td>'
       +'<td data-l="Date" style="color:var(--muted);font-size:.74rem">'+new Date(r.created_at).toLocaleDateString('fr-FR')+'</td>'
       +'<td data-l=""><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'
+        +'<button class="btn btn-ghost btn-sm" onclick="washFiche(\''+r.id+'\',\'print\')" title="Ouvrir la fiche en PDF : imprimer ou enregistrer">Fiche PDF</button>'
+        +'<button class="btn btn-ghost btn-sm" onclick="washFiche(\''+r.id+'\',\'wa\')" title="Envoyer la fiche PDF sur WhatsApp">WhatsApp</button>'
         +(st==='pending'?'<button class="btn btn-ok btn-sm" onclick="updateWashStatus(\''+r.id+'\',\'ready\')">Marquer prêt</button>':'')
         +(st==='ready'?'<button class="btn btn-info btn-sm" onclick="updateWashStatus(\''+r.id+'\',\'delivered\')">Marquer livré</button>':'')
         +'<button class="btn btn-bad btn-sm" onclick="deleteWashRecord(\''+r.id+'\')">'+icon('trash','sm')+'</button>'
       +'</div></td></tr>';
   }).join('');
 }
+window.washFiche=async(id,mode)=>{
+  const r=allWashRecords.find(x=>x.id===id); if(!r) return;
+  if(!window.ZFiche){ toast('Le générateur de fiches se charge encore, réessayez dans un instant','error'); return; }
+  try{
+    const rec=ZFiche.fromWash(r);
+    if(mode==='print'){
+      const how=ZFiche.print(rec);
+      toast(how==='open'?'Fiche PDF ouverte : utilisez Imprimer ou Enregistrer':'Fiche PDF téléchargée : ouvrez-la pour imprimer','success');
+    }else{
+      const ph=r.phone||(r.details||{}).phone||'';
+      const txt='Bonjou'+(r.customer_name&&r.client_uid!=='compte14'?' '+r.customer_name:'')+' ! Men fich lesiv ou an (PDF). Nimewo lesiv ou a se '+rec.ref+'. Ou ka swiv li sou https://zetwal.org/lavri.html';
+      const how=await ZFiche.whats(rec,ph,txt);
+      if(how==='download') toast('PDF téléchargé : dans WhatsApp, appuyez sur « + » pour joindre le fichier','success');
+    }
+  }catch(e){ console.error(e); toast('Impossible de créer la fiche PDF','error'); }
+};
 window.filterWash=()=>{
   const q=(document.getElementById('search-wash')?.value||'').toLowerCase();
   const st=document.getElementById('filter-wash-status')?.value||'';
