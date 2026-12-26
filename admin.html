@@ -3305,6 +3305,7 @@ async function bootSession(email, isAdmin, perms){
   if(isAdmin){ try{ smBadge(); }catch(e){} }
   try{ sosWatch(); }catch(e){}
   if(isAdmin || (perms&&perms.indexOf('cashpay')>=0)) cpBadge();
+  if(isAdmin || (perms&&perms.indexOf('apply')>=0)){ appBadge(); setInterval(()=>{ try{ if(currentUser && !document.hidden) appBadge(); }catch(e){} },60000); }
   if(isAdmin || (perms&&perms.indexOf('travay')>=0)){ travayBadge(); setInterval(()=>{ try{ if(currentUser && !document.hidden) travayBadge(); }catch(e){} },90000); }
   if(!isAdmin && perms) applyTempAccessRestrictions(perms);
   else { switchTab(isAdmin && location.hash==='#sos' ? 'sos' : isAdmin && location.hash==='#shopmod' ? 'shopmod' : isAdmin && location.hash==='#zpage' ? 'zpage' : isAdmin && location.hash==='#citations' ? 'citations' : 'home'); }
@@ -8235,7 +8236,7 @@ async function loadApps(){
   try{
     const {data,error}=await db.from('applications').select('*').order('created_at',{ascending:false}).limit(150);
     if(error) throw error;
-    apRows=data||[]; renderApps();
+    apRows=data||[]; renderApps(); appBadge();
   }catch(e){
     box.innerHTML=errorState('Demandes indisponibles',
       "La table applications n'existe pas encore. Exécutez zetwal-aplikasyon.sql dans Supabase.",
@@ -8369,7 +8370,7 @@ window.apApprove=async(id)=>{
     if(e2) throw e2;
     zNotice({event:'application',id:id},'Candidat');
     Object.assign(a,{status:'approved',partner_id:partnerId});
-    renderApps();
+    renderApps(); appBadge();
   }catch(e){ toast('Acceptation impossible : '+rlsHint(e),'error'); }
 };
 window.apReject=async(id)=>{
@@ -8382,7 +8383,7 @@ window.apReject=async(id)=>{
     if(error) throw error;
     zNotice({event:'application',id:id},'Candidat');
     const a=apRows.find(x=>x.id===id); if(a) Object.assign(a,{status:'rejected',admin_note:why});
-    renderApps(); toast('Demande refusée','success');
+    renderApps(); appBadge(); toast('Demande refusée','success');
   }catch(e){ toast('Refus impossible : '+rlsHint(e),'error'); }
 };
 window.loadApps=loadApps; window.renderApps=renderApps;
@@ -8621,6 +8622,12 @@ async function loadCashPay(){
       "La table move_orders n'est pas prête. Exécutez zetwal-move.sql puis zetwal-paiement.sql dans Supabase.",
       'loadCashPay()', e.message);
   }
+}
+async function appBadge(){
+  try{
+    const r=await db.from('applications').select('id',{count:'exact',head:true}).eq('status','pending');
+    if(!r.error) setBadge('apply', r.count||0, true);
+  }catch(e){}
 }
 async function cpBadge(){
   try{
