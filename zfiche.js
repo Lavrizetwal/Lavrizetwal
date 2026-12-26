@@ -207,6 +207,9 @@ function fromWash(r){
     if(r.amount_before != null) rows.push(['Pri avan remiz', 'Prix avant remise', money(r.amount_before) + ' HTG']);
     rows.push(['Remiz', 'Remise', r.discount_pct + ' %' + (r.coupon_code ? '  (' + r.coupon_code + ')' : '')]);
   }
+  var sa = d.sant || {};
+  if(sa.boost) rows.push(['Pèl sant', 'Perles de parfum', sa.boost]);
+  if(sa.soft) rows.push(['Adousisan', 'Adoucissant', sa.soft]);
   if(r.notes) rows.push(['Nòt', 'Notes', r.notes]);
   rows.push(['Dat depo', 'Date de dépôt', nowTxt(new Date(r.created_at))]);
   var tone = st === 'delivered' ? 'ok' : st === 'ready' ? 'ok' : 'wait';
