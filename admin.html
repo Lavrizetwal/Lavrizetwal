@@ -5702,6 +5702,9 @@ function renderLavriPrices(){
     +'<div class="field"><label for="lp-xc">Coût par palier (HTG)</label>'+lpNum('lp-xc',lpData.extraCost||200,0)+'</div>'
     +'<div class="field"><label for="lp-trip">Frais par trajet de collecte/livraison (HTG)</label>'+lpNum('lp-trip',lpData.tripFee==null?100:lpData.tripFee,0)+'<div class="hint">« Aller seulement » = 1 trajet ; « aller + retour » = 2 trajets (double). Affiché dans l\'assistant Nateka.</div></div>'
     +'<div class="field"><label for="lp-uni">Remise uniformes scolaires (%)</label>'+lpNum('lp-uni',(lpData.uniform&&lpData.uniform.pct)||0,0)+'<div class="hint">Appliquée au lavage seul (pas aux options). 0 = désactivée. Affichée sur la page Lavri.</div></div></div>';
+  const OPTS=(lpData.options&&lpData.options.length?lpData.options:LAVRI_DEF.options);
+  h+='<h4 style="margin:22px 0 10px;font-size:.9rem">Options et suppléments (par commande)</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">'
+    +OPTS.map(o=>'<div class="field"><label for="lp-opt-'+escH(o.id)+'">'+escH(o.name)+' (HTG)</label>'+lpNum('lp-opt-'+o.id,o.price,0)+(o.id==='sechaj'?'<div class="hint">Reste gratuit à partir de 15 kg (formule Géant).</div>':'<div class="hint">Prix ajouté à la commande si le client coche l\'option.</div>')+'</div>').join('')+'</div>';
   ['hebdo','mensuel'].forEach(k=>{
     const S=lpData.subs[k]; if(!S) return;
     h+='<h4 style="margin:22px 0 10px;font-size:.9rem">Abonnement par '+escH(S.unit)+'</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">'
@@ -5719,6 +5722,10 @@ window.saveLavriPrices=async()=>{
   if(!(perKg>0&&minP>0&&xs>0&&xc>=0)){ toast('Vérifiez les montants (nombres positifs)','error'); return; }
   const p=JSON.parse(JSON.stringify(lpData));
   p.perKg=perKg; p.extraStep=xs; p.extraCost=xc; p.uniform={pct:uni}; p.tripFee=trip;
+  p.options=(p.options&&p.options.length?p.options:JSON.parse(JSON.stringify(LAVRI_DEF.options)));
+  let badOpt=false;
+  p.options.forEach(o=>{ const el=document.getElementById('lp-opt-'+o.id); if(!el) return; const v=parseInt(el.value,10); if(!(v>=0&&v<=100000)) badOpt=true; else o.price=v; });
+  if(badOpt){ toast('Options : montants positifs (ou 0)','error'); return; }
   p.plans.forEach(pl=>{
     if(pl.id==='petit'){ pl.price=minP; pl.feat=(pl.feat||[]).map(f=>f.replace(/minimòm : [\d\s]+ HTG/,'minimòm : '+minP+' HTG')); }
     if(pl.perKg){ pl.perKg=perKg; pl.feat=(pl.feat||[]).map(f=>f.replace(/^\d[\d\s]* HTG pa kilo/,perKg+' HTG pa kilo')); }
