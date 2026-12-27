@@ -1309,6 +1309,16 @@ footer .zt-lg a{color:var(--on-band-2);font-size:.78rem;padding:6px 0}
 }
 .panel{box-shadow:none}.panel.open{box-shadow:-30px 0 70px var(--shd-c)}
 
+.fd{background:var(--surface);border:1.5px solid var(--g-45,#C9A227);border-radius:22px;padding:30px;display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;box-shadow:var(--shadow)}
+.fd h3{font-family:var(--serif);font-size:2rem;line-height:1.15;color:var(--ink)}
+.fd p{color:var(--ink-2);line-height:1.6;margin-top:10px}.fd ul{margin:14px 0 0;padding-left:18px;color:var(--ink-2);line-height:1.6;font-size:.95rem}
+.fd-box{background:var(--bg-2);border-radius:16px;padding:20px}
+.fd-dots{display:flex;gap:10px;margin:12px 0}.fd-dot{flex:1;height:46px;border-radius:12px;border:2px dashed var(--line-2);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--ink-3)}
+.fd-dot.on{border:2px solid var(--gold);background:var(--gold);color:var(--on-gold)}.fd-dot.gift{border:2px solid var(--gold);color:var(--gold-ink);background:transparent}
+.fd-st{font-weight:700;color:var(--ink)}.fd-sub{font-size:.85rem;color:var(--ink-3);margin-top:6px;line-height:1.5}
+.fd-code{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1.5px dashed var(--g-45,#C9A227);border-radius:12px}
+.fd-code b{font:800 1.5rem var(--sans);letter-spacing:.25rem;color:var(--ink)}
+@media (max-width:820px){.fd{grid-template-columns:1fr;padding:22px}.fd h3{font-size:1.6rem}}
 </style>
 <style id="zt-legal-css">
 #m-legal{margin-top:10px;font-size:.78rem;line-height:1.6;color:var(--ink-3)}
@@ -1526,6 +1536,25 @@ header.hero{background:transparent!important}
     </div>
     <div class="plans" id="plans"></div>
     <p class="p-fine" id="p-fine"></p>
+  </div>
+</section>
+
+<!-- ══════════ FIDELITE ══════════ -->
+<section class="sec" id="fidelite" aria-label="Fidelite lesiv">
+  <div class="wrap">
+    <div class="fd">
+      <div>
+        <div class="eyebrow up">Fidelite</div>
+        <h3>4 lesiv peye nan yon mwa = 1 lesiv gratis</h3>
+        <p>Si w gen yon kont Zetwal epi w fè 4 lesiv peye nan menm mwa a (soti 1ye jiska dènye jou mwa a), nou ba w yon lesiv gratis.</p>
+        <ul>
+          <li>Lesiv gratis la ale jiska <b>15 kg</b>.</li>
+          <li>Ou ka itilize l jiska dènye jou mwa ki vin apre a.</li>
+          <li>Ou bay kòd fidelite w la lè w depoze rad yo nan Lavri, pou nou konte lesiv ou nan kont ou.</li>
+        </ul>
+      </div>
+      <div class="fd-box" id="fd-box"><div class="fd-st">Chaje...</div></div>
+    </div>
   </div>
 </section>
 
@@ -2689,6 +2718,34 @@ async function admProbe(user){
 }
 setInterval(function(){ if(auth && auth.currentUser && !document.hidden) admProbe(auth.currentUser); }, 60000);
 
+/* ── Fidélité : 4 lessives payées dans le mois = 1 gratuite (≤ 15 kg) ── */
+var FD = { data:null };
+function fdDate(iso){ try{ var d = new Date(iso); d = new Date(d.getTime() - 60000); return d.toLocaleDateString('fr-FR', { timeZone:'America/Port-au-Prince', day:'numeric', month:'long' }); }catch(e){ return ''; } }
+function fdPaint(){
+  var box = $('#fd-box'); if(!box) return;
+  var d = FD.data;
+  if(!d || !d.ok){
+    box.innerHTML = '<div class="fd-st">Swiv lesiv ou yo</div><div class="fd-sub">Konekte pou w wè konbyen lesiv ou fè mwa sa a ak kòd fidelite w.</div>'
+      + '<button class="btn btn-g" id="fd-login" type="button" style="margin-top:14px">Konekte</button>';
+    var b = $('#fd-login'); if(b) b.addEventListener('click', function(){ openAuth(); });
+    return;
+  }
+  var n = Math.min(d.count, d.goal), dots = '';
+  for(var i = 1; i <= d.goal; i++) dots += '<div class="fd-dot' + (i <= n ? ' on' : '') + '">' + (i <= n ? '✓' : i) + '</div>';
+  var msg;
+  if(d.reward) msg = '<div class="fd-st">Ou gen 1 lesiv gratis! 🎉</div><div class="fd-sub">Jiska 15 kg. Valab jiska ' + esc(fdDate(d.reward.expires_at)) + '. Bay kòd ou a lè w vini.</div>';
+  else if(d.count >= d.goal) msg = '<div class="fd-st">Ou fè ' + d.goal + ' lesiv mwa sa a!</div><div class="fd-sub">Lesiv gratis la ap parèt isit la.</div>';
+  else msg = '<div class="fd-st">' + d.count + ' sou ' + d.goal + ' lesiv mwa sa a</div><div class="fd-sub">Rete ' + (d.goal - d.count) + ' lesiv peye pou w genyen 1 lesiv gratis.</div>';
+  box.innerHTML = msg + '<div class="fd-dots">' + dots + '</div>'
+    + '<div class="fd-code"><span class="fd-sub" style="margin:0">Kòd fidelite w</span><b>' + esc(d.code) + '</b></div>';
+}
+async function fdLoad(user){
+  FD.data = null;
+  if(user && sb){ try{ var r = await sb.rpc('loyalty_status'); if(!r.error && r.data && r.data.ok) FD.data = r.data; }catch(e){} }
+  fdPaint();
+}
+fdPaint();
+
 function admPaintBar(){
   var b = $('#adm-bar'); if(!b) return;
   b.hidden = !ADM.ok;
@@ -2749,6 +2806,9 @@ function admForm(mid){
     + '<form class="ad-f" id="ad-form" autocomplete="off" novalidate>'
     + '<label for="ad-name">Nom du client <span style="font-weight:400">(vide = Compte 14)</span></label><input id="ad-name" type="text" maxlength="60" autocapitalize="words">'
     + '<label for="ad-phone">Téléphone (WhatsApp)</label><input id="ad-phone" type="tel" inputmode="tel" placeholder="509 3XXX XXXX" maxlength="20">'
+    + '<label for="ad-lc">Code fidélité du client <span style="font-weight:400">(facultatif : il compte la lessive dans son compte)</span></label><input id="ad-lc" type="text" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="ex. K7M2QX">'
+    + '<div class="ad-hint" id="ad-lch"></div>'
+    + '<label class="ad-chk" id="ad-freebox" hidden><input id="ad-free" type="checkbox"><span><b>Lessive gratuite (fidélité)</b> : jusqu\'à 15 kg, le montant passe à 0</span></label>'
     + '<div class="ad-row"><div><label for="ad-kg">Poids en kg</label><input id="ad-kg" type="number" inputmode="decimal" min="0.5" max="200" step="0.1" placeholder="6.5"></div>'
     + '<div><label for="ad-amt">Montant (HTG)</label><input id="ad-amt" type="number" inputmode="numeric" min="0" step="1" placeholder="800"></div></div>'
     + '<div class="ad-hint" id="ad-sug">Le montant se calcule avec le tarif public ; vous pouvez le modifier.</div>'
@@ -2768,6 +2828,25 @@ function admSantHtml(){
   return '<label for="ad-boost">Odeur choisie : perles de parfum <span style="font-weight:400">(dans la machine, avec le linge)</span></label>' + sel('ad-boost', L.boost)
     + '<label for="ad-soft">Odeur choisie : adoucissant <span style="font-weight:400">(au rinçage)</span></label>' + sel('ad-soft', L.soft);
 }
+async function admLookup(code){
+  var h = $('#ad-lch'), fb = $('#ad-freebox'), fr = $('#ad-free'); if(!h) return;
+  if(fr){ fr.checked = false; } if(fb) fb.hidden = true;
+  if(code.length < 6){ h.textContent = ''; admFreeSync(); return; }
+  h.textContent = 'Vérification…';
+  var r; try{ r = await sb.rpc('loyalty_lookup', { p_code:code }); }catch(e){ r = { error:{} }; }
+  if($('#ad-lc') && $('#ad-lc').value.trim() !== code) return;
+  var d = r && r.data;
+  if(!d || !d.found){ h.textContent = 'Code inconnu : vérifiez avec le client (affiché sur sa page Lavri).'; return; }
+  h.innerHTML = '<b>' + esc(d.name || 'Client') + '</b> · ' + d.count + ' / ' + d.goal + ' lessives payées ce mois-ci' + (d.free_available ? ' · <b>1 lessive gratuite disponible</b>' : '');
+  if(d.free_available && fb) fb.hidden = false;
+  admFreeSync();
+}
+function admFreeSync(){
+  var fr = $('#ad-free'), a = $('#ad-amt'), kg = parseFloat(($('#ad-kg') || {}).value) || 0, h = $('#ad-lch'); if(!fr || !a) return;
+  if(fr.checked && kg > 15){ fr.checked = false; toast('La lessive gratuite est limitée à 15 kg'); }
+  if(fr.checked){ a.value = 0; a.disabled = true; ADM.amtTouched = true; }
+  else if(a.disabled){ a.disabled = false; ADM.amtTouched = false; admSugPaint(); }
+}
 function admSugPaint(){
   var s = admSuggest(), a = $('#ad-amt'), h = $('#ad-sug'); if(!a || !h) return;
   if(s > 0){ h.textContent = 'Tarif public : ' + fmt(s) + ' HTG pour ce poids. Modifiez si besoin.'; if(!ADM.amtTouched) a.value = s; }
@@ -2777,10 +2856,14 @@ async function admSubmit(){
   var kg = parseFloat($('#ad-kg').value), amt = parseFloat($('#ad-amt').value);
   if(!(kg > 0)){ err.textContent = 'Indiquez le poids en kilos.'; $('#ad-kg').focus(); return; }
   if(isNaN(amt) || amt < 0){ err.textContent = 'Indiquez le montant en gourdes.'; $('#ad-amt').focus(); return; }
-  var p = { name:$('#ad-name').value.trim(), phone:$('#ad-phone').value.trim(), weight:kg, service:$('#ad-svc').value, amount:amt,
+  var lc = $('#ad-lc') ? $('#ad-lc').value.trim().toUpperCase() : '', gift = !!($('#ad-free') && $('#ad-free').checked && lc);
+  if(gift && kg > 15){ err.textContent = 'La lessive gratuite est limitée à 15 kg.'; $('#ad-kg').focus(); return; }
+  var p = { name:$('#ad-name').value.trim(), phone:$('#ad-phone').value.trim(), weight:kg, service:$('#ad-svc').value, amount:(gift ? 0 : amt),
             notes:$('#ad-notes').value.trim(), machine:$('#ad-mach').value || null, show:$('#ad-show').checked };
   var sb1 = $('#ad-boost'), sb2 = $('#ad-soft');
   if((sb1 && sb1.value) || (sb2 && sb2.value)) p.sant = { boost:sb1 ? sb1.value : '', soft:sb2 ? sb2.value : '' };
+  if(lc) p.loyalty_code = lc;
+  if(gift) p.free = true;
   err.textContent = ''; go.disabled = true; go.textContent = 'Enregistrement…';
   var r;
   try{ r = await sb.rpc('wash_lavri_register', { p:p }); }catch(e){ r = { error:{ message:'réseau' } }; }
@@ -2802,6 +2885,7 @@ function admFiche(d, p){
   var rows = [['Kliyan', 'Client', name], ['Telefòn', 'Téléphone', p.phone || '—'], ['Nimewo lesiv', 'N° de lessive', d.job_code], ['Pwa rad yo', 'Poids du linge', p.weight + ' kg'],
               ['Sèvis', 'Service', String(svc).replace(/ \(\+200 HTG\)/, '')], ['Machin', 'Machine', m ? mName(m) : 'Poko asiyen']];
   if(d.pct > 0) rows.push(['Remiz', 'Remise', d.pct + ' %']);
+  if(p.free) rows.push(['Fidelite', 'Fidélité', 'Lesiv gratis (4 lesiv peye)']);
   if(p.sant && p.sant.boost) rows.push(['Pèl sant', 'Perles de parfum', p.sant.boost]);
   if(p.sant && p.sant.soft) rows.push(['Adousisan', 'Adoucissant', p.sant.soft]);
   if(p.notes) rows.push(['Nòt', 'Notes', p.notes]);
@@ -2897,8 +2981,10 @@ async function admAct(btn){
   box.addEventListener('submit', function(e){ e.preventDefault(); admSubmit(); });
   box.addEventListener('input', function(e){
     if(e.target.id === 'ad-amt') ADM.amtTouched = true;
-    if(e.target.id === 'ad-kg' || e.target.id === 'ad-svc'){ admSugPaint(); }
+    if(e.target.id === 'ad-kg' || e.target.id === 'ad-svc'){ admSugPaint(); admFreeSync(); }
+    if(e.target.id === 'ad-lc'){ clearTimeout(ADM.lcT); var v = e.target.value.trim(); ADM.lcT = setTimeout(function(){ admLookup(v); }, 350); }
   });
+  box.addEventListener('change', function(e){ if(e.target.id === 'ad-free') admFreeSync(); });
   mask.addEventListener('click', function(e){ if(e.target === mask) admClose(); });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') admClose(); });
   $('#adm-new').addEventListener('click', function(){ admForm(); });
@@ -2915,7 +3001,7 @@ try{
   if(window.firebase && firebase.apps && firebase.apps.length === 0) firebase.initializeApp(CONFIG.firebase);
   auth = firebase.auth(); fs = firebase.firestore();
 }catch(e){ console.warn('Firebase:', e.message); }
-try{ if(auth) auth.onAuthStateChanged(function(u){ admProbe(u); }); }catch(e){}
+try{ if(auth) auth.onAuthStateChanged(function(u){ admProbe(u); fdLoad(u); }); }catch(e){}
 
 var acct = $('#acct'), mask = $('#mask'), errBox = $('#m-err'), goBtn = $('#m-go'), MODE = 'in';
 function msg(t, ok){ errBox.textContent = t; errBox.className = 'err show' + (ok ? ' ok' : ''); }
