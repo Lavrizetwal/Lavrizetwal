@@ -21,9 +21,21 @@ declare
   v_name text := nullif(btrim(coalesce(p->>'name','')),'');
   v_show boolean := coalesce((p->>'show')::boolean,false);
   m public.wash_machines; r jsonb; v_id uuid; v_code text; v_now timestamptz := now(); v_free boolean;
+  v_lc text := upper(nullif(btrim(coalesce(p->>'loyalty_code','')),'')); v_luid text; v_rw uuid; v_gift boolean := coalesce((p->>'free')::boolean,false);
 begin
   if not public.wash_can_manage() then raise exception 'forbidden'; end if;
   if coalesce(v_kg,0) <= 0 or v_kg > 200 then raise exception 'Poids invalide'; end if;
+  if v_lc is not null then
+    select uid into v_luid from public.loyalty_codes where code = v_lc;
+    if v_luid is null then raise exception 'Code fidélité introuvable'; end if;
+  end if;
+  if v_gift then
+    if v_luid is null then raise exception 'Code fidélité requis pour une lessive gratuite'; end if;
+    if v_kg > coalesce(nullif(public.z_cfg('loyalty_max_kg','15'),'')::numeric, 15) then raise exception 'La lessive gratuite est limitée à % kg', coalesce(nullif(public.z_cfg('loyalty_max_kg','15'),'')::numeric, 15); end if;
+    select id into v_rw from public.loyalty_rewards where uid = v_luid and used_at is null and expires_at > v_now order by earned_at limit 1 for update;
+    if v_rw is null then raise exception 'Aucune lessive gratuite disponible pour ce client'; end if;
+    p := p || jsonb_build_object('amount', 0);
+  end if;
   if v_mid is not null then
     select * into m from public.wash_machines where id = v_mid for update;
     if not found then raise exception 'Machine introuvable'; end if;
@@ -36,9 +48,14 @@ begin
   v_code := 'LZ' || lpad(nextval('public.wash_job_seq')::text, 4, '0');
   update public.wash_records
      set job_code = v_code, machine_id = v_mid,
+         client_uid = coalesce(v_luid, client_uid),
+         customer_name = case when v_luid is not null and v_name is null then coalesce((select zc.name from public.z_contacts zc where zc.uid = v_luid order by zc.updated_at desc limit 1), customer_name) else customer_name end,
          details = coalesce(details,'{}'::jsonb) || jsonb_build_object('job_code', v_code, 'machine_id', v_mid, 'via', 'lavri')
+               || case when v_luid is not null then jsonb_build_object('loyalty_code', v_lc) else '{}'::jsonb end
+               || case when v_gift then jsonb_build_object('free_loyalty', true) else '{}'::jsonb end
                || case when jsonb_typeof(p->'sant')='object' then jsonb_build_object('sant', jsonb_build_object('boost', left(coalesce(p->'sant'->>'boost',''),60), 'soft', left(coalesce(p->'sant'->>'soft',''),60))) else '{}'::jsonb end
    where id = v_id;
+  if v_gift then update public.loyalty_rewards set used_at = v_now, used_wash_id = v_id where id = v_rw; end if;
   if v_mid is not null then
     update public.wash_machines
        set status='busy', load_kg=v_kg, started_at=v_now, ends_at=v_now + interval '50 minutes',
@@ -47,7 +64,7 @@ begin
            picked_up_at=case when v_name is not null then v_now end, wash_id=v_id
      where id = v_mid;
   end if;
-  return r || jsonb_build_object('job_code', v_code, 'machine', v_mid);
+  return r || jsonb_build_object('job_code', v_code, 'machine', v_mid, 'uid', coalesce(v_luid, r->>'uid'), 'free', v_gift);
 end $$;
 
 -- Synchro automatique machine -> fiche (marche aussi depuis admin.html) :
