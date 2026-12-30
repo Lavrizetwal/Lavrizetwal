@@ -34,7 +34,7 @@ function lpNorm(p){
   var petit=null; p.plans.forEach(function(x){ if(x.id==='petit') petit=x; });
   var sech=null; (p.options||[]).forEach(function(o){ if(o.id==='sechaj') sech=o; });
   var from=sech&&sech.free&&String(sech.free).indexOf('>=')===0?parseFloat(String(sech.free).slice(2)):null;
-  return {perKg:p.perKg||DEF.perKg,min:petit&&petit.price?petit.price:DEF.min,uniform:p.uniform===undefined?DEF.uniform:Number(p.uniform&&p.uniform.pct)||0,sechFrom:from};
+  return {perKg:p.perKg||DEF.perKg,petitKg:petit&&petit.perKg?petit.perKg:0,min:petit&&petit.price?petit.price:DEF.min,uniform:p.uniform===undefined?DEF.uniform:Number(p.uniform&&p.uniform.pct)||0,sechFrom:from};
 }
 function lp(){ try{ if(K==='lavri'&&window.PRICES&&window.PRICES.plans) return lpNorm(window.PRICES); }catch(e){} return LP; }
 function fmt(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,' '); }
@@ -67,7 +67,7 @@ var LINES={
   lavri:[
     {t:'M pote rad mwen pou lave.',who:'p'},
     {t:function(){ var p=lp(); return p?'Lavri lave pou '+fmt(p.perKg)+' HTG pa kilo.':null; },who:'p'},
-    {t:function(){ var p=lp(); return p?'Forfè minimòm nan se '+fmt(p.min)+' HTG pou jiska 8 kg.':null; },who:'p'},
+    {t:function(){ var p=lp(); return p?(p.petitKg?'Pou ti kantite (1 a 8 kg), Le Petit koute '+fmt(p.petitKg)+' HTG pa kilo.':'Forfè minimòm nan se '+fmt(p.min)+' HTG pou jiska 8 kg.'):null; },who:'p'},
     {t:function(){ var p=lp(); return p&&p.sechFrom?'Sechaj gratis apati '+p.sechFrom+' kg.':null; },who:'p'},
     {t:function(){ var p=lp(); return p&&p.uniform>0?'Inifòm lekòl la ? Gen yon remiz '+p.uniform+' % pou yo.':null; },who:'p'},
     {t:'Mwen pran yon abònman pou fanmi an : pri pa kilo a bese.',who:'p'},
