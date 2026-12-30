@@ -1824,17 +1824,17 @@ var CONFIG = {
    se valè sa a k ap itilize — konsa tout bagay rete nan admin lan. */
 var PRICES = {
   /* Tarif piblik : 80 HTG pa kilo, minimòm 650 HTG. Admin ka chanje tout sa nan site_settings.lavri_prices. */
-  perKg: 80,
+  perKg: 88,
   plans: [
-    { id:'petit', name:'Le Petit',  min:1,  max:8,  perKg:90,
+    { id:'petit', name:'Le Petit',  min:1,  max:8,  perKg:92,
       lab:'Fòmil esansyèl',
-      feat:['90 HTG pa kilo, kalkile sou pwa egzak la','Pafè pou yon moun oswa yon koup','Lavaj ak pwodwi ki respekte rad ou'] },
-    { id:'malin', name:'Le Malin',  min:9, max:14, perKg:80, best:true,
+      feat:['92 HTG pa kilo, kalkile sou pwa egzak la','Pafè pou yon moun oswa yon koup','Lavaj ak pwodwi ki respekte rad ou'] },
+    { id:'malin', name:'Le Malin',  min:9, max:14, perKg:90, best:true,
       lab:'Fòmil fanmi',
-      feat:['80 HTG pa kilo, kalkile sou pwa egzak la','Ideyal pou yon fanmi chak semèn','Chwa pi fò nan kliyan nou yo'] },
-    { id:'geant', name:'Le Géant',  min:15, max:22, perKg:80,
+      feat:['90 HTG pa kilo, kalkile sou pwa egzak la','Ideyal pou yon fanmi chak semèn','Chwa pi fò nan kliyan nou yo'] },
+    { id:'geant', name:'Le Géant',  min:15, max:22, perKg:88,
       lab:'Fòmil premium',
-      feat:['80 HTG pa kilo, kalkile sou pwa egzak la','<b>Sechaj gratis</b> — enkli apati 15 kg','Pou gwo fanmi ak ti biznis'] }
+      feat:['88 HTG pa kilo, kalkile sou pwa egzak la','<b>Sechaj gratis</b> — enkli apati 15 kg','Pou gwo fanmi ak ti biznis'] }
   ],
   /* Abònman : pri pa kilo pi ba pou yon volim angaje */
   subs: {
@@ -2791,8 +2791,7 @@ function admControl(id){
 function admSuggest(){
   var kg = parseFloat($('#ad-kg').value) || 0, svc = $('#ad-svc').value;
   if(kg <= 0) return 0;
-  var p0 = (PRICES.plans && PRICES.plans[0]) || { max:8, perKg:90 };
-  var base = kg <= (p0.max || 8) ? (p0.perKg ? kg * p0.perKg : (p0.price || 800)) : kg * (PRICES.perKg || 88);
+  var r0 = planFor(kg), base = r0.base + r0.extra;
   if(svc === 'express') base += 200;
   return Math.round(base);
 }

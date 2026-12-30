@@ -5688,10 +5688,10 @@ window.machToggleShow=(id)=>{ const r=machRows.find(x=>x.id===id); if(!r) return
 window.loadMachinesAdmin=loadMachinesAdmin;
 
 /* ── Tarifs publics de la page Lavri (site_settings.lavri_prices) ── */
-const LAVRI_DEF={perKg:80,plans:[
-  {id:'petit',name:'Le Petit',min:1,max:8,perKg:90,lab:'Fòmil esansyèl',feat:['90 HTG pa kilo, kalkile sou pwa egzak la','Pafè pou yon moun oswa yon koup','Lavaj ak pwodwi ki respekte rad ou']},
-  {id:'malin',name:'Le Malin',min:9,max:14,perKg:80,best:true,lab:'Fòmil fanmi',feat:['80 HTG pa kilo, kalkile sou pwa egzak la','Ideyal pou yon fanmi chak semèn','Chwa pi fò nan kliyan nou yo']},
-  {id:'geant',name:'Le Géant',min:15,max:22,perKg:80,lab:'Fòmil premium',feat:['80 HTG pa kilo, kalkile sou pwa egzak la','<b>Sechaj gratis</b> — enkli apati 15 kg','Pou gwo fanmi ak ti biznis']}],
+const LAVRI_DEF={perKg:88,plans:[
+  {id:'petit',name:'Le Petit',min:1,max:8,perKg:92,lab:'Fòmil esansyèl',feat:['92 HTG pa kilo, kalkile sou pwa egzak la','Pafè pou yon moun oswa yon koup','Lavaj ak pwodwi ki respekte rad ou']},
+  {id:'malin',name:'Le Malin',min:9,max:14,perKg:90,best:true,lab:'Fòmil fanmi',feat:['90 HTG pa kilo, kalkile sou pwa egzak la','Ideyal pou yon fanmi chak semèn','Chwa pi fò nan kliyan nou yo']},
+  {id:'geant',name:'Le Géant',min:15,max:22,perKg:88,lab:'Fòmil premium',feat:['88 HTG pa kilo, kalkile sou pwa egzak la','<b>Sechaj gratis</b> — enkli apati 15 kg','Pou gwo fanmi ak ti biznis']}],
   subs:{hebdo:{unit:'semèn',tiers:[{name:'Esansyèl',kg:50,perKg:76},{name:'Pwofesyonèl',kg:100,perKg:74,best:true},{name:'Antrepriz',kg:200,perKg:72}]},
         mensuel:{unit:'mwa',tiers:[{name:'Esansyèl',kg:200,perKg:76},{name:'Pwofesyonèl',kg:500,perKg:72,best:true},{name:'Antrepriz',kg:1000,perKg:70}]}},
   uniform:{pct:10},tripFee:100,
@@ -5716,7 +5716,8 @@ function renderLavriPrices(){
   const box=document.getElementById('lp-body'); if(!box||!lpData) return;
   const petit=(lpData.plans.find(p=>p.id==='petit')||lpData.plans[0]||{});
   let h='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">'
-    +'<div class="field"><label for="lp-kg">Prix au kilo (HTG)</label>'+lpNum('lp-kg',lpData.perKg)+'<div class="hint">Formules « Malin » et « Géant ».</div></div>'
+    +'<div class="field"><label for="lp-kg">Prix au kilo « Malin » (HTG)</label>'+lpNum('lp-kg',(lpData.plans.find(p=>p.id==='malin')||{}).perKg||lpData.perKg)+'<div class="hint">9 à 14 kg.</div></div>'
+    +'<div class="field"><label for="lp-kg3">Prix au kilo « Géant » (HTG)</label>'+lpNum('lp-kg3',(lpData.plans.find(p=>p.id==='geant')||{}).perKg||lpData.perKg)+'<div class="hint">15 kg et plus.</div></div>'
     +'<div class="field"><label for="lp-min">'+(petit.perKg?'Prix au kilo « Petit » (HTG)':'Forfait minimum « Petit » (HTG)')+'</label>'+lpNum('lp-min',petit.perKg||petit.price||650)+'<div class="hint">Jusqu\'à '+escH(petit.max||8)+' kg.</div></div>'
     +'<div class="field"><label for="lp-xs">Palier supplémentaire (kg)</label>'+lpNum('lp-xs',lpData.extraStep||5)+'</div>'
     +'<div class="field"><label for="lp-xc">Coût par palier (HTG)</label>'+lpNum('lp-xc',lpData.extraCost||200,0)+'</div>'
@@ -5735,13 +5736,13 @@ function renderLavriPrices(){
 }
 window.saveLavriPrices=async()=>{
   const n=id=>parseInt(document.getElementById(id).value,10);
-  const perKg=n('lp-kg'), minP=n('lp-min'), xs=n('lp-xs'), xc=n('lp-xc');
+  const perKg=n('lp-kg'), perKg3=n('lp-kg3'), minP=n('lp-min'), xs=n('lp-xs'), xc=n('lp-xc');
   const uni=n('lp-uni'), trip=n('lp-trip');
   if(!(trip>=0&&trip<=100000)){ toast('Frais de trajet : nombre positif','error'); return; }
   if(!(uni>=0&&uni<=50)){ toast('Remise uniformes : entre 0 et 50 %','error'); return; }
-  if(!(perKg>0&&minP>0&&xs>0&&xc>=0)){ toast('Vérifiez les montants (nombres positifs)','error'); return; }
+  if(!(perKg>0&&perKg3>0&&minP>0&&xs>0&&xc>=0)){ toast('Vérifiez les montants (nombres positifs)','error'); return; }
   const p=JSON.parse(JSON.stringify(lpData));
-  p.perKg=perKg; p.extraStep=xs; p.extraCost=xc; p.uniform={pct:uni}; p.tripFee=trip;
+  p.perKg=perKg3; p.extraStep=xs; p.extraCost=xc; p.uniform={pct:uni}; p.tripFee=trip;
   p.options=(p.options&&p.options.length?p.options:JSON.parse(JSON.stringify(LAVRI_DEF.options)));
   let badOpt=false;
   p.options.forEach(o=>{ const el=document.getElementById('lp-opt-'+o.id); if(!el) return; const v=parseInt(el.value,10); if(!(v>=0&&v<=100000)) badOpt=true; else o.price=v; });
@@ -5749,7 +5750,7 @@ window.saveLavriPrices=async()=>{
   p.plans.forEach(pl=>{
     if(pl.id==='petit' && pl.perKg){ pl.perKg=minP; pl.feat=(pl.feat||[]).map(f=>f.replace(/^\d[\d\s]* HTG pa kilo/,minP+' HTG pa kilo')); return; }
     if(pl.id==='petit'){ pl.price=minP; pl.feat=(pl.feat||[]).map(f=>f.replace(/minimòm : [\d\s]+ HTG/,'minimòm : '+minP+' HTG')); }
-    if(pl.perKg){ pl.perKg=perKg; pl.feat=(pl.feat||[]).map(f=>f.replace(/^\d[\d\s]* HTG pa kilo/,perKg+' HTG pa kilo')); }
+    if(pl.perKg){ const v=pl.id==='geant'?perKg3:perKg; pl.perKg=v; pl.feat=(pl.feat||[]).map(f=>f.replace(/^\d[\d\s]* HTG pa kilo/,v+' HTG pa kilo')); }
   });
   let bad=false;
   ['hebdo','mensuel'].forEach(k=>{ (p.subs[k]?.tiers||[]).forEach((t,i)=>{ const kg=n('lp-'+k+'-kg-'+i), pk=n('lp-'+k+'-pk-'+i); if(!(kg>0&&pk>0)) bad=true; else { t.kg=kg; t.perKg=pk; } }); });
