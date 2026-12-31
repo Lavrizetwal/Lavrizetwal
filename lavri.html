@@ -1130,6 +1130,7 @@ button{touch-action:manipulation}
 .fld label.cap{display:block}
 .kgrow{display:flex;align-items:center;gap:16px}
 .kgbig{font-family:var(--serif);font-size:2.7rem;font-weight:700;color:var(--ink);line-height:1;min-width:108px}
+.kgbig input{width:4.2ch;font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px dashed var(--ink-3);padding:0;text-align:left;border-radius:0}.kgbig input:focus{outline:0;border-bottom-color:var(--ink)}
 .kgbig s{font-family:var(--sans);font-size:.8rem;font-weight:600;letter-spacing:.1em;color:var(--ink-3);text-decoration:none;margin-left:6px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;
   background:linear-gradient(90deg,var(--gold) var(--p,0%),var(--line-2) var(--p,0%));outline:none}
@@ -1601,8 +1602,8 @@ header.hero{background:transparent!important}
         <div class="fld">
           <label class="cap" for="kg">Konbyen kilo rad ou genyen ?</label>
           <div class="kgrow">
-            <div class="kgbig"><span id="kg-val">8</span><s>kg</s></div>
-            <input type="range" id="kg" min="1" max="30" step="1" value="8" aria-label="Pwa rad yo an kilo">
+            <div class="kgbig"><input type="text" id="kg-num" inputmode="decimal" autocomplete="off" value="8" maxlength="6" aria-label="Pwa rad yo an kilo (egzanp 4,5)"><s>kg</s></div>
+            <input type="range" id="kg" min="1" max="30" step="0.5" value="8" aria-label="Pwa rad yo an kilo">
           </div>
         </div>
 
@@ -2245,17 +2246,15 @@ function buildOptions(){
 
 function basePrice(p, kg){ return p.perKg ? Math.max(p.minPrice||0, Math.round(kg * p.perKg)) : p.price; }
 function planFor(kg){
-  for(var i=0;i<PRICES.plans.length;i++){
-    var p = PRICES.plans[i];
-    if(kg >= p.min && kg <= p.max) return { plan:p, base:basePrice(p, kg), extra:0 };
+  var ps = PRICES.plans;
+  for(var i=0;i<ps.length;i++){
+    var p = ps[i];
+    if(kg <= p.max) return { plan:p, base:basePrice(p, kg), extra:0 };
   }
-  var last = PRICES.plans[PRICES.plans.length-1];
-  if(kg > last.max && last.perKg) return { plan:last, base:basePrice(last, kg), extra:0 };
-  if(kg > last.max){
-    var steps = Math.ceil((kg - last.max) / (PRICES.extraStep||5));
-    return { plan:last, base:last.price, extra:steps*(PRICES.extraCost||200), over:true };
-  }
-  return { plan:PRICES.plans[0], base:PRICES.plans[0].price, extra:0 };
+  var last = ps[ps.length-1];
+  if(last.perKg) return { plan:last, base:basePrice(last, kg), extra:0 };
+  var steps = Math.ceil((kg - last.max) / (PRICES.extraStep||5));
+  return { plan:last, base:last.price, extra:steps*(PRICES.extraCost||200), over:true };
 }
 function optPrice(o, kg){
   if(o.free && o.free.indexOf('>=') === 0 && kg >= parseFloat(o.free.slice(2))) return 0;
@@ -2276,11 +2275,11 @@ function countTo(el, to){
 
 var RATES = { usd:136, dop:2.3 };
 function compute(){
-  var kg = parseInt($('#kg').value, 10) || 0;
+  var kg = curKg();
   var r = planFor(kg);
   var total = r.base + r.extra;
-  var lines = [{ k: r.plan.perKg ? (r.plan.name + ' · ' + kg + ' kg × ' + fmt(r.plan.perKg) + ' HTG') : (r.plan.name + ' (' + r.plan.min + '–' + r.plan.max + ' kg)'), v:fmt(r.base) + ' HTG' }];
-  if(r.extra) lines.push({ k:'Pwa anplis (' + (kg - r.plan.max) + ' kg)', v:'+' + fmt(r.extra) + ' HTG' });
+  var lines = [{ k: r.plan.perKg ? (r.plan.name + ' · ' + fmtKg(kg) + ' kg × ' + fmt(r.plan.perKg) + ' HTG') : (r.plan.name + ' (' + r.plan.min + '–' + r.plan.max + ' kg)'), v:fmt(r.base) + ' HTG' }];
+  if(r.extra) lines.push({ k:'Pwa anplis (' + fmtKg(kg - r.plan.max) + ' kg)', v:'+' + fmt(r.extra) + ' HTG' });
   var upc = uniPct();
   if(upc && chosen.uniform){ var rem = Math.round((r.base + r.extra) * upc / 100); total -= rem; lines.push({ k:'Remiz inifòm lekòl (−' + upc + ' %)', v:'−' + fmt(rem) + ' HTG', free:true }); }
 
@@ -2298,20 +2297,38 @@ function compute(){
   });
 
   countTo($('#sum'), total);
-  $('#sum-plan').textContent = r.over ? 'Pwa espesyal — ' + kg + ' kg' : r.plan.name;
+  $('#sum-plan').textContent = r.over ? 'Pwa espesyal — ' + fmtKg(kg) + ' kg' : r.plan.name;
   $('#sum-alt').textContent = '≈ ' + (total / RATES.usd).toFixed(2) + ' USD · ' + fmt(total / RATES.dop) + ' RD$';
   $('#lines').innerHTML = lines.map(function(l){
     return '<div class="t-l' + (l.free ? ' free' : '') + '"><span>' + esc(l.k) + '</span><span>' + esc(l.v) + '</span></div>';
   }).join('');
   window._devis = { kg:kg, total:total, lines:lines, plan:r.plan.name };
 }
-function onKg(){
-  var el = $('#kg'), kg = parseInt(el.value, 10) || 0;
-  $('#kg-val').textContent = kg;
-  el.style.setProperty('--p', ((kg - el.min) / (el.max - el.min) * 100) + '%');
+function fmtKg(k){ return String(Math.round(k * 100) / 100).replace('.', ','); }
+function curKg(){
+  var v = parseFloat(String($('#kg-num').value).replace(',', '.'));
+  if(!(v > 0)) return 0;
+  return Math.min(200, Math.round(v * 100) / 100);
+}
+function paintKg(kg){
+  var el = $('#kg'), c = Math.max(+el.min, Math.min(+el.max, kg));
+  el.style.setProperty('--p', ((c - el.min) / (el.max - el.min) * 100) + '%');
+}
+function onKg(){ /* curseur */
+  var el = $('#kg'), kg = parseFloat(el.value) || 0;
+  $('#kg-num').value = fmtKg(kg);
+  paintKg(kg);
+  compute();
+}
+function onKgNum(){ /* saisie au clavier (4,5 accepté) */
+  var inp = $('#kg-num'); inp.value = inp.value.replace(/[^0-9.,]/g, '');
+  var kg = curKg();
+  if(kg > 0){ $('#kg').value = Math.min(kg, +$('#kg').max); paintKg(kg); }
   compute();
 }
 $('#kg').addEventListener('input', onKg);
+$('#kg-num').addEventListener('input', onKgNum);
+$('#kg-num').addEventListener('blur', function(){ var k = curKg(); if(!(k >= 0.5)) k = 0.5; this.value = fmtKg(k); onKgNum(); });
 
 async function loadRates(){
   if(!sb) return;
@@ -2369,7 +2386,7 @@ async function fichWhats(rec, digits, text){
 function devisRec(){
   var d = window._devis; if(!d) return null;
   var name = ($('#cli-name').value || '').trim();
-  var rows = [['Kliyan', 'Client', name || '—'], ['Pwa rad yo', 'Poids du linge', d.kg + ' kg'], ['Fòmil', 'Formule', d.plan]];
+  var rows = [['Kliyan', 'Client', name || '—'], ['Pwa rad yo', 'Poids du linge', fmtKg(d.kg) + ' kg'], ['Fòmil', 'Formule', d.plan]];
   d.lines.forEach(function(l){ rows.push([l.k, '', l.v]); });
   if(window.ZSant && ZSant.any()) rows.push(['Sant lesiv (enkli)', 'Parfum / adoucissant', ZSant.text()]);
   rows.push(['Pri final', 'Prix final', 'Fikse lè nou peze rad yo']);
