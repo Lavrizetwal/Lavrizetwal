@@ -59,6 +59,11 @@ ul.rules li::before{content:"✓";position:absolute;left:0;color:var(--gold)}
 .btn{font:600 .8rem var(--sans);padding:11px 18px;border-radius:99px;border:1px solid var(--g-45);background:none;color:var(--gold);cursor:pointer;margin-top:18px}
 .btn:hover{background:var(--g-14)}
 footer{margin:44px 0 0;padding:22px 0 calc(28px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);font-size:.72rem;color:var(--ink-3)}
+.rs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rs a{display:block;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:inherit}
+.rs .im{aspect-ratio:1;background:#eee center/cover}.rs .tx{padding:9px 10px}.rs b{display:block;font-size:.85rem}.rs span{font-size:.78rem;color:var(--ink-3)}
+.rg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.rg div{aspect-ratio:1;border-radius:10px;background:#eee center/cover}
+@media(max-width:560px){.rs{grid-template-columns:1fr 1fr 1fr}.rs b{font-size:.76rem}.rg{grid-template-columns:repeat(4,1fr)}}
 </style>
 <link rel="canonical" href="https://zetwal.org/zetwal.html">
 <meta property="og:type" content="website">
@@ -97,6 +102,11 @@ footer{margin:44px 0 0;padding:22px 0 calc(28px + env(safe-area-inset-bottom,0px
   <h2>Pwodwi Zetwal yo</h2>
   <div class="pg" id="pg"><p class="em">K ap chaje…</p></div>
   <p style="margin-top:10px"><a href="shop.html" style="font-size:.82rem">Wè tout katalòg la nan Shop →</a></p>
+
+  <h2>Restoran Zetwal</h2>
+  <div class="rs" id="rs"><p class="em">K ap chaje…</p></div>
+  <div class="rg" id="rg"></div>
+  <p style="margin-top:10px"><a href="taxi.html?patne=926db342-23f1-4d90-8843-b79e5c505224" style="font-size:.82rem">Kòmande nan Restoran Zetwal →</a></p>
 
   <h2>Sèvis nou yo</h2>
   <div class="svc">
@@ -160,6 +170,28 @@ footer{margin:44px 0 0;padding:22px 0 calc(28px + env(safe-area-inset-bottom,0px
     });
   }).catch(function(){});
   try{ if(localStorage.getItem('zt_adm') === '1'){ var ed = document.createElement('a'); ed.href = 'admin.html#zpage'; ed.className = 'back'; ed.textContent = '✎ Modifye paj la'; ed.style.cssText = 'color:var(--gold);border-color:var(--g-45)'; document.querySelector('.top .wrap').appendChild(ed); } }catch(e){}
+  /* Restoran Zetwal : atik yo ak foto yo (baz la) */
+  (function(){
+    var RID = '926db342-23f1-4d90-8843-b79e5c505224';
+    var mult = 1;
+    fetch(U + '/rest/v1/site_settings?key=in.(commission_on,markup_pct)&select=key,value', { headers:H }).then(function(r){ return r.json(); }).then(function(st){
+      var on = false, pct = 10; (st || []).forEach(function(x){ if(x.key === 'commission_on') on = String(x.value) === '1'; if(x.key === 'markup_pct' && /^\d{1,2}(\.\d{1,2})?$/.test(String(x.value))) pct = parseFloat(x.value); });
+      mult = on ? 1 + pct / 100 : 1;
+    }).catch(function(){}).then(function(){
+      return fetch(U + '/rest/v1/partner_items?select=id,name,price,image_url,category&partner_id=eq.' + RID + '&status=eq.approved&available=eq.true&order=position', { headers:H });
+    }).then(function(r){ return r.json(); }).then(function(rows){
+      var g = document.getElementById('rs');
+      if(!rows || !rows.length || rows.error){ g.innerHTML = '<p class="em">Meni an ap vini.</p>'; return; }
+      g.innerHTML = rows.map(function(p){
+        var im = safe(p.image_url);
+        return '<a href="shop.html?p=pi_' + encodeURIComponent(p.id) + '"><div class="im"' + (im ? ' style="background-image:url(\'' + im.replace(/'/g, '%27') + '\')"' : '') + '></div><div class="tx"><b>' + esc(p.name) + '</b><span>' + Math.round(Number(p.price || 0) * mult * 100) / 100 + ' HTG</span></div></a>';
+      }).join('');
+    }).catch(function(){ document.getElementById('rs').innerHTML = '<p class="em">Pa ka chaje meni an kounye a.</p>'; });
+    fetch(U + '/rest/v1/partners?select=gallery&id=eq.' + RID, { headers:H }).then(function(r){ return r.json(); }).then(function(rows){
+      var gl = rows && rows[0] && Array.isArray(rows[0].gallery) ? rows[0].gallery : [];
+      document.getElementById('rg').innerHTML = gl.map(safe).filter(Boolean).slice(0, 8).map(function(u){ return '<div style="background-image:url(\'' + u.replace(/'/g, '%27') + '\')"></div>'; }).join('');
+    }).catch(function(){});
+  })();
   document.getElementById('share').addEventListener('click', function(){
     var url = location.origin + location.pathname;
     if(navigator.share){ navigator.share({ title:'Zetwal Organisation', url:url }).catch(function(){}); return; }

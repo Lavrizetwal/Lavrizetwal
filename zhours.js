@@ -230,6 +230,9 @@
     inp.addEventListener('input', function () { var bad = hasContact(inp.value); w.textContent = bad ? CONTACT_MSG : ''; inp.setAttribute('aria-invalid', bad ? 'true' : 'false'); });
   }
 
+  /* Catégories proposées pour un restaurant (ordre d'affichage) */
+  var MENU_CATS = ['Dejene', 'Dine', 'Soupe aswè', 'Ti goute', 'Fritay', 'Griyo ak vyann', 'Pwason ak fwidmè', 'Diri ak pwa', 'Soup', 'Salad ak legim', 'Sandwich ak burger', 'Pizza', 'Pen ak patisri', 'Manje vejetaryen', 'Akonpayman', 'Ofri espesyal', 'Desè', 'Bwason', 'Bwason tradisyonèl', 'Ji fre', 'Kafe ak te'];
+  G.ZMenuCats = MENU_CATS;
   G.ZHours = { state: state, badge: badge, availTxt: availTxt, slots: slots, zshop: zshop, partnerPanel: partnerPanel, when: whenTxt, VERSION: TV };
   G.ZWarn = { order: order, ride: ride, VERSION: TV };
   G.ZGuard = { hasContact: hasContact, guard: guard, MSG: CONTACT_MSG };
