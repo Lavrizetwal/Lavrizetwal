@@ -5102,13 +5102,19 @@ function renderMarket(kind){
   /* Si yon kategori atik gen menm non ak yon tip kwizin, nou pa montre l de fwa. */
   var lower = tagList.map(function(t){ return t.toLowerCase(); });
   var catList = Object.keys(cats).sort().filter(function(c){ return lower.indexOf(c.toLowerCase()) < 0; });
+  /* Restaurants : toutes les catégories de menu, dans l'ordre (même vides) */
+  if(kind === 'manje' && window.ZMenuCats){
+    var ordered = window.ZMenuCats.filter(function(c){ return lower.indexOf(c.toLowerCase()) < 0; });
+    catList.forEach(function(c){ if(ordered.indexOf(c) < 0) ordered.push(c); });
+    catList = ordered;
+  }
   $('#'+pre+'-cats').innerHTML = '<button class="pill2' + (S.cat===''?' on':'') + '" data-c="">Tout</button>'
     + tagList.map(function(t){
         return '<button class="pill2' + (S.cat==='tag:'+t?' on':'') + '" data-c="tag:'+esc(t)+'">'
           + esc(t) + ' · ' + tags[t] + '</button>';
       }).join('')
     + catList.map(function(c){
-        return '<button class="pill2' + (S.cat===c?' on':'') + '" data-c="'+esc(c)+'">'+esc(c)+' · '+cats[c]+'</button>';
+        return '<button class="pill2' + (S.cat===c?' on':'') + '" data-c="'+esc(c)+'"' + (cats[c] ? '' : ' style="opacity:.5"') + '>'+esc(c)+' · '+(cats[c]||0)+'</button>';
       }).join('');
   $$('#'+pre+'-cats .pill2').forEach(function(b){
     b.addEventListener('click', function(){ S.cat = b.getAttribute('data-c'); renderMarket(kind); });
@@ -5174,7 +5180,8 @@ function renderMarket(kind){
   $('#'+pre+'-res').innerHTML = '<b>' + list.length + '</b> ' + (kind==='manje'?'restoran':'magazen')
     + (S.cat ? ' · ' + esc(tagSel || S.cat) : '');
   $('#'+pre+'-count').textContent = list.length;
-  body.innerHTML = '<div class="shelf">' + list.map(venueCard).join('') + '</div>';
+  body.innerHTML = list.length ? '<div class="shelf">' + list.map(venueCard).join('') + '</div>'
+    : '<div class="empty">' + ICON_V + '<h3>Poko gen atik nan kategori sa a</h3><p>Nou ap ajoute plis chak semèn. Gade lòt kategori yo.</p></div>';
   $$('#'+pre+'-body .vc').forEach(function(el){
     el.addEventListener('click', function(){ openVenue(el.getAttribute('data-v'), kind); });
     el.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openVenue(el.getAttribute('data-v'), kind); } });
@@ -7222,7 +7229,7 @@ function renderMyItems(){
     + '<div class="two">'
       + '<div class="fld"><label for="sp-p">Pri (HTG)</label><input type="number" id="sp-p" min="0" placeholder="500"></div>'
       + '<div class="fld"><label for="sp-c">Kategori</label><input type="text" id="sp-c" list="sp-cats" placeholder="Plat prensipal">'
-      + '<datalist id="sp-cats">' + [...new Set(spItems.map(function(x){ return x.category; }).filter(Boolean))]
+      + '<datalist id="sp-cats">' + [...new Set(spItems.map(function(x){ return x.category; }).concat(spPartner.kind === 'manje' && window.ZMenuCats ? window.ZMenuCats : []).filter(Boolean))]
           .map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>'
     + '</div>'
     + '<div class="fld"><label for="sp-d">Ti deskripsyon</label><input type="text" id="sp-d" placeholder="Ak vyann bèf"></div>'
